@@ -393,6 +393,9 @@
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.06;
     wrap.appendChild(renderer.domElement);
 
     // Lighting
@@ -434,18 +437,158 @@
       return box;
     }
 
+    // ---------- Procedural Taiwanese Canvas Textures (Zero External Files!) ----------
+    const maxAniso = renderer.capabilities.getMaxAnisotropy ? renderer.capabilities.getMaxAnisotropy() : 4;
+    function makeCanvasTex(size, drawFn, rx = 1, ry = 1) {
+      const c = document.createElement('canvas');
+      c.width = size; c.height = size;
+      const ctx = c.getContext('2d');
+      drawFn(ctx, size);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(rx, ry);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = Math.min(4, maxAniso);
+      return tex;
+    }
+
+    // 1. Warm Wood Plank Floor
+    const texWoodFloor = makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#cfa97e'; ctx.fillRect(0, 0, s, s);
+      const rows = 4, rh = s / rows;
+      const shades = ['#c89f72', '#d4b187', '#c4996a', '#dab88f'];
+      for (let r = 0; r < rows; r++) {
+        ctx.fillStyle = shades[r % shades.length];
+        ctx.fillRect(0, r * rh, s, rh - 2);
+        // Subtle grain lines
+        ctx.strokeStyle = 'rgba(110, 72, 38, 0.16)';
+        ctx.lineWidth = 1;
+        for (let g = 0; g < 6; g++) {
+          ctx.beginPath();
+          const gy = r * rh + 6 + g * (rh - 10) / 6;
+          ctx.moveTo(0, gy); ctx.lineTo(s, gy + (g % 2 ? 2 : -2));
+          ctx.stroke();
+        }
+        // Staggered vertical plank seam
+        const seamX = (r % 2 === 0) ? s * 0.5 : s * 0.25;
+        ctx.fillStyle = 'rgba(90, 58, 30, 0.45)';
+        ctx.fillRect(seamX, r * rh, 2, rh);
+        ctx.fillRect(0, r * rh + rh - 2, s, 2);
+      }
+    }, 10, 8);
+
+    // 2. Classic Taiwanese Terrazzo Kitchen Tile (磨石子地磚)
+    const texTerrazzo = makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#cbc1b1'; ctx.fillRect(0, 0, s, s);
+      const colors = ['#57534e', '#a8a29e', '#fef3c7', '#78716c', '#b45309'];
+      for (let i = 0; i < 420; i++) {
+        ctx.fillStyle = colors[i % colors.length];
+        const x = (Math.sin(i * 12.9898) * 43758.5453 % 1 + 1) % 1 * s;
+        const y = (Math.sin(i * 78.233) * 43758.5453 % 1 + 1) % 1 * s;
+        const rad = 1.2 + (i % 4) * 0.7;
+        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.strokeStyle = 'rgba(85, 78, 70, 0.35)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(1.5, 1.5, s - 3, s - 3);
+      ctx.beginPath(); ctx.moveTo(s / 2, 0); ctx.lineTo(s / 2, s);
+      ctx.moveTo(0, s / 2); ctx.lineTo(s, s / 2); ctx.stroke();
+    }, 9, 7);
+
+    // 3. Soft Plaster Wall
+    const texPlaster = makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#f2e8d8'; ctx.fillRect(0, 0, s, s);
+      for (let i = 0; i < 360; i++) {
+        ctx.fillStyle = i % 2 ? 'rgba(180,160,130,0.08)' : 'rgba(255,252,245,0.14)';
+        const x = ((i * 53) % s), y = ((i * 97) % s);
+        ctx.fillRect(x, y, 4 + (i % 6), 3 + (i % 5));
+      }
+    }, 4, 2);
+
+    // 4. Terracotta Roof Tiles
+    const texRoof = makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#8b4536'; ctx.fillRect(0, 0, s, s);
+      const cols = 8, cw = s / cols;
+      for (let x = 0; x < cols; x++) {
+        ctx.fillStyle = x % 2 ? '#7c3a2d' : '#964b3b';
+        ctx.fillRect(x * cw, 0, cw - 2, s);
+        ctx.fillStyle = 'rgba(40,15,10,0.28)';
+        ctx.fillRect(x * cw + cw - 3, 0, 3, s);
+      }
+      for (let y = 0; y < s; y += 32) {
+        ctx.fillStyle = 'rgba(40,15,10,0.22)';
+        ctx.fillRect(0, y, s, 3);
+      }
+    }, 10, 8);
+
+    // 5. Layered Outdoor Grass
+    const texGrass = makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#5f874a'; ctx.fillRect(0, 0, s, s);
+      const greens = ['#4e733c', '#6e9756', '#7aa360', '#486b38'];
+      for (let i = 0; i < 520; i++) {
+        ctx.fillStyle = greens[i % greens.length];
+        const x = ((i * 73) % s), y = ((i * 41) % s);
+        ctx.fillRect(x, y, 3, 6 + (i % 5));
+      }
+    }, 24, 24);
+
+    // 6. Stone Walkway Pavers
+    const texStone = makeCanvasTex(256, (ctx, s) => {
+      ctx.fillStyle = '#a39d94'; ctx.fillRect(0, 0, s, s);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 2; c++) {
+          ctx.fillStyle = (r + c) % 2 ? '#b1aba2' : '#9c968d';
+          ctx.fillRect(c * 128 + 3, r * 128 + 3, 122, 122);
+        }
+      }
+      for (let i = 0; i < 200; i++) {
+        ctx.fillStyle = 'rgba(60,55,50,0.12)';
+        ctx.fillRect((i * 89) % s, (i * 61) % s, 3, 3);
+      }
+    }, 2, 5);
+
+    // 7. Rich Red Wood (Altar)
+    const texRedWood = makeCanvasTex(128, (ctx, s) => {
+      ctx.fillStyle = '#8b2323'; ctx.fillRect(0, 0, s, s);
+      ctx.strokeStyle = 'rgba(45, 8, 8, 0.28)';
+      for (let y = 0; y < s; y += 8) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y + 3); ctx.stroke();
+      }
+    }, 2, 1);
+
+    // Soft Feathered Blob Shadow Texture
+    const shadowCanvas = document.createElement('canvas');
+    shadowCanvas.width = 128; shadowCanvas.height = 128;
+    const sCtx = shadowCanvas.getContext('2d');
+    const sGrad = sCtx.createRadialGradient(64, 64, 10, 64, 64, 60);
+    sGrad.addColorStop(0, 'rgba(18, 12, 8, 0.42)');
+    sGrad.addColorStop(0.55, 'rgba(18, 12, 8, 0.2)');
+    sGrad.addColorStop(1, 'rgba(18, 12, 8, 0)');
+    sCtx.fillStyle = sGrad; sCtx.fillRect(0, 0, 128, 128);
+    const texBlobShadow = new THREE.CanvasTexture(shadowCanvas);
+    const matBlobShadow = new THREE.MeshBasicMaterial({ map: texBlobShadow, transparent: true, depthWrite: false });
+
+    function addBlobShadow(parent, x, z, sx = 1.1, sz = 1.1, y = 0.018) {
+      const sh = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), matBlobShadow);
+      sh.rotation.x = -Math.PI / 2;
+      sh.position.set(x, y, z);
+      parent.add(sh);
+      return sh;
+    }
+
     // ---------- Materials ----------
-    const matFloor = new THREE.MeshStandardMaterial({ color: 0xd9c2a3, roughness: 0.85 });
-    const matTile = new THREE.MeshStandardMaterial({ color: 0xc5b8a5, roughness: 0.72 });
-    const matWall = new THREE.MeshStandardMaterial({ color: 0xf0e4d3, roughness: 0.9 });
-    const matExtWall = new THREE.MeshStandardMaterial({ color: 0xe6dac6, roughness: 0.92 });
-    const matCeil = new THREE.MeshStandardMaterial({ color: 0xe6dac8, roughness: 0.95 });
-    const matRoof = new THREE.MeshStandardMaterial({ color: 0x7c3f34, roughness: 0.85 });
-    const matWood = new THREE.MeshStandardMaterial({ color: 0x7c4a28, roughness: 0.75 });
-    const matRedWood = new THREE.MeshStandardMaterial({ color: 0x8b2323, roughness: 0.65 });
-    const matGrass = new THREE.MeshStandardMaterial({ color: 0x6b8f55, roughness: 0.95 });
-    const matStone = new THREE.MeshStandardMaterial({ color: 0xa8a29e, roughness: 0.85 });
-    const matFence = new THREE.MeshStandardMaterial({ color: 0xd6cfc2, roughness: 0.92 });
+    const matFloor = new THREE.MeshStandardMaterial({ map: texWoodFloor, roughness: 0.78, metalness: 0.04 });
+    const matTile = new THREE.MeshStandardMaterial({ map: texTerrazzo, roughness: 0.62, metalness: 0.06 });
+    const matWall = new THREE.MeshStandardMaterial({ map: texPlaster, roughness: 0.92 });
+    const matExtWall = new THREE.MeshStandardMaterial({ map: texPlaster, color: 0xefe5d4, roughness: 0.94 });
+    const matCeil = new THREE.MeshStandardMaterial({ color: 0xede4d5, roughness: 0.95 });
+    const matRoof = new THREE.MeshStandardMaterial({ map: texRoof, roughness: 0.85 });
+    const matWood = new THREE.MeshStandardMaterial({ color: 0x85522c, roughness: 0.72 });
+    const matRedWood = new THREE.MeshStandardMaterial({ map: texRedWood, roughness: 0.55, metalness: 0.08 });
+    const matGrass = new THREE.MeshStandardMaterial({ map: texGrass, roughness: 0.96 });
+    const matStone = new THREE.MeshStandardMaterial({ map: texStone, roughness: 0.84 });
+    const matFence = new THREE.MeshStandardMaterial({ map: texPlaster, color: 0xd9d2c5, roughness: 0.92 });
 
     // ---------- Outdoor Courtyard (60m x 52m walkable around the 36m x 30m house!) ----------
     const yardGround = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), matGrass);
@@ -497,6 +640,7 @@
       const crown2 = new THREE.Mesh(new THREE.SphereGeometry(1.25 * s, 10, 10), matLeaf);
       crown2.position.set(0.75 * s, 3.0 * s, 0.45 * s);
       g.add(trunk, crown1, crown2);
+      addBlobShadow(g, 0, 0, 3.8 * s, 3.8 * s, 0.01);
       scene.add(g);
       addColliderBox(x, z, 0.8 * s, 0.8 * s, false);
     }
@@ -511,6 +655,7 @@
     const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.4, 8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 }));
     lampPole.position.set(7.4, 2.2, -20.5);
     scene.add(lampPole);
+    addBlobShadow(scene, 7.4, -20.5, 1.15, 1.15, 0.012);
     const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffe4a0 }));
     lampBulb.position.set(7.4, 4.45, -20.5);
     scene.add(lampBulb);
@@ -531,6 +676,7 @@
     const scHandle = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 0.12), new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
     scHandle.position.set(0, 1.05, 0.55);
     scooter.add(scBody, scWheelF, scWheelB, scHandle);
+    addBlobShadow(scooter, 0, 0, 1.45, 2.25, 0.014);
     scene.add(scooter);
     addColliderBox(14.5, -19.2, 1.0, 1.8, false);
 
@@ -538,6 +684,7 @@
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.48, 0.55), matWood);
     bench.position.set(4.5, 0.24, -18.2);
     scene.add(bench);
+    addBlobShadow(scene, 4.5, -18.2, 2.45, 1.0, 0.012);
     addColliderBox(4.5, -18.2, 2.0, 0.55, false);
 
     // ---------- 3x House Geometry (36m x 30m, X in [-18, 18], Z in [-15, 15], Ceiling Y = 4.2m) ----------
@@ -663,6 +810,7 @@
     tablet.position.set(0, 0.91, -0.25);
     altarGroup.add(tablet);
     scene.add(altarGroup);
+    addBlobShadow(altarGroup, 0, 0, 2.25, 1.4, 0.018);
     addColliderBox(-14.2, -12.8, 1.6, 0.85, false);
     altarGroup.userData = { kind: 'altar', name: '🏮 地基主神壇（矮桌）', hint: '供奉炸雞腿便當與香火，點擊可收香火或吸取神力' };
     interactables.push(altarGroup);
@@ -671,6 +819,7 @@
     const diningTable = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.78, 1.1), matWood);
     diningTable.position.set(-7.5, 0.39, -7.2);
     scene.add(diningTable);
+    addBlobShadow(scene, -7.5, -7.2, 3.0, 1.65, 0.014);
     addColliderBox(-7.5, -7.2, 2.4, 1.1, false);
 
     // Incense smoke particles (aligned above new altar position)
@@ -683,26 +832,60 @@
       smokeParticles.push({ mesh: p, speed: 0.25 + Math.random() * 0.2 });
     }
 
+    // Incense Absorption Orbs (golden spirit wisps rising from censer & arcing to player!)
+    const absorbOrbs = [];
+    const orbGeo = new THREE.SphereGeometry(0.06, 8, 8);
+    function spawnAbsorbBurst(count = 12, isStrong = true) {
+      for (let i = 0; i < count; i++) {
+        const mat = new THREE.MeshBasicMaterial({
+          color: isStrong ? (i % 2 === 0 ? 0xfde047 : 0xfbbf24) : 0xfef08a,
+          transparent: true,
+          opacity: isStrong ? 0.92 : 0.65,
+        });
+        const mesh = new THREE.Mesh(orbGeo, mat);
+        const start = new THREE.Vector3(
+          -14.2 + (Math.random() - 0.5) * 0.24,
+          0.95 + Math.random() * 0.18,
+          -12.75 + (Math.random() - 0.5) * 0.24
+        );
+        mesh.position.copy(start);
+        scene.add(mesh);
+        absorbOrbs.push({
+          mesh,
+          start,
+          t: -Math.random() * (isStrong ? 0.35 : 0.12),
+          dur: isStrong ? (0.65 + Math.random() * 0.45) : (1.15 + Math.random() * 0.5),
+          arcH: (isStrong ? 0.85 : 0.55) + Math.random() * 0.6,
+          side: (Math.random() - 0.5) * (isStrong ? 1.15 : 0.7),
+          scale: isStrong ? (0.85 + Math.random() * 0.65) : (0.5 + Math.random() * 0.3),
+        });
+      }
+    }
+
     // 2. Entry Shoe Rack
     const shoeRack = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 0.5), matWood);
     shoeRack.position.set(16.2, 0.425, -9.8);
     scene.add(shoeRack);
+    addBlobShadow(scene, 16.2, -9.8, 2.1, 0.95, 0.014);
     addColliderBox(16.2, -9.8, 1.6, 0.5, false);
 
     // 3. Living Room Sofa, Coffee Table, TV & Orange Cat!
     const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.82, 0.95), new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 }));
     sofa.position.set(1.2, 0.41, 10.8);
     scene.add(sofa);
+    addBlobShadow(scene, 1.2, 10.8, 3.45, 1.55, 0.014);
     addColliderBox(1.2, 10.8, 2.8, 0.95, false);
 
     const table = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.8), matWood);
     table.position.set(1.2, 0.21, 8.2);
     scene.add(table);
+    addBlobShadow(scene, 1.2, 8.2, 2.0, 1.25, 0.014);
     addColliderBox(1.2, 8.2, 1.5, 0.8, false);
 
     const tvStand = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 0.5), matWood);
     tvStand.position.set(1.2, 0.24, 0.45);
     scene.add(tvStand);
+    addBlobShadow(scene, 1.2, 0.45, 2.65, 1.0, 0.014);
     addColliderBox(1.2, 0.45, 2.1, 0.5, false);
     const tv = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.98, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x1e3a5f, emissiveIntensity: 0.4 }));
     tv.position.set(1.2, 1.12, 0.42);
@@ -722,6 +905,7 @@
     const catTail = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.3, 6), matCat);
     catTail.position.set(0, 0.24, -0.2); catTail.rotation.x = -0.5;
     catGroup.add(catBody, catHead, earL, earR, catTail);
+    addBlobShadow(catGroup, 0, 0, 0.56, 0.56, 0.01);
     scene.add(catGroup);
     catGroup.userData = { kind: 'cat', name: '🐈 家貓橘子', hint: '看得見地基主！0 神力免費摸摸 (+3 神力 / +3 耐心)' };
     interactables.push(catGroup);
@@ -730,6 +914,7 @@
     const bed = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 2.3), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }));
     bed.position.set(-13.8, 0.275, 10.2);
     scene.add(bed);
+    addBlobShadow(scene, -13.8, 10.2, 2.8, 2.95, 0.014);
     addColliderBox(-13.8, 10.2, 2.1, 2.3, false);
     const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.2, 1.5), new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.9 }));
     blanket.position.set(-13.8, 0.52, 10.55);
@@ -739,7 +924,293 @@
     const washer = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.95, 0.8), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
     washer.position.set(15.8, 0.475, 12.6);
     scene.add(washer);
+    addBlobShadow(scene, 15.8, 12.6, 1.25, 1.25, 0.014);
     addColliderBox(15.8, 12.6, 0.8, 0.8, false);
+
+    // ---------- Rich Taiwanese Home Decorations (Pure Three.js Primitives, Zero External Files!) ----------
+    function addVase(x, y, z, color = 0x3b82f6, flowerColor = 0xf43f5e, scale = 1) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.scale.setScalar(scale);
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.11, 0.26, 10),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.1 })
+      );
+      base.position.y = 0.13;
+      const neck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.08, 0.12, 10),
+        new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.1 })
+      );
+      neck.position.y = 0.3;
+      g.add(base, neck);
+      const matStem = new THREE.MeshStandardMaterial({ color: 0x15803d });
+      const matFlower = new THREE.MeshStandardMaterial({ color: flowerColor, roughness: 0.65 });
+      for (const [fx, fz, fh] of [[-0.04, 0.02, 0.18], [0.05, -0.02, 0.21], [0, 0.04, 0.16]]) {
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, fh, 5), matStem);
+        stem.position.set(fx * 0.6, 0.36 + fh * 0.4, fz * 0.6);
+        stem.rotation.z = -fx * 2.5;
+        const blossom = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 7), matFlower);
+        blossom.position.set(fx * 1.4, 0.36 + fh * 0.85, fz * 1.4);
+        g.add(stem, blossom);
+      }
+      scene.add(g);
+      return g;
+    }
+
+    function addFrame(x, y, z, w = 0.9, h = 0.65, rotY = 0, artColor = 0xf59e0b, frameColor = 0x5c3d2e) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      const border = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, 0.06),
+        new THREE.MeshStandardMaterial({ color: frameColor, roughness: 0.6 })
+      );
+      const art = new THREE.Mesh(
+        new THREE.PlaneGeometry(w - 0.1, h - 0.1),
+        new THREE.MeshStandardMaterial({ color: artColor, roughness: 0.78 })
+      );
+      art.position.z = 0.032;
+      const accent = new THREE.Mesh(
+        new THREE.CircleGeometry(Math.min(w, h) * 0.18, 12),
+        new THREE.MeshBasicMaterial({ color: 0xfef3c7 })
+      );
+      accent.position.set(-w * 0.14, h * 0.1, 0.034);
+      const hill = new THREE.Mesh(
+        new THREE.BoxGeometry(w - 0.12, h * 0.25, 0.005),
+        new THREE.MeshBasicMaterial({ color: 0x334155 })
+      );
+      hill.position.set(0, -h * 0.28, 0.034);
+      g.add(border, art, accent, hill);
+      scene.add(g);
+      return g;
+    }
+
+    function addPottedPlant(x, z, s = 1, potColor = 0xb45309) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const pot = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24 * s, 0.18 * s, 0.34 * s, 10),
+        new THREE.MeshStandardMaterial({ color: potColor, roughness: 0.78 })
+      );
+      pot.position.y = 0.17 * s;
+      const soil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22 * s, 0.22 * s, 0.03 * s, 10),
+        new THREE.MeshStandardMaterial({ color: 0x3e2723 })
+      );
+      soil.position.y = 0.33 * s;
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x2f6b3a, roughness: 0.72 });
+      for (let i = 0; i < 5; i++) {
+        const ang = (i / 5) * Math.PI * 2;
+        const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.2 * s, 8, 8), leafMat);
+        leaf.scale.set(1.2, 0.55, 0.75);
+        leaf.position.set(Math.cos(ang) * 0.16 * s, (0.48 + (i % 2) * 0.14) * s, Math.sin(ang) * 0.16 * s);
+        leaf.rotation.y = -ang;
+        g.add(leaf);
+      }
+      g.add(pot, soil);
+      addBlobShadow(g, 0, 0, 0.9 * s, 0.9 * s, 0.015);
+      scene.add(g);
+      return g;
+    }
+
+    function addFloorLamp(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const base = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.22, 0.26, 0.06, 12),
+        new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.4 })
+      );
+      base.position.y = 0.03;
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.03, 0.035, 1.55, 8),
+        new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.55 })
+      );
+      pole.position.y = 0.8;
+      const shade = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.28, 0.34, 12),
+        new THREE.MeshStandardMaterial({ color: 0xfef3c7, emissive: 0xfde68a, emissiveIntensity: 0.35, roughness: 0.7 })
+      );
+      shade.position.y = 1.62;
+      g.add(base, pole, shade);
+      addBlobShadow(g, 0, 0, 0.72, 0.72, 0.015);
+      scene.add(g);
+      return g;
+    }
+
+    // Altar Flanking Red Lanterns
+    for (const lx of [-1.25, 1.25]) {
+      const lg = new THREE.Group();
+      lg.position.set(lx, 2.35, 0.15);
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.01, 1.85, 5), new THREE.MeshBasicMaterial({ color: 0x1f2937 }));
+      cord.position.y = 0.92;
+      const body = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 10, 10),
+        new THREE.MeshStandardMaterial({ color: 0xdc2626, emissive: 0xef4444, emissiveIntensity: 0.55, roughness: 0.5 })
+      );
+      body.scale.set(1, 0.82, 1);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 8), new THREE.MeshStandardMaterial({ color: 0xd97706, metalness: 0.5 }));
+      cap.position.y = 0.2;
+      const bot = cap.clone(); bot.position.y = -0.2;
+      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.015, 0.28, 6), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+      tassel.position.y = -0.36;
+      lg.add(cord, body, cap, bot, tassel);
+      altarGroup.add(lg);
+    }
+
+    // Kitchen Decorations: Vase, Fruit Bowl, Tatung-style Electric Rice Cooker (大同電鍋風格), Wall Clock
+    addVase(-8.1, 0.78, -7.2, 0xf8fafc, 0xfb7185, 0.95);
+    const fruitBowl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.12, 0.09, 12),
+      new THREE.MeshStandardMaterial({ color: 0xfff7ed, roughness: 0.4 })
+    );
+    fruitBowl.position.set(-7.0, 0.825, -7.1);
+    scene.add(fruitBowl);
+    for (const [fx, fz, fc] of [[-0.06, 0.02, 0xf97316], [0.06, 0.01, 0xef4444], [0, -0.05, 0x84cc16]]) {
+      const fr = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshStandardMaterial({ color: fc, roughness: 0.5 }));
+      fr.position.set(-7.0 + fx, 0.89, -7.1 + fz);
+      scene.add(fr);
+    }
+    // Electric Rice Cooker on side corner of dining table
+    const cooker = new THREE.Group();
+    cooker.position.set(-6.55, 0.78, -7.25);
+    const cBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.2, 12), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35, metalness: 0.15 }));
+    cBody.position.y = 0.1;
+    const cLid = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.25 }));
+    cLid.position.y = 0.19;
+    const cKnob = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.04, 8), new THREE.MeshStandardMaterial({ color: 0x1f2937 }));
+    cKnob.position.y = 0.37;
+    cooker.add(cBody, cLid, cKnob);
+    scene.add(cooker);
+
+    // Kitchen Wall Clock
+    const wallClock = new THREE.Group();
+    wallClock.position.set(-9.5, 2.55, -0.82);
+    wallClock.rotation.y = Math.PI;
+    const wcRim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.5 }));
+    wcRim.rotation.x = Math.PI / 2;
+    const wcFace = new THREE.Mesh(new THREE.CircleGeometry(0.28, 20), new THREE.MeshBasicMaterial({ color: 0xfffbeb }));
+    wcFace.position.z = 0.035;
+    const handH = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.15, 0.01), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+    handH.position.set(0.04, 0.04, 0.04); handH.rotation.z = -0.6;
+    const handM = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.21, 0.01), new THREE.MeshBasicMaterial({ color: 0x1e293b }));
+    handM.position.set(0, 0.09, 0.042);
+    wallClock.add(wcRim, wcFace, handH, handM);
+    scene.add(wallClock);
+
+    // Living Room Rug, Corded Home Phone, Teapot, Book Stack, Wall Frames, Floor Lamp, Plants
+    const livingRug = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.8, 3.6),
+      new THREE.MeshStandardMaterial({ color: 0xb99d7c, roughness: 0.96 })
+    );
+    livingRug.rotation.x = -Math.PI / 2;
+    livingRug.position.set(1.2, 0.008, 8.8);
+    scene.add(livingRug);
+
+    // Classic Corded Home Telephone (電話機) on TV stand
+    const phone = new THREE.Group();
+    phone.position.set(0.45, 0.48, 0.48);
+    const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.22), new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.4 }));
+    pBase.position.y = 0.04;
+    const pHandset = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.07), new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.4 }));
+    pHandset.position.set(0, 0.105, -0.02);
+    phone.add(pBase, pHandset);
+    scene.add(phone);
+
+    // Vase & Stack of Books on TV Stand
+    addVase(1.98, 0.48, 0.46, 0x0d9488, 0xfde047, 0.85);
+    const bookColors = [0x1d4ed8, 0xb91c1c, 0x15803d];
+    for (let i = 0; i < 3; i++) {
+      const bk = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.042, 0.19), new THREE.MeshStandardMaterial({ color: bookColors[i], roughness: 0.8 }));
+      bk.position.set(1.25 + (i % 2 ? 0.02 : -0.02), 0.5 + i * 0.043, 0.48);
+      bk.rotation.y = (i - 1) * 0.08;
+      scene.add(bk);
+    }
+
+    // Ceramic Teapot & Teacup on coffee table beside the cat
+    const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.45 }));
+    teapot.scale.set(1, 0.85, 1);
+    teapot.position.set(0.7, 0.49, 8.2);
+    scene.add(teapot);
+    const teacup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.05, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 }));
+    teacup.position.set(0.86, 0.445, 8.15);
+    scene.add(teacup);
+
+    // Framed Wall Art in Living Room
+    addFrame(1.2, 2.35, 0.25, 1.35, 0.85, 0, 0x0284c7, 0x5c3d2e);
+    addFrame(-4.58, 2.15, 8.8, 0.85, 0.65, Math.PI / 2, 0xd97706, 0x451a03);
+    addFrame(-4.58, 2.15, 10.2, 0.85, 0.65, Math.PI / 2, 0x10b981, 0x451a03);
+
+    // Floor Lamp & Potted Plants in Living Room
+    addFloorLamp(3.2, 10.8);
+    addPottedPlant(-3.4, 12.6, 1.25);
+    addPottedPlant(5.6, 1.6, 1.1, 0x9a3412);
+
+    // Entryway Decorations: Vase, Key Tray, Wall Mirror, Plant
+    addVase(16.65, 0.85, -9.8, 0x2563eb, 0xffffff, 0.9);
+    const keyTray = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.035, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3 }));
+    keyTray.position.set(15.75, 0.87, -9.8);
+    scene.add(keyTray);
+    const entryMirror = new THREE.Group();
+    entryMirror.position.set(16.2, 1.95, -14.74);
+    const mFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.05), matWood);
+    const mGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, metalness: 0.85, roughness: 0.15 }));
+    mGlass.position.z = 0.03;
+    entryMirror.add(mFrame, mGlass);
+    scene.add(entryMirror);
+    addPottedPlant(13.2, -13.6, 1.0);
+
+    // Bedroom Decorations: Nightstand, Warm Lamp, Alarm Clock, Wall Frames, Rug
+    const bedroomRug = new THREE.Mesh(
+      new THREE.PlaneGeometry(3.6, 2.8),
+      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.96 })
+    );
+    bedroomRug.rotation.x = -Math.PI / 2;
+    bedroomRug.position.set(-11.2, 0.008, 10.2);
+    scene.add(bedroomRug);
+
+    const nightstand = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.56, 0.55), matWood);
+    nightstand.position.set(-15.5, 0.28, 10.8);
+    scene.add(nightstand);
+    addBlobShadow(scene, -15.5, 10.8, 0.95, 0.9, 0.014);
+    const bedLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 }));
+    bedLampBase.position.set(-15.5, 0.63, 10.8);
+    const bedLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xfbbf24, emissiveIntensity: 0.4 }));
+    bedLampShade.position.set(-15.5, 0.78, 10.8);
+    scene.add(bedLampBase, bedLampShade);
+    const alarmClock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.08), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
+    alarmClock.position.set(-15.5, 0.61, 10.58);
+    scene.add(alarmClock);
+
+    addFrame(-13.8, 2.25, 14.74, 1.1, 0.75, Math.PI, 0xf472b6, 0x4b5563);
+    addFrame(-17.74, 2.15, 10.2, 0.8, 0.6, Math.PI / 2, 0x6366f1, 0x4b5563);
+    addPottedPlant(-16.2, 13.4, 0.95);
+
+    // Balcony Plants & Drying Rack
+    addPottedPlant(10.2, 12.8, 1.05);
+    addPottedPlant(11.6, 13.4, 0.9, 0x7c2d12);
+    const rack = new THREE.Group();
+    rack.position.set(13.8, 0, 13.2);
+    const rMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
+    for (const dx of [-0.9, 0.9]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.55, 6), rMat);
+      post.position.set(dx, 0.775, 0);
+      rack.add(post);
+    }
+    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.85, 6), rMat);
+    bar.rotation.z = Math.PI / 2; bar.position.set(0, 1.48, 0);
+    rack.add(bar);
+    // Two hanging shirts
+    for (const [hx, hc] of [[-0.4, 0x38bdf8], [0.35, 0xfef08a]]) {
+      const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.65, 0.08), new THREE.MeshStandardMaterial({ color: hc, roughness: 0.9 }));
+      shirt.position.set(hx, 1.12, 0);
+      rack.add(shirt);
+    }
+    addBlobShadow(rack, 0, 0, 2.2, 0.7, 0.014);
+    scene.add(rack);
+
+    // Front Porch Planters flanking the open red front door
+    addPottedPlant(7.5, -16.1, 1.15);
+    addPottedPlant(12.9, -16.1, 1.15);
 
     // ---------- 3D House Owner (Physical Character following Weekday/Weekend Schedule!) ----------
     const ownerGroup = new THREE.Group();
@@ -759,6 +1230,7 @@
     );
     ownerHair.position.y = 1.4;
     ownerGroup.add(ownerBody, ownerHead, ownerHair);
+    addBlobShadow(ownerGroup, 0, 0, 1.05, 1.05, 0.02);
 
     // Brown luggage suitcase carried when owner is scared into moving out!
     const suitcaseMesh = new THREE.Mesh(
@@ -1010,6 +1482,7 @@
           g.add(pole, flag);
         }
       }
+      addBlobShadow(g, 0, 0, def.small ? 0.65 : 1.0, def.small ? 0.65 : 1.0, 0.016);
       // Neutral faint floor ring so players judge by color & behavior rather than a red/green spoiler!
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(0.34, 0.42, 20),
@@ -1269,6 +1742,8 @@
         } else if (act === 'sip') {
           if (state.sipCd > 0) return toast(`香煙聚集中 (${state.sipCd}s)`);
           state.mana += 10; state.sipCd = 4; SFX.incense();
+          spawnAbsorbBurst(14, true);
+          flashScreen('rgba(253,224,71,0.32)');
           toast('💨 深吸香火 +10 神力（靠近神壇也會自動+1/秒）');
         } else if (act === 'altar_calm') {
           if (state.mana < 35) { SFX.bad(); return toast('神力不足！需 35'); }
@@ -1496,6 +1971,37 @@
         p.mesh.position.y += p.speed * dt;
         p.mesh.position.x += Math.sin(t * 2 + p.mesh.position.y) * 0.002;
         if (p.mesh.position.y > 2.6) p.mesh.position.y = 1.02;
+      }
+
+      // Passive golden incense wisps drifting into player while near altar
+      if (state.nearAltar && Math.random() < dt * 2.6) {
+        spawnAbsorbBurst(1, false);
+      }
+      for (let i = absorbOrbs.length - 1; i >= 0; i--) {
+        const o = absorbOrbs[i];
+        o.t += dt / o.dur;
+        if (o.t < 0) {
+          o.mesh.visible = false;
+          continue;
+        }
+        o.mesh.visible = true;
+        if (o.t >= 1) {
+          scene.remove(o.mesh);
+          o.mesh.material.dispose();
+          absorbOrbs.splice(i, 1);
+          continue;
+        }
+        const s = o.t * o.t * (3 - 2 * o.t); // smoothstep
+        const tx = player.x;
+        const ty = player.y - 0.12;
+        const tz = player.z;
+        const mx = o.start.x + (tx - o.start.x) * s + Math.sin(o.t * Math.PI) * o.side;
+        const my = o.start.y + (ty - o.start.y) * s + Math.sin(o.t * Math.PI) * o.arcH;
+        const mz = o.start.z + (tz - o.start.z) * s + Math.cos(o.t * Math.PI) * (o.side * 0.45);
+        o.mesh.position.set(mx, my, mz);
+        const sc = o.scale * (1 - o.t * 0.55);
+        o.mesh.scale.setScalar(sc);
+        o.mesh.material.opacity = Math.max(0, (1 - o.t * 0.85) * 0.92);
       }
 
       catTail.rotation.z = Math.sin(t * 4) * 0.35;
