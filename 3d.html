@@ -75,29 +75,22 @@
       background: rgba(251, 191, 36, 0.25);
     }
 
-    /* Target Prompt Card */
-    #target-card {
-      position: fixed; left: 50%; bottom: 132px; transform: translateX(-50%);
-      width: min(92vw, 390px); z-index: 22;
-      background: rgba(24, 19, 18, 0.88); backdrop-filter: blur(8px);
-      border: 1.5px solid rgba(251, 191, 36, 0.5); border-radius: 16px;
-      padding: 9px 11px; display: none;
+    /* Compact Aim Pill (replaces giant blocking card) */
+    #aim-pill {
+      position: fixed; left: 50%; top: calc(50% + 22px); transform: translateX(-50%);
+      max-width: min(86vw, 340px); z-index: 20; pointer-events: none;
+      background: rgba(20, 15, 14, 0.78); backdrop-filter: blur(6px);
+      border: 1px solid rgba(251, 191, 36, 0.42); border-radius: 12px;
+      padding: 5px 10px; text-align: center; display: none;
     }
-    #target-card.show { display: block; }
-    .act-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 7px; }
-    .act-btn {
-      min-height: 36px; border: 0; border-radius: 10px; padding: 6px 8px;
-      font-size: 11.5px; font-weight: 800; color: #fff; cursor: pointer;
-      background: rgba(255,255,255,0.14);
-    }
-    .act-btn:active { transform: scale(0.96); }
-    .act-red { background: #c0392b; }
-    .act-green { background: #1e7d5d; }
-    .act-amber { background: #d97706; }
-    .act-indigo { background: #4f46e5; }
-    .act-sky { background: #0284c7; }
+    #aim-pill.show { display: block; }
+    #aim-name { font-size: 12px; font-weight: 800; color: #fde68a; }
+    #aim-hint { font-size: 10.5px; opacity: 0.88; margin-top: 1px; line-height: 1.3; }
 
-    /* Bottom Controls: Joystick + Room Teleport + Ability Toggles */
+    /* Legacy Target Card (kept hidden; fixed buttons drive interaction) */
+    #target-card { display: none !important; }
+
+    /* Bottom Controls: Joystick + Fixed Right FPS Action Cluster */
     #joystick-zone {
       position: fixed; left: 16px; bottom: 18px; width: 104px; height: 104px;
       border-radius: 999px; background: rgba(255,255,255,0.1);
@@ -110,13 +103,80 @@
       pointer-events: none;
     }
 
+    #action-cluster {
+      position: fixed; right: 16px; bottom: 18px; z-index: 26;
+      width: 158px; height: 158px; pointer-events: none;
+    }
+    .act-round {
+      position: absolute; pointer-events: auto;
+      border-radius: 999px; border: 2px solid rgba(255,255,255,0.28);
+      color: #fff; font-weight: 800; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      backdrop-filter: blur(8px); box-shadow: 0 6px 18px rgba(0,0,0,0.42);
+      transition: transform 0.1s ease, opacity 0.15s ease, box-shadow 0.2s ease;
+      text-align: center; line-height: 1.1;
+    }
+    .act-round:active { transform: scale(0.92); }
+    #btn-primary {
+      right: 0; bottom: 0; width: 84px; height: 84px; font-size: 12px;
+      background: rgba(30, 24, 22, 0.72); opacity: 0.55;
+    }
+    #btn-primary.ready {
+      opacity: 1; background: rgba(217, 119, 6, 0.92);
+      border-color: #fde68a; box-shadow: 0 0 20px rgba(251, 191, 36, 0.55);
+    }
+    #btn-primary.holding {
+      opacity: 1; background: rgba(194, 65, 12, 0.95);
+      border-color: #fdba74; box-shadow: 0 0 22px rgba(249, 115, 22, 0.65);
+    }
+    #btn-primary.friendly {
+      opacity: 1; background: rgba(79, 70, 229, 0.92);
+      border-color: #c7d2fe;
+    }
+    #btn-drop {
+      right: 158px; bottom: 72px; width: 50px; height: 50px; font-size: 10px;
+      background: rgba(51, 65, 85, 0.9); display: none;
+    }
+    #btn-drop.show { display: flex; }
+    #btn-ward {
+      right: 8px; bottom: 94px; width: 58px; height: 58px; font-size: 10.5px;
+      background: rgba(22, 101, 52, 0.88); border-color: rgba(110, 231, 183, 0.55);
+    }
+    #btn-manifest {
+      right: 78px; bottom: 72px; width: 56px; height: 56px; font-size: 10px;
+      background: rgba(153, 27, 27, 0.88); border-color: rgba(252, 165, 165, 0.55);
+    }
+    #btn-punch {
+      right: 92px; bottom: 4px; width: 60px; height: 60px; font-size: 10.5px;
+      background: rgba(180, 83, 9, 0.9); border-color: rgba(253, 224, 71, 0.65);
+    }
+    #btn-infuse {
+      right: 162px; bottom: 12px; width: 54px; height: 54px; font-size: 9.5px;
+      background: rgba(202, 138, 4, 0.92); border-color: #fef08a; display: none;
+    }
+    #btn-infuse.show { display: flex; }
+    #btn-infuse.on {
+      background: rgba(250, 204, 21, 0.95); color: #1c1917;
+      box-shadow: 0 0 22px rgba(253, 224, 71, 0.9);
+    }
+    #aggro-bar {
+      position: fixed; left: 50%; top: 146px; transform: translateX(-50%);
+      z-index: 40; display: none; padding: 6px 14px; border-radius: 999px;
+      background: rgba(127, 29, 29, 0.92); border: 1.5px solid #f87171;
+      color: #fecaca; font-size: 12px; font-weight: 900; pointer-events: none;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.65);
+    }
+    #aggro-bar.show { display: block; }
+    .btn-ic { font-size: 19px; line-height: 1.05; }
+    .btn-tx { font-size: 10px; margin-top: 2px; white-space: nowrap; }
+
     #right-controls {
-      position: fixed; right: 14px; bottom: 18px; z-index: 25;
-      display: flex; flex-direction: column; gap: 7px; align-items: flex-end;
+      position: fixed; right: 14px; bottom: 186px; z-index: 24;
+      display: flex; flex-direction: column; gap: 6px; align-items: flex-end;
     }
     .fab {
-      min-height: 40px; padding: 0 13px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.25);
-      background: rgba(24, 19, 18, 0.8); color: #fff; font-size: 12px; font-weight: 800;
+      min-height: 36px; padding: 0 11px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.22);
+      background: rgba(24, 19, 18, 0.78); color: #fff; font-size: 11px; font-weight: 800;
       cursor: pointer; backdrop-filter: blur(6px);
     }
     .fab.active-phase { background: #0284c7; border-color: #7dd3fc; box-shadow: 0 0 16px rgba(56,189,248,0.7); }
@@ -203,6 +263,11 @@
     <button class="room-btn" data-tp="outdoor">🌳戶外</button>
   </div>
 
+  <div id="aim-pill">
+    <div id="aim-name">目標</div>
+    <div id="aim-hint"></div>
+  </div>
+
   <div id="target-card">
     <div class="row">
       <div id="t-name" class="title" style="color:#fde68a">目標</div>
@@ -214,7 +279,37 @@
 
   <div id="joystick-zone"><div id="joystick-knob"></div></div>
 
+  <div id="aggro-bar">🏴 黑令旗追殺中！快逃出屋外大門拉開距離！</div>
+
+  <div id="action-cluster">
+    <button id="btn-ward" class="act-round" title="神壇結界鎮煞 / 定身黑令旗">
+      <span class="btn-ic">🛡️</span>
+      <span class="btn-tx">結界 35</span>
+    </button>
+    <button id="btn-manifest" class="act-round" title="半身顯靈（只嚇走人類）">
+      <span class="btn-ic">⚡</span>
+      <span class="btn-tx">顯靈 45</span>
+    </button>
+    <button id="btn-punch" class="act-round" title="靈體揮拳（攻擊靈體）">
+      <span class="btn-ic">👊</span>
+      <span class="btn-tx">揮拳</span>
+    </button>
+    <button id="btn-infuse" class="act-round" title="灌注靈力（丟惡靈超高傷害）">
+      <span class="btn-ic">✨</span>
+      <span class="btn-tx">灌注 20</span>
+    </button>
+    <button id="btn-drop" class="act-round" title="輕放物品（不耗神力）">
+      <span class="btn-ic">⬇️</span>
+      <span class="btn-tx">輕放</span>
+    </button>
+    <button id="btn-primary" class="act-round">
+      <span id="p-ic" class="btn-ic">✋</span>
+      <span id="p-tx" class="btn-tx">靠近互動</span>
+    </button>
+  </div>
+
   <div id="right-controls">
+    <button id="btn-sprint" class="fab">💨 疾行逃跑</button>
     <button id="btn-phase" class="fab">👻 靈體穿牆 (3/秒)</button>
     <button id="btn-height" class="fab">↕️ 1.1m 矮視角</button>
   </div>
@@ -264,6 +359,15 @@
       good: () => { beep(523, 0.1, 'triangle', 0.06); setTimeout(() => beep(784, 0.18, 'triangle', 0.06), 85); },
       bad: () => beep(190, 0.25, 'square', 0.05, 110),
       bump: () => beep(105, 0.07, 'triangle', 0.045, 70),
+      pickup: () => beep(420, 0.11, 'sine', 0.055, 680),
+      throw: () => beep(260, 0.18, 'triangle', 0.06, 520),
+      clatter: () => { beep(180, 0.08, 'square', 0.045, 95); setTimeout(() => beep(140, 0.1, 'triangle', 0.035, 80), 65); },
+      ward: () => { beep(520, 0.26, 'sine', 0.06, 780); setTimeout(() => beep(780, 0.32, 'triangle', 0.05, 1040), 110); },
+      manifest: () => { beep(130, 0.36, 'sawtooth', 0.08, 48); setTimeout(() => beep(210, 0.24, 'square', 0.05, 90), 80); },
+      punch: () => beep(150, 0.1, 'triangle', 0.075, 58),
+      hit: () => { beep(115, 0.14, 'sawtooth', 0.08, 45); },
+      infuse: () => { beep(740, 0.16, 'sine', 0.06, 1180); setTimeout(() => beep(1180, 0.2, 'triangle', 0.05, 1480), 90); },
+      drum: () => { beep(68, 0.42, 'sawtooth', 0.11, 32); setTimeout(() => beep(55, 0.45, 'square', 0.08, 28), 180); },
     };
 
     function toast(msg) {
@@ -289,6 +393,9 @@
       isNight: false,
       phasing: false,
       floating: false,
+      sprinting: false,
+      punchCd: 0,
+      propInfused: false,
       spiritVision: false,
       sipCd: 0,
       worshipReady: true,
@@ -318,17 +425,17 @@
       const m = state.minutes;
       const isWeekend = state.dayIdx >= 5;
       if (!isWeekend) {
-        if (m < 7 * 60) return { status: 'asleep', label: '💤 主人：熟睡中（安全）', hint: '主人正在主臥室熟睡，此時施法不會增加鬧鬼程度。', pos: [-13.8, 0.72, 10.2] };
-        if (m < 8 * 60 + 30) return { status: 'awake', label: '🏠 主人：在家清醒（施法↑鬧鬼）', hint: '主人準備出門上班，還醒著在廚房附近走動！施法會被察覺。', pos: [-7.5, 0, -5.2] };
+        if (m < 7 * 60) return { status: 'asleep', label: '💤 主人：熟睡中（安全）', hint: '主人正在主臥室熟睡，此時施法不會增加鬧鬼程度。', pos: [-27.6, 0.72, 20.4] };
+        if (m < 8 * 60 + 30) return { status: 'awake', label: '🏠 主人：在家清醒（施法↑鬧鬼）', hint: '主人準備出門上班，還醒著在廚房附近走動！施法會被察覺。', pos: [-15.0, 0, -10.4] };
         if (m < 18 * 60) return { status: 'away', label: '💼 主人：上班中（安全）', hint: '主人外出上班不在家，可安心守護屋內。', pos: null };
-        if (m < 23 * 60) return { status: 'awake', label: '🏠 主人：下班在家（施法↑鬧鬼）', hint: '主人下班在客廳休息清醒中，使用神力會增加鬧鬼程度。', pos: [1.2, 0, 9.2] };
-        return { status: 'asleep', label: '💤 主人：熟睡中（安全）', hint: '主人已在主臥室睡著，此時施法不會增加鬧鬼程度。', pos: [-13.8, 0.72, 10.2] };
+        if (m < 23 * 60) return { status: 'awake', label: '🏠 主人：下班在家（施法↑鬧鬼）', hint: '主人下班在客廳休息清醒中，使用神力會增加鬧鬼程度。', pos: [2.4, 0, 18.4] };
+        return { status: 'asleep', label: '💤 主人：熟睡中（安全）', hint: '主人已在主臥室睡著，此時施法不會增加鬧鬼程度。', pos: [-27.6, 0.72, 20.4] };
       } else {
-        if (m < 9 * 60) return { status: 'asleep', label: '💤 主人：假日補眠（安全）', hint: '假日補眠熟睡中，此時施法不會增加鬧鬼程度。', pos: [-13.8, 0.72, 10.2] };
-        if (m < 12 * 60) return { status: 'awake', label: '🏠 主人：假日清醒在家（施法↑鬧鬼）', hint: '主人週末上午在客廳活動，使用神力會增加鬧鬼程度。', pos: [1.2, 0, 6.2] };
+        if (m < 9 * 60) return { status: 'asleep', label: '💤 主人：假日補眠（安全）', hint: '假日補眠熟睡中，此時施法不會增加鬧鬼程度。', pos: [-27.6, 0.72, 20.4] };
+        if (m < 12 * 60) return { status: 'awake', label: '🏠 主人：假日清醒在家（施法↑鬧鬼）', hint: '主人週末上午在客廳活動，使用神力會增加鬧鬼程度。', pos: [2.4, 0, 12.4] };
         if (m < 18 * 60) return { status: 'away', label: '🎡 主人：假日出遊（安全）', hint: '主人週末出去玩不在家，可安心守護屋內。', pos: null };
-        if (m < 23 * 60 + 30) return { status: 'awake', label: '🏠 主人：假日返家清醒（施法↑鬧鬼）', hint: '主人玩回來在客廳休息，使用神力會增加鬧鬼程度。', pos: [1.2, 0, 9.2] };
-        return { status: 'asleep', label: '💤 主人：熟睡中（安全）', hint: '主人玩累睡著了，此時施法不會增加鬧鬼程度。', pos: [-13.8, 0.72, 10.2] };
+        if (m < 23 * 60 + 30) return { status: 'awake', label: '🏠 主人：假日返家清醒（施法↑鬧鬼）', hint: '主人玩回來在客廳休息，使用神力會增加鬧鬼程度。', pos: [2.4, 0, 18.4] };
+        return { status: 'asleep', label: '💤 主人：熟睡中（安全）', hint: '主人玩累睡著了，此時施法不會增加鬧鬼程度。', pos: [-27.6, 0.72, 20.4] };
       }
     }
 
@@ -387,9 +494,9 @@
     const SKY_NIGHT = 0x10172b;
     const SKY_SPIRIT = 0x162044;
     scene.background = new THREE.Color(SKY_DAY);
-    scene.fog = new THREE.FogExp2(SKY_DAY, 0.009);
+    scene.fog = new THREE.FogExp2(SKY_DAY, 0.0055);
 
-    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 160);
+    const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 260);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
@@ -409,22 +516,22 @@
     const roomLights = [];
     function addRoomLight(x, z, color = 0xffe4b8, intensity = 1.35, dist = 24) {
       const l = new THREE.PointLight(color, intensity, dist, 1.15);
-      l.position.set(x, 3.85, z);
+      l.position.set(x, 4.55, z);
       scene.add(l);
       const bulb = new THREE.Mesh(
         new THREE.SphereGeometry(0.16, 10, 10),
         new THREE.MeshBasicMaterial({ color: 0xfff3d1 })
       );
-      bulb.position.set(x, 4.05, z);
+      bulb.position.set(x, 4.82, z);
       scene.add(bulb);
       roomLights.push({ light: l, base: intensity });
     }
     // 3x House room lights (House X in [-18, 18], Z in [-15, 15], Ceiling Y = 4.2)
-    addRoomLight(-9.0, -7.8, 0xffd194, 1.6, 26); // Kitchen / Altar
-    addRoomLight(9.2, -7.8, 0xffe6c2, 1.3, 24);  // Entry
-    addRoomLight(1.2, 6.2, 0xffe8c7, 1.5, 26);   // Living
-    addRoomLight(-11.4, 7.2, 0xffd7b8, 1.25, 24);// Bedroom
-    addRoomLight(12.6, 7.8, 0xdbeafe, 1.15, 22); // Balcony
+    addRoomLight(-18.0, -15.6, 0xffd194, 2.0, 56); // Kitchen / Altar
+    addRoomLight(18.4, -15.6, 0xffe6c2, 1.8, 52);  // Entry
+    addRoomLight(2.4, 12.4, 0xffe8c7, 2.0, 58);    // Living
+    addRoomLight(-22.8, 14.4, 0xffd7b8, 1.7, 52);  // Bedroom
+    addRoomLight(25.2, 15.6, 0xdbeafe, 1.6, 48);   // Balcony
 
     // ---------- Collision Registries ----------
     const outerColliders = []; // Yard boundary fence (always solid)
@@ -591,41 +698,41 @@
     const matFence = new THREE.MeshStandardMaterial({ map: texPlaster, color: 0xd9d2c5, roughness: 0.92 });
 
     // ---------- Outdoor Courtyard (60m x 52m walkable around the 36m x 30m house!) ----------
-    const yardGround = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), matGrass);
+    const yardGround = new THREE.Mesh(new THREE.PlaneGeometry(210, 210), matGrass);
     yardGround.rotation.x = -Math.PI / 2;
     yardGround.position.y = -0.025;
     scene.add(yardGround);
 
-    // Front walkway from front door (X=10.2, Z=-15) out to yard gate
-    const frontWalk = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 11.2), matStone);
+    // Front walkway from front door (X=20.4, Z=-30) out to yard gate
+    const frontWalk = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 22.4), matStone);
     frontWalk.rotation.x = -Math.PI / 2;
-    frontWalk.position.set(10.2, -0.015, -20.6);
+    frontWalk.position.set(20.4, -0.015, -41.2);
     scene.add(frontWalk);
 
     // Back patio stone slab outside balcony door
-    const backPatio = new THREE.Mesh(new THREE.PlaneGeometry(11, 8.5), matStone);
+    const backPatio = new THREE.Mesh(new THREE.PlaneGeometry(20, 16), matStone);
     backPatio.rotation.x = -Math.PI / 2;
-    backPatio.position.set(12.2, -0.015, 19.2);
+    backPatio.position.set(25.2, -0.015, 38.0);
     scene.add(backPatio);
 
     // Side stepping stones around West side of house
-    for (let z = -12; z <= 12; z += 4) {
-      const st = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.05, 1.3), matStone);
-      st.position.set(-22.2, -0.01, z);
+    for (let z = -24; z <= 24; z += 6) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.05, 1.6), matStone);
+      st.position.set(-42.5, -0.01, z);
       scene.add(st);
     }
 
-    // Yard perimeter wall/fence (X = ±30, Z = ±26, always solid)
+    // Yard perimeter wall/fence (X = ±58, Z = ±52, always solid)
     function addFence(x, z, w, d) {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 1.8, d), matFence);
-      mesh.position.set(x, 0.9, z);
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, 2.2, d), matFence);
+      mesh.position.set(x, 1.1, z);
       scene.add(mesh);
       addColliderBox(x, z, w, d, true);
     }
-    addFence(0, -26, 60.8, 0.5);
-    addFence(0, 26, 60.8, 0.5);
-    addFence(-30, 0, 0.5, 52.8);
-    addFence(30, 0, 0.5, 52.8);
+    addFence(0, -52, 117.0, 0.6);
+    addFence(0, 52, 117.0, 0.6);
+    addFence(-58, 0, 0.6, 105.0);
+    addFence(58, 0, 0.6, 105.0);
 
     // Courtyard Trees (trunk collider in innerColliders)
     const matTrunk = new THREE.MeshStandardMaterial({ color: 0x5c3d2e, roughness: 0.9 });
@@ -644,29 +751,29 @@
       scene.add(g);
       addColliderBox(x, z, 0.8 * s, 0.8 * s, false);
     }
-    addTree(-23, -19, 1.2);
-    addTree(23, -19, 1.15);
-    addTree(-24, 18, 1.3);
-    addTree(23, 20, 1.1);
-    addTree(-10, -21, 1.0);
-    addTree(-3, 21, 1.05);
+    addTree(-46, -38, 1.5);
+    addTree(46, -38, 1.45);
+    addTree(-48, 36, 1.6);
+    addTree(46, 40, 1.4);
+    addTree(-20, -42, 1.3);
+    addTree(-6, 42, 1.35);
 
     // Taiwanese outdoor street lamp near front yard walkway
-    const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 4.4, 8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 }));
-    lampPole.position.set(7.4, 2.2, -20.5);
+    const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 4.8, 8), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5 }));
+    lampPole.position.set(14.8, 2.4, -41.0);
     scene.add(lampPole);
-    addBlobShadow(scene, 7.4, -20.5, 1.15, 1.15, 0.012);
-    const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffe4a0 }));
-    lampBulb.position.set(7.4, 4.45, -20.5);
+    addBlobShadow(scene, 14.8, -41.0, 1.25, 1.25, 0.012);
+    const lampBulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 10), new THREE.MeshBasicMaterial({ color: 0xffe4a0 }));
+    lampBulb.position.set(14.8, 4.85, -41.0);
     scene.add(lampBulb);
-    const outdoorLamp = new THREE.PointLight(0xffd992, 1.1, 28, 1.2);
-    outdoorLamp.position.set(7.4, 4.2, -20.5);
+    const outdoorLamp = new THREE.PointLight(0xffd992, 1.6, 52, 1.1);
+    outdoorLamp.position.set(14.8, 4.6, -41.0);
     scene.add(outdoorLamp);
-    addColliderBox(7.4, -20.5, 0.45, 0.45, false);
+    addColliderBox(14.8, -41.0, 0.45, 0.45, false);
 
     // Parked Taiwanese scooter in front yard
     const scooter = new THREE.Group();
-    scooter.position.set(14.5, 0, -19.2);
+    scooter.position.set(27.5, 0, -38.4);
     scooter.rotation.y = -0.35;
     const scBody = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.72, 1.65), new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.45 }));
     scBody.position.y = 0.55;
@@ -678,35 +785,35 @@
     scooter.add(scBody, scWheelF, scWheelB, scHandle);
     addBlobShadow(scooter, 0, 0, 1.45, 2.25, 0.014);
     scene.add(scooter);
-    addColliderBox(14.5, -19.2, 1.0, 1.8, false);
+    addColliderBox(27.5, -38.4, 1.0, 1.8, false);
 
     // Courtyard Wooden Bench
     const bench = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.48, 0.55), matWood);
-    bench.position.set(4.5, 0.24, -18.2);
+    bench.position.set(9.0, 0.24, -36.4);
     scene.add(bench);
-    addBlobShadow(scene, 4.5, -18.2, 2.45, 1.0, 0.012);
-    addColliderBox(4.5, -18.2, 2.0, 0.55, false);
+    addBlobShadow(scene, 9.0, -36.4, 2.45, 1.0, 0.012);
+    addColliderBox(9.0, -36.4, 2.0, 0.55, false);
 
     // ---------- 3x House Geometry (36m x 30m, X in [-18, 18], Z in [-15, 15], Ceiling Y = 4.2m) ----------
-    const WALL_H = 4.2;
-    const floor = new THREE.Mesh(new THREE.PlaneGeometry(36, 30), matFloor);
+    const WALL_H = 5.0;
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(72, 60), matFloor);
     floor.rotation.x = -Math.PI / 2;
     scene.add(floor);
 
     // Kitchen terrazzo floor patch
-    const kFloor = new THREE.Mesh(new THREE.PlaneGeometry(18.6, 14.4), matTile);
+    const kFloor = new THREE.Mesh(new THREE.PlaneGeometry(37.2, 28.8), matTile);
     kFloor.rotation.x = -Math.PI / 2;
-    kFloor.position.set(-8.7, 0.005, -7.8);
+    kFloor.position.set(-17.4, 0.005, -15.6);
     scene.add(kFloor);
 
     // Ceiling & slight roof overhang so house looks grounded from outside
-    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(36, 30), matCeil);
+    const ceil = new THREE.Mesh(new THREE.PlaneGeometry(72, 60), matCeil);
     ceil.rotation.x = Math.PI / 2;
     ceil.position.y = WALL_H;
     scene.add(ceil);
 
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(38.4, 0.45, 32.4), matRoof);
-    roof.position.y = WALL_H + 0.25;
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(76.8, 0.55, 64.8), matRoof);
+    roof.position.y = WALL_H + 0.3;
     scene.add(roof);
 
     function addWall(x, z, w, d, colorMat = matWall, height = WALL_H, centerY = null) {
@@ -719,29 +826,27 @@
     }
 
     // Exterior Walls WITH wide passable doorway openings to the Outdoor Courtyard!
-    // 1. North wall (Z = -15): Front Doorway at X in [8.4, 12.0] (width 3.6m)
-    addWall(-4.9, -15, 26.6, 0.4, matExtWall);
-    addWall(15.1, -15, 6.2, 0.4, matExtWall);
-    // Doorway lintel (visual only, above head height)
-    const frontLintel = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.42), matExtWall);
-    frontLintel.position.set(10.2, 3.65, -15);
+    // 1. North wall (Z = -30): Front Doorway at X in [16.8, 24.0] (width 7.2m)
+    addWall(-9.8, -30, 53.2, 0.5, matExtWall);
+    addWall(30.2, -30, 12.4, 0.5, matExtWall);
+    const frontLintel = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.3, 0.52), matExtWall);
+    frontLintel.position.set(20.4, 4.35, -30);
     scene.add(frontLintel);
-    // Open red front door leaf swung inward so it clearly invites walking outside
-    const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.95, 0.12), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.6 }));
-    frontDoor.position.set(8.55, 1.475, -14.1);
+    const frontDoor = new THREE.Mesh(new THREE.BoxGeometry(2.2, 3.6, 0.14), new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.6 }));
+    frontDoor.position.set(17.1, 1.8, -28.6);
     frontDoor.rotation.y = Math.PI * 0.44;
     scene.add(frontDoor);
 
-    // 2. South wall (Z = 15): Back Patio Doorway at X in [10.8, 14.4] (width 3.6m)
-    addWall(-3.7, 15, 29.0, 0.4, matExtWall);
-    addWall(16.3, 15, 3.8, 0.4, matExtWall);
-    const backLintel = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.1, 0.42), matExtWall);
-    backLintel.position.set(12.6, 3.65, 15);
+    // 2. South wall (Z = 30): Back Patio Doorway at X in [21.6, 28.8] (width 7.2m)
+    addWall(-7.4, 30, 58.0, 0.5, matExtWall);
+    addWall(32.6, 30, 7.6, 0.5, matExtWall);
+    const backLintel = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.3, 0.52), matExtWall);
+    backLintel.position.set(25.2, 4.35, 30);
     scene.add(backLintel);
 
-    // 3. West & East exterior walls + visible windows (for human sneaking / natural visual cues)
-    addWall(-18, 0, 0.4, 30.4, matExtWall);
-    addWall(18, 0, 0.4, 30.4, matExtWall);
+    // 3. West & East exterior walls + visible windows
+    addWall(-36, 0, 0.5, 60.6, matExtWall);
+    addWall(36, 0, 0.5, 60.6, matExtWall);
 
     const matWinGlass = new THREE.MeshStandardMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.45, roughness: 0.15, metalness: 0.2 });
     const matWinFrame = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
@@ -760,25 +865,70 @@
       scene.add(wg);
     }
     // West bedroom window, East balcony window, North kitchen window
-    addWindowVisual(-18, 1.9, 6.2, Math.PI / 2);
-    addWindowVisual(18, 1.9, 4.5, Math.PI / 2);
-    addWindowVisual(-9.5, 1.9, -15, 0);
+    addWindowVisual(-36, 2.2, 12.4, Math.PI / 2);
+    addWindowVisual(36, 2.2, 9.0, Math.PI / 2);
+    addWindowVisual(-19.0, 2.2, -30, 0);
 
-    // Inner Dividing Walls WITH wide doorways (3.8m - 4.4m)
-    // Kitchen (-X,-Z) vs Entry (+X,-Z) at X = 0.6, doorway Z in [-5.0, -0.6]
-    addWall(0.6, -10.0, 0.35, 10.0);
-    // Kitchen (-X,-Z) vs Bedroom/Living at Z = -0.6, doorway X in [-4.8, 0.6]
-    addWall(-11.4, -0.6, 13.2, 0.35);
-    // Bedroom (-X,+Z) vs Living at X = -4.8, doorway Z in [-0.6, 5.4]
-    addWall(-4.8, 10.2, 0.35, 9.6);
-    // Living vs Balcony (+X,+Z) at X = 7.2, doorway Z in [3.0, 7.2]
-    addWall(7.2, 1.2, 0.35, 3.6);
-    addWall(7.2, 11.1, 0.35, 7.8);
+    // Inner Dividing Walls WITH wide doorways
+    // Kitchen (-X,-Z) vs Entry (+X,-Z) at X = 1.2, doorway Z in [-10.0, -1.2]
+    addWall(1.2, -20.0, 0.45, 20.0);
+    // Kitchen (-X,-Z) vs Bedroom/Living at Z = -1.2, doorway X in [-9.6, 1.2]
+    addWall(-22.8, -1.2, 26.4, 0.45);
+    // Bedroom (-X,+Z) vs Living at X = -9.6, doorway Z in [-1.2, 10.8]
+    addWall(-9.6, 20.4, 0.45, 19.2);
+    // Living vs Balcony (+X,+Z) at X = 14.4, doorway Z in [6.0, 14.4]
+    addWall(14.4, 2.4, 0.45, 7.2);
+    addWall(14.4, 22.2, 0.45, 15.6);
+    // Living room decorative partition wall (helps players loop around chases!)
+    addWall(2.4, 12.0, 5.2, 0.45);
+
+    // Physical Taiwanese Wall Light Switches (mounted near doorways at y = 1.25m)
+    const wallSwitches = [];
+    function addLightSwitch(x, y, z, rotY, roomName, roomIdx) {
+      const g = new THREE.Group();
+      g.position.set(x, y, z);
+      g.rotation.y = rotY;
+      const plate = new THREE.Mesh(
+        new THREE.BoxGeometry(0.24, 0.36, 0.045),
+        new THREE.MeshStandardMaterial({ color: 0xf5f0e6, roughness: 0.45 })
+      );
+      const rockerMat = new THREE.MeshStandardMaterial({ color: 0xe7e0d2, roughness: 0.35 });
+      const rocker1 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.055), rockerMat);
+      rocker1.position.set(-0.045, 0.02, 0.015);
+      rocker1.rotation.x = -0.18;
+      const rocker2 = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.055), rockerMat);
+      rocker2.position.set(0.045, 0.02, 0.015);
+      rocker2.rotation.x = -0.18;
+      const led = new THREE.Mesh(
+        new THREE.CircleGeometry(0.018, 10),
+        new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
+      );
+      led.position.set(0, -0.11, 0.028);
+      g.add(plate, rocker1, rocker2, led);
+      g.userData = {
+        kind: 'switch',
+        roomName,
+        roomIdx,
+        rockers: [rocker1, rocker2],
+        led,
+        name: `💡 電燈開關（${roomName}）`,
+        hint: '點擊可觸發該區閃燈（8神力），嚇跑附近怕燈閃的訪客',
+      };
+      scene.add(g);
+      interactables.push(g);
+      wallSwitches.push(g);
+      return g;
+    }
+    addLightSwitch(0.92, 1.25, -10.8, -Math.PI / 2, '廚房神壇', 0);
+    addLightSwitch(1.48, 1.25, -10.8, Math.PI / 2, '玄關大門', 1);
+    addLightSwitch(14.12, 1.25, 5.2, -Math.PI / 2, '客廳', 2);
+    addLightSwitch(-9.88, 1.25, 11.6, -Math.PI / 2, '主臥室', 3);
+    addLightSwitch(14.68, 1.25, 5.2, Math.PI / 2, '後陽台', 4);
 
     // ---------- Realistic Human-Scale Furniture Props (WITH AABB Colliders!) ----------
     // 1. Kitchen Low Altar Table (神壇矮桌 — height 0.65m, collider matches footprint)
     const altarGroup = new THREE.Group();
-    altarGroup.position.set(-14.2, 0, -12.8);
+    altarGroup.position.set(-28.4, 0, -25.6);
     const altarTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.1, 0.85), matRedWood);
     altarTop.position.y = 0.65;
     altarGroup.add(altarTop);
@@ -811,23 +961,23 @@
     altarGroup.add(tablet);
     scene.add(altarGroup);
     addBlobShadow(altarGroup, 0, 0, 2.25, 1.4, 0.018);
-    addColliderBox(-14.2, -12.8, 1.6, 0.85, false);
+    addColliderBox(-28.4, -25.6, 1.6, 0.85, false);
     altarGroup.userData = { kind: 'altar', name: '🏮 地基主神壇（矮桌）', hint: '供奉炸雞腿便當與香火，點擊可收香火或吸取神力' };
     interactables.push(altarGroup);
 
     // Kitchen Dining Table (adds realistic scale in the huge kitchen!)
     const diningTable = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.78, 1.1), matWood);
-    diningTable.position.set(-7.5, 0.39, -7.2);
+    diningTable.position.set(-15.0, 0.39, -14.4);
     scene.add(diningTable);
-    addBlobShadow(scene, -7.5, -7.2, 3.0, 1.65, 0.014);
-    addColliderBox(-7.5, -7.2, 2.4, 1.1, false);
+    addBlobShadow(scene, -15.0, -14.4, 3.0, 1.65, 0.014);
+    addColliderBox(-15.0, -14.4, 2.4, 1.1, false);
 
     // Incense smoke particles (aligned above new altar position)
     const smokeParticles = [];
     const smokeMat = new THREE.MeshBasicMaterial({ color: 0xe7e5e4, transparent: true, opacity: 0.45 });
     for (let i = 0; i < 14; i++) {
       const p = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 6), smokeMat);
-      p.position.set(-14.2 + (Math.random() - 0.5) * 0.12, 1.05 + Math.random() * 1.4, -12.75 + (Math.random() - 0.5) * 0.12);
+      p.position.set(-28.4 + (Math.random() - 0.5) * 0.12, 1.05 + Math.random() * 1.4, -25.5 + (Math.random() - 0.5) * 0.12);
       scene.add(p);
       smokeParticles.push({ mesh: p, speed: 0.25 + Math.random() * 0.2 });
     }
@@ -844,9 +994,9 @@
         });
         const mesh = new THREE.Mesh(orbGeo, mat);
         const start = new THREE.Vector3(
-          -14.2 + (Math.random() - 0.5) * 0.24,
+          -28.4 + (Math.random() - 0.5) * 0.24,
           0.95 + Math.random() * 0.18,
-          -12.75 + (Math.random() - 0.5) * 0.24
+          -25.5 + (Math.random() - 0.5) * 0.24
         );
         mesh.position.copy(start);
         scene.add(mesh);
@@ -864,36 +1014,36 @@
 
     // 2. Entry Shoe Rack
     const shoeRack = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.85, 0.5), matWood);
-    shoeRack.position.set(16.2, 0.425, -9.8);
+    shoeRack.position.set(32.4, 0.425, -19.6);
     scene.add(shoeRack);
-    addBlobShadow(scene, 16.2, -9.8, 2.1, 0.95, 0.014);
-    addColliderBox(16.2, -9.8, 1.6, 0.5, false);
+    addBlobShadow(scene, 32.4, -19.6, 2.1, 0.95, 0.014);
+    addColliderBox(32.4, -19.6, 1.6, 0.5, false);
 
     // 3. Living Room Sofa, Coffee Table, TV & Orange Cat!
     const sofa = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.82, 0.95), new THREE.MeshStandardMaterial({ color: 0x6b7280, roughness: 0.9 }));
-    sofa.position.set(1.2, 0.41, 10.8);
+    sofa.position.set(2.4, 0.41, 21.6);
     scene.add(sofa);
-    addBlobShadow(scene, 1.2, 10.8, 3.45, 1.55, 0.014);
-    addColliderBox(1.2, 10.8, 2.8, 0.95, false);
+    addBlobShadow(scene, 2.4, 21.6, 3.45, 1.55, 0.014);
+    addColliderBox(2.4, 21.6, 2.8, 0.95, false);
 
     const table = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.42, 0.8), matWood);
-    table.position.set(1.2, 0.21, 8.2);
+    table.position.set(2.4, 0.21, 16.4);
     scene.add(table);
-    addBlobShadow(scene, 1.2, 8.2, 2.0, 1.25, 0.014);
-    addColliderBox(1.2, 8.2, 1.5, 0.8, false);
+    addBlobShadow(scene, 2.4, 16.4, 2.0, 1.25, 0.014);
+    addColliderBox(2.4, 16.4, 1.5, 0.8, false);
 
     const tvStand = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.48, 0.5), matWood);
-    tvStand.position.set(1.2, 0.24, 0.45);
+    tvStand.position.set(2.4, 0.24, 0.9);
     scene.add(tvStand);
-    addBlobShadow(scene, 1.2, 0.45, 2.65, 1.0, 0.014);
-    addColliderBox(1.2, 0.45, 2.1, 0.5, false);
+    addBlobShadow(scene, 2.4, 0.9, 2.65, 1.0, 0.014);
+    addColliderBox(2.4, 0.9, 2.1, 0.5, false);
     const tv = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.98, 0.08), new THREE.MeshStandardMaterial({ color: 0x1e293b, emissive: 0x1e3a5f, emissiveIntensity: 0.4 }));
-    tv.position.set(1.2, 1.12, 0.42);
+    tv.position.set(2.4, 1.12, 0.86);
     scene.add(tv);
 
     // Cute 3D Orange Cat (家貓橘子 — sitting on the coffee table!)
     const catGroup = new THREE.Group();
-    catGroup.position.set(1.2, 0.42, 8.2);
+    catGroup.position.set(2.4, 0.42, 16.4);
     const matCat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.7 });
     const catBody = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 10), matCat);
     catBody.scale.set(1, 0.9, 1.25); catBody.position.y = 0.16;
@@ -912,20 +1062,20 @@
 
     // 4. Bedroom Bed
     const bed = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.55, 2.3), new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.85 }));
-    bed.position.set(-13.8, 0.275, 10.2);
+    bed.position.set(-27.6, 0.275, 20.4);
     scene.add(bed);
-    addBlobShadow(scene, -13.8, 10.2, 2.8, 2.95, 0.014);
-    addColliderBox(-13.8, 10.2, 2.1, 2.3, false);
+    addBlobShadow(scene, -27.6, 20.4, 2.8, 2.95, 0.014);
+    addColliderBox(-27.6, 20.4, 2.1, 2.3, false);
     const blanket = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.2, 1.5), new THREE.MeshStandardMaterial({ color: 0x3b82f6, roughness: 0.9 }));
-    blanket.position.set(-13.8, 0.52, 10.55);
+    blanket.position.set(-27.6, 0.52, 20.75);
     scene.add(blanket);
 
     // 5. Balcony Washer
     const washer = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.95, 0.8), new THREE.MeshStandardMaterial({ color: 0xf1f5f9 }));
-    washer.position.set(15.8, 0.475, 12.6);
+    washer.position.set(31.6, 0.475, 25.2);
     scene.add(washer);
-    addBlobShadow(scene, 15.8, 12.6, 1.25, 1.25, 0.014);
-    addColliderBox(15.8, 12.6, 0.8, 0.8, false);
+    addBlobShadow(scene, 31.6, 25.2, 1.25, 1.25, 0.014);
+    addColliderBox(31.6, 25.2, 0.8, 0.8, false);
 
     // ---------- Rich Taiwanese Home Decorations (Pure Three.js Primitives, Zero External Files!) ----------
     function addVase(x, y, z, color = 0x3b82f6, flowerColor = 0xf43f5e, scale = 1) {
@@ -1057,22 +1207,73 @@
       altarGroup.add(lg);
     }
 
+    // ---------- Grabbable / Throwable Props & 3D Skill FX Registries ----------
+    const grabbables = [];
+    const thrownProps = [];
+    const activeEffects = [];
+    let heldProp = null;
+
+    function registerGrabbable(mesh, label, groundY = 0.08) {
+      mesh.userData = {
+        kind: 'prop',
+        name: label,
+        hint: '點主鍵「拿起」，再瞄準訪客「丟出 (15神力)」',
+        prop: {
+          mesh,
+          label,
+          groundY,
+          homePos: mesh.position.clone(),
+          homeRot: mesh.rotation.clone(),
+          state: 'home', // home | held | flying | landed
+          vel: new THREE.Vector3(),
+          spin: new THREE.Vector3(),
+          landTimer: 0,
+          hitChecked: false,
+        },
+      };
+      interactables.push(mesh);
+      grabbables.push(mesh.userData.prop);
+      return mesh;
+    }
+
+    function spawnWardRing(x, z) {
+      const geo = new THREE.TorusGeometry(0.6, 0.08, 10, 32);
+      const mat = new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.92 });
+      const ring = new THREE.Mesh(geo, mat);
+      ring.rotation.x = Math.PI / 2;
+      ring.position.set(x, 0.12, z);
+      scene.add(ring);
+      activeEffects.push({ mesh: ring, t: 0, dur: 0.95, kind: 'ward' });
+    }
+
+    function spawnManifestBurst(x, y, z) {
+      const geo = new THREE.TorusGeometry(0.45, 0.12, 10, 28);
+      const mat = new THREE.MeshBasicMaterial({ color: 0xf87171, transparent: true, opacity: 0.95 });
+      const ring = new THREE.Mesh(geo, mat);
+      ring.position.set(x, y, z);
+      ring.lookAt(camera.position);
+      scene.add(ring);
+      activeEffects.push({ mesh: ring, t: 0, dur: 0.65, kind: 'manifest' });
+    }
+
     // Kitchen Decorations: Vase, Fruit Bowl, Tatung-style Electric Rice Cooker (大同電鍋風格), Wall Clock
-    addVase(-8.1, 0.78, -7.2, 0xf8fafc, 0xfb7185, 0.95);
+    const kitchenVase = addVase(-15.6, 0.78, -14.4, 0xf8fafc, 0xfb7185, 0.95);
+    registerGrabbable(kitchenVase, '🏺 餐桌白花瓶', 0.02);
     const fruitBowl = new THREE.Mesh(
       new THREE.CylinderGeometry(0.22, 0.12, 0.09, 12),
       new THREE.MeshStandardMaterial({ color: 0xfff7ed, roughness: 0.4 })
     );
-    fruitBowl.position.set(-7.0, 0.825, -7.1);
+    fruitBowl.position.set(-14.5, 0.825, -14.3);
     scene.add(fruitBowl);
     for (const [fx, fz, fc] of [[-0.06, 0.02, 0xf97316], [0.06, 0.01, 0xef4444], [0, -0.05, 0x84cc16]]) {
       const fr = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), new THREE.MeshStandardMaterial({ color: fc, roughness: 0.5 }));
-      fr.position.set(-7.0 + fx, 0.89, -7.1 + fz);
-      scene.add(fr);
+      fr.position.set(fx, 0.065, fz);
+      fruitBowl.add(fr);
     }
+    registerGrabbable(fruitBowl, '🍊 餐桌水果盤', 0.06);
     // Electric Rice Cooker on side corner of dining table
     const cooker = new THREE.Group();
-    cooker.position.set(-6.55, 0.78, -7.25);
+    cooker.position.set(-14.05, 0.78, -14.45);
     const cBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.19, 0.2, 12), new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35, metalness: 0.15 }));
     cBody.position.y = 0.1;
     const cLid = new THREE.Mesh(new THREE.SphereGeometry(0.17, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.5), new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.65, roughness: 0.25 }));
@@ -1084,7 +1285,7 @@
 
     // Kitchen Wall Clock
     const wallClock = new THREE.Group();
-    wallClock.position.set(-9.5, 2.55, -0.82);
+    wallClock.position.set(-19.0, 2.8, -1.46);
     wallClock.rotation.y = Math.PI;
     const wcRim = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 20), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.5 }));
     wcRim.rotation.x = Math.PI / 2;
@@ -1103,12 +1304,12 @@
       new THREE.MeshStandardMaterial({ color: 0xb99d7c, roughness: 0.96 })
     );
     livingRug.rotation.x = -Math.PI / 2;
-    livingRug.position.set(1.2, 0.008, 8.8);
+    livingRug.position.set(2.4, 0.008, 17.6);
     scene.add(livingRug);
 
     // Classic Corded Home Telephone (電話機) on TV stand
     const phone = new THREE.Group();
-    phone.position.set(0.45, 0.48, 0.48);
+    phone.position.set(1.65, 0.48, 0.93);
     const pBase = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.08, 0.22), new THREE.MeshStandardMaterial({ color: 0xbe123c, roughness: 0.4 }));
     pBase.position.y = 0.04;
     const pHandset = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.055, 0.07), new THREE.MeshStandardMaterial({ color: 0x9f1239, roughness: 0.4 }));
@@ -1117,47 +1318,54 @@
     scene.add(phone);
 
     // Vase & Stack of Books on TV Stand
-    addVase(1.98, 0.48, 0.46, 0x0d9488, 0xfde047, 0.85);
+    const tvVase = addVase(3.18, 0.48, 0.91, 0x0d9488, 0xfde047, 0.85);
+    registerGrabbable(tvVase, '🏺 電視櫃花瓶', 0.02);
     const bookColors = [0x1d4ed8, 0xb91c1c, 0x15803d];
+    let topBook = null;
     for (let i = 0; i < 3; i++) {
       const bk = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.042, 0.19), new THREE.MeshStandardMaterial({ color: bookColors[i], roughness: 0.8 }));
-      bk.position.set(1.25 + (i % 2 ? 0.02 : -0.02), 0.5 + i * 0.043, 0.48);
+      bk.position.set(2.45 + (i % 2 ? 0.02 : -0.02), 0.5 + i * 0.043, 0.93);
       bk.rotation.y = (i - 1) * 0.08;
       scene.add(bk);
+      if (i === 2) topBook = bk;
     }
+    if (topBook) registerGrabbable(topBook, '📕 精裝書本', 0.03);
 
     // Ceramic Teapot & Teacup on coffee table beside the cat
     const teapot = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.45 }));
     teapot.scale.set(1, 0.85, 1);
-    teapot.position.set(0.7, 0.49, 8.2);
+    teapot.position.set(1.9, 0.49, 16.4);
     scene.add(teapot);
+    registerGrabbable(teapot, '🫖 陶瓷茶壺', 0.08);
     const teacup = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.026, 0.05, 8), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.4 }));
-    teacup.position.set(0.86, 0.445, 8.15);
+    teacup.position.set(2.06, 0.445, 16.35);
     scene.add(teacup);
+    registerGrabbable(teacup, '🍵 小茶杯', 0.04);
 
     // Framed Wall Art in Living Room
-    addFrame(1.2, 2.35, 0.25, 1.35, 0.85, 0, 0x0284c7, 0x5c3d2e);
-    addFrame(-4.58, 2.15, 8.8, 0.85, 0.65, Math.PI / 2, 0xd97706, 0x451a03);
-    addFrame(-4.58, 2.15, 10.2, 0.85, 0.65, Math.PI / 2, 0x10b981, 0x451a03);
+    addFrame(2.4, 2.6, 0.35, 1.35, 0.85, 0, 0x0284c7, 0x5c3d2e);
+    addFrame(-9.34, 2.4, 17.6, 0.85, 0.65, Math.PI / 2, 0xd97706, 0x451a03);
+    addFrame(-9.34, 2.4, 20.4, 0.85, 0.65, Math.PI / 2, 0x10b981, 0x451a03);
 
     // Floor Lamp & Potted Plants in Living Room
-    addFloorLamp(3.2, 10.8);
-    addPottedPlant(-3.4, 12.6, 1.25);
-    addPottedPlant(5.6, 1.6, 1.1, 0x9a3412);
+    addFloorLamp(4.4, 21.6);
+    addPottedPlant(-6.8, 25.2, 1.4);
+    addPottedPlant(11.2, 3.2, 1.25, 0x9a3412);
 
     // Entryway Decorations: Vase, Key Tray, Wall Mirror, Plant
-    addVase(16.65, 0.85, -9.8, 0x2563eb, 0xffffff, 0.9);
+    addVase(32.85, 0.85, -19.6, 0x2563eb, 0xffffff, 0.9);
     const keyTray = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.12, 0.035, 12), new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.6, roughness: 0.3 }));
-    keyTray.position.set(15.75, 0.87, -9.8);
+    keyTray.position.set(31.95, 0.87, -19.6);
     scene.add(keyTray);
+    registerGrabbable(keyTray, '🔑 金色鑰匙盤', 0.03);
     const entryMirror = new THREE.Group();
-    entryMirror.position.set(16.2, 1.95, -14.74);
+    entryMirror.position.set(32.4, 2.1, -29.7);
     const mFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.35, 0.05), matWood);
     const mGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 1.2), new THREE.MeshStandardMaterial({ color: 0xe0f2fe, metalness: 0.85, roughness: 0.15 }));
     mGlass.position.z = 0.03;
     entryMirror.add(mFrame, mGlass);
     scene.add(entryMirror);
-    addPottedPlant(13.2, -13.6, 1.0);
+    addPottedPlant(26.4, -27.2, 1.2);
 
     // Bedroom Decorations: Nightstand, Warm Lamp, Alarm Clock, Wall Frames, Rug
     const bedroomRug = new THREE.Mesh(
@@ -1165,31 +1373,32 @@
       new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.96 })
     );
     bedroomRug.rotation.x = -Math.PI / 2;
-    bedroomRug.position.set(-11.2, 0.008, 10.2);
+    bedroomRug.position.set(-25.0, 0.008, 20.4);
     scene.add(bedroomRug);
 
     const nightstand = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.56, 0.55), matWood);
-    nightstand.position.set(-15.5, 0.28, 10.8);
+    nightstand.position.set(-29.3, 0.28, 21.0);
     scene.add(nightstand);
-    addBlobShadow(scene, -15.5, 10.8, 0.95, 0.9, 0.014);
+    addBlobShadow(scene, -29.3, 21.0, 0.95, 0.9, 0.014);
     const bedLampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.14, 10), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.5 }));
-    bedLampBase.position.set(-15.5, 0.63, 10.8);
+    bedLampBase.position.set(-29.3, 0.63, 21.0);
     const bedLampShade = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xfbbf24, emissiveIntensity: 0.4 }));
-    bedLampShade.position.set(-15.5, 0.78, 10.8);
+    bedLampShade.position.set(-29.3, 0.78, 21.0);
     scene.add(bedLampBase, bedLampShade);
     const alarmClock = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.08), new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.4 }));
-    alarmClock.position.set(-15.5, 0.61, 10.58);
+    alarmClock.position.set(-29.3, 0.61, 20.78);
     scene.add(alarmClock);
+    registerGrabbable(alarmClock, '⏰ 紅色鬧鐘', 0.05);
 
-    addFrame(-13.8, 2.25, 14.74, 1.1, 0.75, Math.PI, 0xf472b6, 0x4b5563);
-    addFrame(-17.74, 2.15, 10.2, 0.8, 0.6, Math.PI / 2, 0x6366f1, 0x4b5563);
-    addPottedPlant(-16.2, 13.4, 0.95);
+    addFrame(-27.6, 2.5, 29.7, 1.1, 0.75, Math.PI, 0xf472b6, 0x4b5563);
+    addFrame(-35.7, 2.4, 20.4, 0.8, 0.6, Math.PI / 2, 0x6366f1, 0x4b5563);
+    addPottedPlant(-32.4, 26.8, 1.15);
 
     // Balcony Plants & Drying Rack
-    addPottedPlant(10.2, 12.8, 1.05);
-    addPottedPlant(11.6, 13.4, 0.9, 0x7c2d12);
+    addPottedPlant(20.4, 25.6, 1.2);
+    addPottedPlant(23.2, 26.8, 1.05, 0x7c2d12);
     const rack = new THREE.Group();
-    rack.position.set(13.8, 0, 13.2);
+    rack.position.set(27.6, 0, 26.4);
     const rMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.35 });
     for (const dx of [-0.9, 0.9]) {
       const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.55, 6), rMat);
@@ -1209,8 +1418,8 @@
     scene.add(rack);
 
     // Front Porch Planters flanking the open red front door
-    addPottedPlant(7.5, -16.1, 1.15);
-    addPottedPlant(12.9, -16.1, 1.15);
+    addPottedPlant(15.2, -31.8, 1.3);
+    addPottedPlant(25.6, -31.8, 1.3);
 
     // ---------- 3D House Owner (Physical Character following Weekday/Weekend Schedule!) ----------
     const ownerGroup = new THREE.Group();
@@ -1248,12 +1457,12 @@
     ownerGroup.add(suitcaseMesh);
 
     const MOVE_OUT_WAYPOINTS = [
-      new THREE.Vector3(-13.8, 0, 10.2), // Pack bedroom luggage
-      new THREE.Vector3(-3.2, 0, 4.8),   // Through bedroom door
-      new THREE.Vector3(1.2, 0, -2.5),   // Through living hallway
-      new THREE.Vector3(10.2, 0, -9.8),  // Entryway
-      new THREE.Vector3(10.2, 0, -15.5), // Out the open front door!
-      new THREE.Vector3(10.2, 0, -22.5), // Past front yard gate -> Game Over if haunt still 100%!
+      new THREE.Vector3(-27.6, 0, 20.4), // Pack bedroom luggage
+      new THREE.Vector3(-6.4, 0, 9.6),   // Through bedroom door
+      new THREE.Vector3(2.4, 0, -5.0),   // Through living hallway
+      new THREE.Vector3(20.4, 0, -19.6), // Entryway
+      new THREE.Vector3(20.4, 0, -31.0), // Out the open front door!
+      new THREE.Vector3(20.4, 0, -45.0), // Past front yard gate -> Game Over if haunt still 100%!
     ];
 
     function triggerGameOver() {
@@ -1290,7 +1499,7 @@
       }
     }
 
-    ownerGroup.position.set(-7.5, 0, -5.2);
+    ownerGroup.position.set(-15.0, 0, -10.4);
     ownerGroup.userData = { kind: 'owner', name: '🏠 房屋主人', hint: '正在屋內活動' };
     scene.add(ownerGroup);
     interactables.push(ownerGroup);
@@ -1309,8 +1518,8 @@
           '周圍空氣變得沉重，似乎帶有強烈的怨氣與敵意。',
         ],
         entryPaths: [
-          [[-21.5, 1.15, 6.2], [-15.0, 1.15, 6.2], [-10.5, 1.15, 6.2]],
-          [[21.5, 1.15, -3.5], [14.5, 1.15, -3.5], [4.2, 1.15, 3.8]],
+          [[-43.0, 1.15, 12.4], [-30.0, 1.15, 12.4], [-21.0, 1.15, 12.4]],
+          [[43.0, 1.15, -7.0], [29.0, 1.15, -7.0], [8.4, 1.15, 7.6]],
         ],
       },
       {
@@ -1324,8 +1533,8 @@
           '腳步放得很輕，每聽到一點動靜就會停下來張望。',
         ],
         entryPaths: [
-          [[10.2, 0, -21.5], [10.2, 0, -15.5], [10.2, 0, -10.2], [14.2, 0, -9.8]],
-          [[-20.5, 0, 6.2], [-16.2, 0, 6.2], [-10.8, 0, 7.6]],
+          [[20.4, 0.0, -43.0], [20.4, 0.0, -31.0], [20.4, 0.0, -20.4], [28.4, 0.0, -19.6]],
+          [[-41.0, 0.0, 12.4], [-32.4, 0.0, 12.4], [-21.6, 0.0, 15.2]],
         ],
       },
       {
@@ -1339,22 +1548,22 @@
           '舉止顯得格外得意，看起來不像是平常住在這的人。',
         ],
         entryPaths: [
-          [[10.2, 0, -21.5], [10.2, 0, -15.5], [10.2, 0, -10.0], [3.5, 0, -3.5], [-1.2, 0, 4.8]],
+          [[20.4, 0.0, -43.0], [20.4, 0.0, -31.0], [20.4, 0.0, -20.0], [7.0, 0.0, -7.0], [-2.4, 0.0, 9.6]],
         ],
       },
       {
         type: 'blackflag', kindClass: 'spirit', name: '🏴 黑令旗幽靈',
-        unknownLabel: '舉旗冷霧靈體', color: 0x111827, emissive: 0x475569, speed: 1.2,
+        unknownLabel: '暗紅漂浮身影', color: 0x7f1d1d, emissive: 0xb91c1c, speed: 1.55,
         weak: 'dream', hostile: false, blackflag: true,
-        spawnNotice: '🌬️ 一道肅穆而冰冷的霧氣緩緩穿牆而入…',
+        spawnNotice: '🌫️ 一股陰冷的暗紅氣息從牆外滲了進來…',
         quotes: [
-          '神情平靜肅殺，手裡穩穩舉著一面漆黑小令旗…',
-          '低語：「因果未了，吾乃奉旨而來，勿輕舉妄動。」',
-          '並不四處亂闖，只是靜靜停駐等待公道與調解。',
+          '散發刺骨寒意，身形焦躁顫抖，正貼著牆面徘徊…',
+          '低吼：「誰也別想管這裡……」',
+          '周圍空氣變得沉重，似乎帶有強烈的怨氣與敵意。',
         ],
         entryPaths: [
-          [[-9.5, 0.9, -18.5], [-9.5, 0.9, -13.0], [-4.2, 0.9, -4.5], [4.0, 0.9, -4.5]],
-          [[21.0, 0.9, 4.5], [14.0, 0.9, 4.5], [4.2, 0.9, -4.2]],
+          [[-43.0, 1.15, 12.4], [-30.0, 1.15, 12.4], [-21.0, 1.15, 12.4]],
+          [[43.0, 1.15, -7.0], [29.0, 1.15, -7.0], [8.4, 1.15, 7.6]],
         ],
       },
       {
@@ -1368,8 +1577,8 @@
           '神色安詳，似乎隨時願意幫家裡調解是非。',
         ],
         entryPaths: [
-          [[-21.0, 0.15, -10.2], [-14.5, 0.15, -10.2], [-9.2, 0.15, -10.2]],
-          [[10.2, 0.15, -21.5], [10.2, 0.15, -15.5], [5.2, 0.15, -10.2], [-6.5, 0.15, -10.2]],
+          [[-42.0, 0.15, -20.4], [-29.0, 0.15, -20.4], [-18.4, 0.15, -20.4]],
+          [[20.4, 0.15, -43.0], [20.4, 0.15, -31.0], [10.4, 0.15, -20.4], [-13.0, 0.15, -20.4]],
         ],
       },
       {
@@ -1383,7 +1592,7 @@
           '舉止客氣，似乎真的能感應到你的存在。',
         ],
         entryPaths: [
-          [[10.2, 0, -21.5], [10.2, 0, -15.5], [10.2, 0, -9.8], [4.5, 0, -3.5], [4.2, 0, 7.2]],
+          [[20.4, 0.0, -43.0], [20.4, 0.0, -31.0], [20.4, 0.0, -19.6], [9.0, 0.0, -7.0], [8.4, 0.0, 14.4]],
         ],
       },
       {
@@ -1396,7 +1605,7 @@
           '好像感應得到你，正小心翼翼地靠近討摸摸。',
         ],
         entryPaths: [
-          [[12.6, 0, 23.0], [12.6, 0, 16.5], [12.6, 0, 11.2]],
+          [[25.2, 0.0, 46.0], [25.2, 0.0, 33.0], [25.2, 0.0, 22.4]],
         ],
       },
       {
@@ -1410,7 +1619,7 @@
           '低頭確認手機訂單，完全沒有亂看家裡的意思。',
         ],
         entryPaths: [
-          [[10.2, 0, -21.5], [10.2, 0, -15.5], [10.2, 0, -10.8]],
+          [[20.4, 0.0, -43.0], [20.4, 0.0, -31.0], [20.4, 0.0, -21.6]],
         ],
       },
       {
@@ -1424,7 +1633,7 @@
           '神情認真專注，只盯著電箱與水龍頭看。',
         ],
         entryPaths: [
-          [[10.2, 0, -21.5], [10.2, 0, -15.5], [10.2, 0, -10.0], [12.6, 0, 2.5], [14.2, 0, 10.6]],
+          [[20.4, 0.0, -43.0], [20.4, 0.0, -31.0], [20.4, 0.0, -20.0], [25.2, 0.0, 5.0], [28.4, 0.0, 21.2]],
         ],
       },
       {
@@ -1438,7 +1647,7 @@
           '笑容看起來有點勉強，似乎想趁屋主不注意多套一點話。',
         ],
         entryPaths: [
-          [[10.2, 0, -21.5], [10.2, 0, -15.5], [10.2, 0, -10.0], [4.5, 0, -3.5], [2.4, 0, 5.8]],
+          [[20.4, 0.0, -43.0], [20.4, 0.0, -31.0], [20.4, 0.0, -20.0], [9.0, 0.0, -7.0], [4.8, 0.0, 11.6]],
         ],
       },
       {
@@ -1452,7 +1661,7 @@
           '愛打聽又容易嚇到大驚小怪，一直往廚房神壇的方向瞄。',
         ],
         entryPaths: [
-          [[10.2, 0, -21.5], [10.2, 0, -15.5], [10.2, 0, -10.0], [3.5, 0, -2.5], [-2.0, 0, 3.8]],
+          [[20.4, 0.0, -43.0], [20.4, 0.0, -31.0], [20.4, 0.0, -20.0], [7.0, 0.0, -5.0], [-4.0, 0.0, 7.6]],
         ],
       },
     ];
@@ -1471,16 +1680,40 @@
       } else {
         const body = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.32, 1.15, 10), bodyMat);
         body.position.y = 0.62;
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: def.type === 'evil' ? 0x450a0a : 0xfde68a }));
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 10), new THREE.MeshStandardMaterial({ color: (def.type === 'evil' || def.blackflag) ? 0x450a0a : 0xfde68a }));
         head.position.y = 1.38;
         g.add(body, head);
         if (def.blackflag) {
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1.6, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-          pole.position.set(0.35, 1.1, 0);
-          const flag = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.32, 0.03), new THREE.MeshBasicMaterial({ color: 0x09090b }));
-          flag.position.set(0.56, 1.7, 0);
-          g.add(pole, flag);
+          const flagGroup = new THREE.Group();
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.7, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+          pole.position.set(0.38, 1.12, 0);
+          const flag = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.035), new THREE.MeshBasicMaterial({ color: 0x09090b }));
+          flag.position.set(0.62, 1.75, 0);
+          flagGroup.add(pole, flag);
+          flagGroup.visible = false; // HIDDEN until provoked!
+          g.add(flagGroup);
+          g.userData._flagGroup = flagGroup;
+          const seal = new THREE.Mesh(
+            new THREE.RingGeometry(0.11, 0.16, 14),
+            new THREE.MeshBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.0, side: THREE.DoubleSide })
+          );
+          seal.position.set(0, 0.92, 0.28);
+          g.add(seal);
+          g.userData._sealMesh = seal;
         }
+      }
+      // 3D HP Bar above spirits (shown when damaged)
+      if (def.kindClass === 'spirit' && !def.friendly) {
+        const hpWrap = new THREE.Group();
+        hpWrap.position.set(0, 1.88, 0);
+        const bg = new THREE.Mesh(new THREE.PlaneGeometry(0.95, 0.11), new THREE.MeshBasicMaterial({ color: 0x111827, side: THREE.DoubleSide }));
+        const fill = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.075), new THREE.MeshBasicMaterial({ color: 0xef4444, side: THREE.DoubleSide }));
+        fill.position.z = 0.005;
+        hpWrap.add(bg, fill);
+        hpWrap.visible = false;
+        g.add(hpWrap);
+        g.userData._hpWrap = hpWrap;
+        g.userData._hpFill = fill;
       }
       addBlobShadow(g, 0, 0, def.small ? 0.65 : 1.0, def.small ? 0.65 : 1.0, 0.016);
       // Neutral faint floor ring so players judge by color & behavior rather than a red/green spoiler!
@@ -1526,6 +1759,15 @@
         arrived: waypoints.length <= 1,
         quoteIndex: 0,
         quoteTimer: 0,
+        hp: def.type === 'evil' ? 100 : (def.blackflag ? 999 : 0),
+        maxHp: def.type === 'evil' ? 100 : (def.blackflag ? 999 : 0),
+        aggro: false,
+        aggroTimer: 0,
+        revealed: false,
+        stunTimer: 0,
+        atkCd: 0,
+        wanderTarget: null,
+        wanderWait: 0,
       };
       mesh.userData = { kind: 'visitor', visitor: vObj, name: def.unknownLabel, hint: def.quotes[0] };
       scene.add(mesh);
@@ -1546,22 +1788,32 @@
     }
 
     // ---------- Player Camera & Collision ----------
-    const player = { x: -11.4, z: -10.0, yaw: 2.35, pitch: -0.05, y: 1.1 };
+    const player = { x: -22.8, z: -20.0, yaw: 2.35, pitch: -0.05, y: 1.1 };
     const ROOM_TP = {
-      altar:   { x: -11.4, z: -10.2, yaw: 0.72 },
-      entry:   { x: 10.2,  z: -8.5,  yaw: 0 },
-      living:  { x: 1.2,   z: 4.5,   yaw: Math.PI },
-      bedroom: { x: -9.8,  z: 5.5,   yaw: 0.75 },
-      balcony: { x: 12.6,  z: 7.5,   yaw: Math.PI },
-      outdoor: { x: 10.2,  z: -21.0, yaw: Math.PI },
+      altar:   { x: -22.8, z: -20.4, yaw: 0.72 },
+      entry:   { x: 20.4,  z: -17.0, yaw: 0 },
+      living:  { x: 2.4,   z: 9.0,   yaw: Math.PI },
+      bedroom: { x: -19.6, z: 11.0,  yaw: 0.75 },
+      balcony: { x: 25.2,  z: 15.0,  yaw: Math.PI },
+      outdoor: { x: 20.4,  z: -42.0, yaw: Math.PI },
     };
 
+    const WANDER_POINTS = [
+      new THREE.Vector3(-22, 1.0, -18),
+      new THREE.Vector3(-12, 1.0, -14),
+      new THREE.Vector3(18, 1.0, -18),
+      new THREE.Vector3(6, 1.0, 4),
+      new THREE.Vector3(2, 1.0, 18),
+      new THREE.Vector3(-22, 1.0, 14),
+      new THREE.Vector3(24, 1.0, 14),
+    ];
+
     function detectRoomName(x, z) {
-      if (x < -18 || x > 18 || z < -15 || z > 15) return '戶外庭院';
-      if (z < -0.6 && x < 0.6) return '廚房神壇';
-      if (z < -0.6 && x >= 0.6) return '玄關大門';
-      if (x < -4.8 && z >= -0.6) return '主臥室';
-      if (x > 7.2 && z >= -0.6) return '後陽台';
+      if (x < -36 || x > 36 || z < -30 || z > 30) return '戶外庭院';
+      if (z < -1.2 && x < 1.2) return '廚房神壇';
+      if (z < -1.2 && x >= 1.2) return '玄關大門';
+      if (x < -9.6 && z >= -1.2) return '主臥室';
+      if (x > 14.4 && z >= -1.2) return '後陽台';
       return '客廳';
     }
 
@@ -1720,11 +1972,12 @@
     const raycaster = new THREE.Raycaster();
     let currentCardKey = '';
 
-    function triggerLightFlicker() {
+    function triggerLightFlicker(roomIdx = null) {
       let count = 0;
+      const targets = (roomIdx !== null && roomLights[roomIdx]) ? [roomLights[roomIdx]] : roomLights;
       const iv = setInterval(() => {
         count++;
-        roomLights.forEach(r => { r.light.intensity = count % 2 === 1 ? 0.08 : r.base; });
+        targets.forEach(r => { r.light.intensity = count % 2 === 1 ? 0.05 : r.base; });
         if (count >= 6) clearInterval(iv);
       }, 95);
     }
@@ -1733,7 +1986,41 @@
       const ownerInfo = getOwnerSchedule();
       const ownerAwake = ownerInfo.status === 'awake';
 
-      if (data.kind === 'altar') {
+      if (data.kind === 'switch') {
+        if (act === 'switch_flicker') {
+          if (state.mana < 8) { SFX.bad(); return toast('神力不足！撥開關需 8 神力'); }
+          state.mana -= 8;
+          // Animate rocker flip & indicator dot
+          if (data.rockers) {
+            data.rockers.forEach(rk => { rk.rotation.x = rk.rotation.x > 0 ? -0.18 : 0.18; });
+          }
+          triggerLightFlicker(data.roomIdx);
+          SFX.scare();
+          const rl = roomLights[data.roomIdx]?.light;
+          const refX = rl ? rl.position.x : player.x;
+          const refZ = rl ? rl.position.z : player.z;
+          const nearbyHostiles = state.visitors.filter(v =>
+            v.hostile && Math.hypot(v.mesh.position.x - refX, v.mesh.position.z - refZ) < 10.5
+          );
+          if (nearbyHostiles.length > 0) {
+            const v = nearbyHostiles[0];
+            const isCrit = v.weak === 'flicker';
+            const rawHd = Math.round(8 * (isCrit ? 0.5 : 1));
+            const hd = ownerAwake ? rawHd : 0;
+            state.haunt += hd;
+            state.merit += (v.type === 'evil' ? 15 : 8) + (isCrit ? 6 : 0);
+            remove3DVisitor(v);
+            const hauntNote = ownerAwake ? `主人醒著，鬧鬼+${hd}%` : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`;
+            toast(isCrit ? `💡 閃燈嚇破膽！趕走${v.name}（${hauntNote}）` : `💡 閃燈趕走${v.name}！（${hauntNote}）`);
+          } else {
+            const hd = ownerAwake ? 4 : 0;
+            state.haunt += hd;
+            toast(ownerAwake
+              ? `💡 撥動${data.roomName}電燈開關！附近沒有惡客（主人醒著，鬧鬼+${hd}%）`
+              : `💡 撥動${data.roomName}電燈開關閃爍！（附近無敵對者）`);
+          }
+        }
+      } else if (data.kind === 'altar') {
         if (act === 'worship') {
           if (!state.worshipReady) return toast('今日供品已收過囉！');
           state.mana += 45; state.faith += 3; state.worshipReady = false;
@@ -1780,8 +2067,12 @@
             state.faith += 5; state.mana += 4; remove3DVisitor(v); SFX.good();
             toast(`🐾 原來是${v.name}，開心蹭蹭 (+5信仰 +4神力)`);
           } else if (v.blackflag) {
-            state.merit += 15; remove3DVisitor(v); SFX.good(); flashScreen('rgba(129,140,248,0.35)');
-            toast(`🌙 判斷正確！原來是${v.name}，已和平托夢化解 (+15功德)`);
+            if (v.aggro) {
+              SFX.bad();
+              return toast('🏴 他正在暴走追殺中，先逃到屋外拉開距離冷靜他！');
+            }
+            state.merit += 30; remove3DVisitor(v); SFX.good(); flashScreen('rgba(129,140,248,0.4)');
+            toast(`🌙 托夢調解成功！和平送走${v.name} (+30高額功德)`);
           } else {
             state.patience -= 6; SFX.bad();
             toast(`這招似乎沒用，原來對方心懷不軌（${v.name}）…`);
@@ -1827,49 +2118,346 @@
       currentCardKey = '';
     }
 
-    function renderTargetCard(data, dist) {
-      const card = document.getElementById('target-card');
-      const quoteIdx = data?.visitor ? data.visitor.quoteIndex : 0;
-      const ownerStatus = getOwnerSchedule().status;
-      const key = data ? `${data.kind}_${data.visitor?.id || ''}_${quoteIdx}_${state.worshipReady}_${state.sipCd > 0}_${state.catLeft}_${ownerStatus}` : '';
-      if (!data) {
-        if (currentCardKey !== '') { card.classList.remove('show'); currentCardKey = ''; }
-        return;
-      }
-      if (key === currentCardKey) {
-        document.getElementById('t-sub').textContent = `${dist.toFixed(1)}m`;
-        return;
-      }
-      currentCardKey = key;
-      card.classList.add('show');
-      document.getElementById('t-name').textContent = data.name;
-      document.getElementById('t-sub').textContent = `${dist.toFixed(1)}m`;
-      document.getElementById('t-hint').textContent = data.visitor ? data.visitor.quotes[data.visitor.quoteIndex] : data.hint;
+    // ---------- Fixed FPS Right-Side Action Buttons & Aim Pill ----------
+    const btnPrimary = document.getElementById('btn-primary');
+    const btnDrop = document.getElementById('btn-drop');
+    const btnWard = document.getElementById('btn-ward');
+    const btnManifest = document.getElementById('btn-manifest');
+    const btnPunch = document.getElementById('btn-punch');
+    const btnInfuse = document.getElementById('btn-infuse');
+    const btnSprint = document.getElementById('btn-sprint');
+    const aggroBar = document.getElementById('aggro-bar');
 
-      let html = '';
-      if (data.kind === 'altar') {
-        html = `
-          <button data-a="worship" class="act-btn act-red">${state.worshipReady ? '🍗 收炸雞腿 (+45神力)' : '今日已拜'}</button>
-          <button data-a="sip" class="act-btn act-amber">${state.sipCd > 0 ? `冷卻 ${state.sipCd}s` : '💨 吸香火 (+10神力)'}</button>
-          <button data-a="altar_calm" class="act-btn act-green" style="grid-column:span 2">🛡️ 神壇結界鎮煞 (35神力 · 鬧鬼-8%)</button>
-        `;
-      } else if (data.kind === 'cat') {
-        html = `<button data-a="cat" class="act-btn act-green" style="grid-column:span 2">🐾 0神力摸橘貓（今日剩 ${state.catLeft} 次）</button>`;
-      } else if (data.kind === 'owner') {
-        html = `<button data-a="owner" class="act-btn act-sky" style="grid-column:span 2">👀 查看屋主目前作息狀態</button>`;
-      } else if (data.kind === 'visitor') {
-        // Unified buttons: no spoiler labels or weak-point badges!
-        html = `
-          <button data-a="flicker" class="act-btn act-sky">💡 燈光閃爍 (12)</button>
-          <button data-a="move" class="act-btn act-amber">🔑 移動物品 (15)</button>
-          <button data-a="ward" class="act-btn act-green">🛡️ 神壇結界 (35)</button>
-          <button data-a="manifest" class="act-btn act-red">⚡ 半身顯靈 (45)</button>
-          <button data-a="peace" class="act-btn act-indigo" style="grid-column:span 2">🌙 0神力和平溝通／托夢／安撫</button>
-        `;
+    btnSprint.onclick = () => {
+      state.sprinting = !state.sprinting;
+      btnSprint.classList.toggle('active-float', state.sprinting);
+      btnSprint.textContent = state.sprinting ? '💨 疾行中' : '💨 疾行逃跑';
+    };
+
+    function updateSpiritHPBar(v) {
+      const wrap = v.mesh.userData._hpWrap;
+      const fill = v.mesh.userData._hpFill;
+      if (!wrap || !fill) return;
+      wrap.visible = true;
+      const pct = Math.max(0.02, v.hp / v.maxHp);
+      fill.scale.x = pct;
+      fill.position.x = -(1 - pct) * 0.45;
+      wrap.lookAt(camera.position);
+    }
+
+    function damageSpirit(v, dmg, sourceLabel) {
+      if (v.blackflag) {
+        if (!v.revealed) {
+          v.revealed = true;
+          if (v.mesh.userData._flagGroup) v.mesh.userData._flagGroup.visible = true;
+          v.mesh.userData.name = '🏴 黑令旗幽靈（暴走！）';
+          v.quotes = ['手持黑令旗，煞氣衝天，正疾速追擊！'];
+          v.quoteIndex = 0;
+          SFX.drum();
+          flashScreen('rgba(185,28,28,0.6)');
+          toast('🚨 糟糕！他突然亮出黑令旗反擊了！快逃出大門拉開距離！');
+        }
+        v.aggro = true;
+        v.aggroTimer = 10.0;
+        v.hp = Math.max(850, v.hp - Math.min(10, dmg));
+        updateSpiritHPBar(v);
+        state.shakeTime = 0.25;
+        return;
       }
+      v.hp -= dmg;
+      v.aggro = true;
+      updateSpiritHPBar(v);
+      SFX.hit();
+      flashScreen('rgba(251,191,36,0.28)');
+      if (v.hp <= 0) {
+        state.merit += 18;
+        remove3DVisitor(v);
+        SFX.good();
+        toast(`💥 ${sourceLabel}擊潰了${v.name}！（功德+18）`);
+      } else {
+        toast(`👊 ${sourceLabel}命中！造成 ${dmg} 傷害（剩 ${v.hp}/${v.maxHp} HP）`);
+      }
+      clampStats(); updateHUD();
+    }
+
+    // Punch melee button (attacks spirits!)
+    btnPunch.onclick = () => {
+      if (state.punchCd > 0) return;
+      state.punchCd = 0.42;
+      state.shakeTime = 0.1;
+      SFX.punch();
+      const fwd = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
+      fwd.y = 0; fwd.normalize();
+      let hitAny = false;
+      for (const v of [...state.visitors]) {
+        if (v.kindClass !== 'spirit' || v.friendly) continue;
+        const dx = v.mesh.position.x - player.x;
+        const dz = v.mesh.position.z - player.z;
+        const d = Math.hypot(dx, dz);
+        if (d < 4.2) {
+          const dot = (dx * fwd.x + dz * fwd.z) / Math.max(0.01, d);
+          if (dot > 0.25) {
+            damageSpirit(v, 25, '靈體揮拳');
+            hitAny = true;
+            break;
+          }
+        }
+      }
+      if (!hitAny) toast('👊 揮出一記靈拳（未擊中靈體）');
+    };
+
+    // Infuse held prop with spirit power (20 mana -> HUGE damage to evil spirits!)
+    btnInfuse.onclick = () => {
+      if (!heldProp) return;
+      if (state.propInfused) return toast('這件物品已經充滿靈力金光了！');
+      if (state.mana < 20) { SFX.bad(); return toast('神力不足！灌注靈力需 20'); }
+      state.mana -= 20;
+      state.propInfused = true;
+      btnInfuse.classList.add('on');
+      btnInfuse.innerHTML = '<span class="btn-ic">🌟</span><span class="btn-tx">已灌注</span>';
+      SFX.infuse();
+      flashScreen('rgba(253,224,71,0.4)');
+      toast('✨ 已將靈力灌注物品！丟向惡靈將造成超高傷害！');
+      clampStats(); updateHUD();
+    };
+    const aimPill = document.getElementById('aim-pill');
+    const aimName = document.getElementById('aim-name');
+    const aimHint = document.getElementById('aim-hint');
+    const pIc = document.getElementById('p-ic');
+    const pTx = document.getElementById('p-tx');
+    let currentAimData = null;
+
+    function resolvePropHit(prop, hitPos) {
+      if (prop.hitChecked) return;
+      const ownerInfo = getOwnerSchedule();
+      const ownerAwake = ownerInfo.status === 'awake';
+      // Check closest visitor within 2.6m of impact/flight path
+      let target = null, bestD = 2.6;
+      for (const v of state.visitors) {
+        const d = Math.hypot(v.mesh.position.x - hitPos.x, v.mesh.position.z - hitPos.z);
+        if (d < bestD) { bestD = d; target = v; }
+      }
+      if (!target) {
+        const hd = ownerAwake ? 5 : 0;
+        if (hd > 0) {
+          state.haunt += hd;
+          toast(`💥 ${prop.label}摔落！（主人醒著，鬧鬼+${hd}%）`);
+        } else {
+          toast(`💥 ${prop.label}落地（未命中訪客，15秒後自動歸位）`);
+        }
+        prop.hitChecked = true;
+        clampStats(); checkMoveOutState(); updateHUD();
+        return;
+      }
+      prop.hitChecked = true;
+      const isInf = !!prop.infused;
+      prop.infused = false;
+      if (target.blackflag) {
+        damageSpirit(target, isInf ? 40 : 12, isInf ? '靈力飛擲' : prop.label);
+      } else if (target.type === 'evil') {
+        damageSpirit(target, isInf ? 75 : 18, isInf ? `🌟靈力${prop.label}` : prop.label);
+      } else if (target.friendly) {
+        state.faith -= 15;
+        const hd = ownerAwake ? 18 : 0;
+        state.haunt += hd;
+        remove3DVisitor(target); SFX.bad();
+        toast(ownerAwake
+          ? `慘了！${prop.label}嚇跑友善的${target.name} (-15信仰，鬧鬼+18%)`
+          : `慘了！${prop.label}嚇跑友善的${target.name} (-15信仰，主人不在/熟睡 鬧鬼+0%)`);
+      } else {
+        const isCrit = target.weak === 'move';
+        const rawHd = Math.round(8 * (isCrit ? 0.5 : 1));
+        const hd = ownerAwake ? rawHd : 0;
+        state.haunt += hd;
+        state.merit += (target.type === 'evil' ? 15 : 8) + (isCrit ? 6 : 0);
+        remove3DVisitor(target); SFX.scare();
+        const hauntNote = ownerAwake
+          ? `主人醒著，鬧鬼+${hd}%`
+          : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`;
+        toast(isCrit
+          ? `🎯 ${prop.label}正中弱點！嚇跑${target.name}（${hauntNote}）`
+          : `💥 ${prop.label}嚇跑${target.name}！（${hauntNote}）`);
+      }
+      clampStats(); checkMoveOutState(); updateHUD();
+    }
+
+    function dropHeldProp(silent = false) {
+      if (!heldProp) return;
+      const p = heldProp;
+      heldProp = null;
+      p.state = 'home';
+      p.mesh.position.copy(p.homePos);
+      p.mesh.rotation.copy(p.homeRot);
+      btnDrop.classList.remove('show');
+      btnInfuse.classList.remove('show', 'on');
+      btnInfuse.innerHTML = '<span class="btn-ic">✨</span><span class="btn-tx">灌注 20</span>';
+      state.propInfused = false;
+      if (!silent) { SFX.clatter(); toast(`已將${p.label}放回原位`); }
+    }
+
+    btnDrop.onclick = () => dropHeldProp(false);
+
+    btnPrimary.onclick = () => {
+      // 1. Holding a prop -> Throw it!
+      if (heldProp) {
+        if (state.mana < 15) { SFX.bad(); return toast('丟出物品需要 15 神力！'); }
+        state.mana -= 15;
+        const p = heldProp;
+        heldProp = null;
+        p.state = 'flying';
+        p.infused = state.propInfused;
+        state.propInfused = false;
+        btnInfuse.classList.remove('show', 'on');
+        btnInfuse.innerHTML = '<span class="btn-ic">✨</span><span class="btn-tx">灌注 20</span>';
+        p.hitChecked = false;
+        p.landTimer = 0;
+        const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+        p.vel.copy(dir).multiplyScalar(11.5);
+        p.vel.y += 2.6; // nice parabolic arc
+        p.spin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+        if (!thrownProps.includes(p)) thrownProps.push(p);
+        btnDrop.classList.remove('show');
+        SFX.throw();
+        toast(`📤 用靈力擲出${p.label}！(-15神力)`);
+        clampStats(); updateHUD();
+        return;
+      }
+
+      if (!currentAimData) return toast('靠近物品、開關、神壇或訪客再按互動');
+      const d = currentAimData;
+      if (d.kind === 'prop') {
+        heldProp = d.prop;
+        heldProp.state = 'held';
+        btnDrop.classList.add('show');
+        btnInfuse.classList.add('show');
+        SFX.pickup();
+        toast(`✋ 已托起${d.prop.label}，瞄準目標再按「丟出」`);
+      } else if (d.kind === 'switch') {
+        executeTargetAction('switch_flicker', d);
+      } else if (d.kind === 'altar') {
+        if (state.worshipReady) executeTargetAction('worship', d);
+        else executeTargetAction('sip', d);
+      } else if (d.kind === 'cat') {
+        executeTargetAction('cat', d);
+      } else if (d.kind === 'owner') {
+        executeTargetAction('owner', d);
+      } else if (d.kind === 'visitor') {
+        executeTargetAction('peace', d);
+      }
+    };
+
+    // Fixed Skill Button: Ward (結界鎮煞 35神力)
+    btnWard.onclick = () => {
+      if (state.mana < 35) { SFX.bad(); return toast('神力不足！結界需 35'); }
+      state.mana -= 35;
+      SFX.ward();
+      flashScreen('rgba(52,211,153,0.42)');
+      spawnWardRing(player.x, player.z);
+      const bfNearby = state.visitors.find(v =>
+        v.blackflag && v.aggro && Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) < 14.0
+      );
+      const evilNearby = state.visitors.find(v =>
+        v.type === 'evil' && Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) < 14.0
+      );
+      if (bfNearby) {
+        bfNearby.stunTimer = 4.5;
+        toast('🛡️ 結界暫時定身了黑令旗幽靈 4.5 秒！快衝出大門拉開距離！');
+      } else if (evilNearby) {
+        state.haunt -= 6;
+        damageSpirit(evilNearby, 60, '神壇結界');
+      } else {
+        state.haunt -= 8;
+        toast('🛡️ 施放神壇結界！鎮煞淨化 鬧鬼-8%');
+      }
+      clampStats(); checkMoveOutState(); updateHUD();
+    };
+
+    // Fixed Skill Button: Manifest (半身顯靈 45神力)
+    btnManifest.onclick = () => {
+      if (state.mana < 45) { SFX.bad(); return toast('神力不足！顯靈需 45'); }
+      state.mana -= 45;
+      state.shakeTime = 0.48;
+      SFX.manifest();
+      flashScreen('rgba(239,68,68,0.45)');
+      const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
+      spawnManifestBurst(player.x + dir.x * 2.2, player.y, player.z + dir.z * 2.2);
+      const ownerInfo = getOwnerSchedule();
+      const ownerAwake = ownerInfo.status === 'awake';
+      const humanTargets = state.visitors.filter(v =>
+        v.kindClass === 'human' && v.hostile && Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) < 13.0
+      );
+      if (humanTargets.length > 0) {
+        let totalHd = 0;
+        for (const v of humanTargets) {
+          totalHd += ownerAwake ? 18 : 0;
+          state.merit += 10;
+          remove3DVisitor(v);
+        }
+        state.haunt += totalHd;
+        toast(ownerAwake
+          ? `⚡ 半身顯靈嚇跑 ${humanTargets.length} 名不速之客！（主人目擊，鬧鬼+${totalHd}%）`
+          : `⚡ 半身顯靈嚇跑 ${humanTargets.length} 名不速之客！（主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%）`);
+      } else {
+        const hd = ownerAwake ? 12 : 0;
+        state.haunt += hd;
+        toast('⚡ 顯靈只會嚇走人類！對靈體無效，請改用揮拳或靈力物品！');
+      }
+      clampStats(); checkMoveOutState(); updateHUD();
+    };
+
+    function renderTargetCard(data, dist) {
+      currentAimData = data;
+      btnPrimary.classList.remove('ready', 'holding', 'friendly');
+      if (heldProp) {
+        btnPrimary.classList.add('holding');
+        btnDrop.classList.add('show');
+        pIc.textContent = '📤';
+        pTx.textContent = '丟出 15';
+        aimPill.classList.add('show');
+        aimName.textContent = `手持：${heldProp.label}`;
+        aimHint.textContent = data?.kind === 'visitor'
+          ? `瞄準 ${data.name}（${dist.toFixed(1)}m），按「丟出」嚇阻`
+          : '對準訪客或地面按「丟出 (15神力)」';
+        return;
+      }
+      btnDrop.classList.remove('show');
+      if (!data) {
+        aimPill.classList.remove('show');
+        pIc.textContent = '✋';
+        pTx.textContent = '靠近互動';
+        return;
+      }
+      aimPill.classList.add('show');
+      aimName.textContent = `${data.name} · ${dist.toFixed(1)}m`;
+      aimHint.textContent = data.visitor ? data.visitor.quotes[data.visitor.quoteIndex] : data.hint;
+
+      if (data.kind === 'prop') {
+        btnPrimary.classList.add('ready');
+        pIc.textContent = '✋'; pTx.textContent = '拿起';
+      } else if (data.kind === 'switch') {
+        btnPrimary.classList.add('ready');
+        pIc.textContent = '💡'; pTx.textContent = '撥開關 8';
+      } else if (data.kind === 'altar') {
+        btnPrimary.classList.add('ready');
+        if (state.worshipReady) { pIc.textContent = '🍗'; pTx.textContent = '收雞腿'; }
+        else if (state.sipCd > 0) { pIc.textContent = '⏳'; pTx.textContent = `冷卻 ${state.sipCd}s`; }
+        else { pIc.textContent = '💨'; pTx.textContent = '吸香火'; }
+      } else if (data.kind === 'cat') {
+        btnPrimary.classList.add('friendly');
+        pIc.textContent = '🐾'; pTx.textContent = `摸貓 (${state.catLeft})`;
+      } else if (data.kind === 'owner') {
+        btnPrimary.classList.add('friendly');
+        pIc.textContent = '👀'; pTx.textContent = '看作息';
+      } else if (data.kind === 'visitor') {
+        btnPrimary.classList.add('friendly');
+        pIc.textContent = '🌙'; pTx.textContent = '溝通/托夢';
+      }
+    }
+
+    // Legacy hook kept safe for code paths that clear target card
+    function _unusedLegacyCard() {
       const box = document.getElementById('t-actions');
-      box.innerHTML = html;
-      box.querySelectorAll('.act-btn').forEach(b => b.onclick = () => executeTargetAction(b.dataset.a, data));
+      box.innerHTML = '';
     }
 
     // ---------- Periodic 1s & 5s Game Loop ----------
@@ -1883,7 +2471,7 @@
       advanceGameMinutes(2);
 
       // Standing near the altar gently absorbs incense mana (+1/s)
-      const distAltar = Math.hypot(player.x - (-14.2), player.z - (-12.8));
+      const distAltar = Math.hypot(player.x - (-28.4), player.z - (-25.6));
       state.nearAltar = distAltar < 3.2;
       if (state.nearAltar) {
         state.mana += 1;
@@ -1939,7 +2527,7 @@
       if (mag > 0.05) {
         const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
         // Calmer, slower walking speed
-        const speed = state.phasing ? 4.4 : 2.8;
+        const speed = state.phasing ? 6.5 : ((state.sprinting || keys.ShiftLeft || keys.ShiftRight) ? 6.8 : 4.2);
         const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
         const vx = (-sin * (-ny) + cos * nx) * speed * dt;
         const vz = (-cos * (-ny) - sin * nx) * speed * dt;
@@ -1955,6 +2543,7 @@
       player.y += (targetY - player.y) * Math.min(1, dt * 8);
 
       let sx = 0, sy = 0;
+      if (state.punchCd > 0) state.punchCd -= dt;
       if (state.shakeTime > 0) {
         state.shakeTime -= dt;
         sx = (Math.random() - 0.5) * 0.14;
@@ -2051,20 +2640,82 @@
         suitcaseMesh.visible = false;
       }
 
-      // Move visitors smoothly along entry waypoints & animate distinct behavior!
+      // Move visitors: entry paths + full-house wandering + spirit aggro/counter-attack!
+      let anyBfAggro = false;
+      const playerOutside = (player.x < -36 || player.x > 36 || player.z < -30 || player.z > 30);
       for (const v of state.visitors) {
         v.quoteTimer += dt;
         if (v.quoteTimer > 4.8) {
           v.quoteTimer = 0;
           v.quoteIndex = (v.quoteIndex + 1) % v.quotes.length;
         }
+        if (v.atkCd > 0) v.atkCd -= dt;
+        if (v.stunTimer > 0) {
+          v.stunTimer -= dt;
+          if (v.blackflag && v.aggro) anyBfAggro = true;
+          continue;
+        }
 
-        if (!v.arrived && v.wpIndex < v.waypoints.length) {
+        // Keep gold seal completely hidden until blackflag is provoked & revealed!
+        if (v.mesh.userData._sealMesh) {
+          v.mesh.userData._sealMesh.material.opacity = v.revealed ? 0.55 : 0.0;
+        }
+        if (v.mesh.userData._hpWrap && v.mesh.userData._hpWrap.visible) {
+          v.mesh.userData._hpWrap.lookAt(camera.position);
+        }
+
+        // Aggro chase & counter-attack for evil & provoked blackflag!
+        const distP = Math.hypot(player.x - v.mesh.position.x, player.z - v.mesh.position.z);
+        if (v.blackflag && v.aggro) {
+          anyBfAggro = true;
+          if (playerOutside && distP >= 18.0) {
+            v.aggroTimer -= dt * 2.5;
+          } else {
+            v.aggroTimer = Math.max(v.aggroTimer, 6.0);
+          }
+          if (v.aggroTimer <= 0) {
+            v.aggro = false;
+            v.mesh.userData.name = '🏴 黑令旗幽靈（已冷靜）';
+            toast('😌 已拉開距離！黑令旗幽靈收起殺意，可改用和平溝通化解。');
+          } else {
+            const step = Math.min(distP, 5.2 * dt); // Very fast relentless chase!
+            if (distP > 1.8) {
+              v.mesh.position.x += ((player.x - v.mesh.position.x) / distP) * step;
+              v.mesh.position.z += ((player.z - v.mesh.position.z) / distP) * step;
+            }
+            if (distP < 2.9 && v.atkCd <= 0) {
+              v.atkCd = 0.75;
+              state.mana = Math.max(0, state.mana - 14);
+              state.patience = Math.max(0, state.patience - 6);
+              state.shakeTime = 0.3;
+              SFX.hit();
+              flashScreen('rgba(220,38,38,0.55)');
+              toast('🏴 黑令旗疾速反擊！神力-14 耐心-6！快逃出大門！');
+              clampStats(); updateHUD();
+            }
+          }
+        } else if (v.type === 'evil' && v.arrived && (v.aggro || distP < 6.8)) {
+          const step = Math.min(distP, 2.2 * dt);
+          if (distP > 2.0) {
+            v.mesh.position.x += ((player.x - v.mesh.position.x) / distP) * step;
+            v.mesh.position.z += ((player.z - v.mesh.position.z) / distP) * step;
+          }
+          if (distP < 2.8 && v.atkCd <= 0) {
+            v.atkCd = 1.85;
+            state.mana = Math.max(0, state.mana - 8);
+            state.patience = Math.max(0, state.patience - 4);
+            state.shakeTime = 0.22;
+            SFX.hit();
+            flashScreen('rgba(220,38,38,0.38)');
+            toast('👹 黑煞惡靈反擊！神力-8 耐心-4');
+            clampStats(); updateHUD();
+          }
+        } else if (!v.arrived && v.wpIndex < v.waypoints.length) {
           const wp = v.waypoints[v.wpIndex];
           const dx = wp.x - v.mesh.position.x;
           const dz = wp.z - v.mesh.position.z;
           const d = Math.hypot(dx, dz);
-          if (d < 0.25) {
+          if (d < 0.45) {
             v.wpIndex++;
             if (v.wpIndex >= v.waypoints.length) {
               v.arrived = true;
@@ -2076,14 +2727,35 @@
             v.mesh.position.z += (dz / d) * step;
             v.baseY += (wp.y - v.baseY) * Math.min(1, dt * 4);
           }
+        } else if (v.kindClass === 'spirit') {
+          // Spirits roam freely around the enlarged 72x60 house!
+          if (!v.wanderTarget) {
+            if (v.wanderWait > 0) {
+              v.wanderWait -= dt;
+            } else {
+              v.wanderTarget = WANDER_POINTS[Math.floor(Math.random() * WANDER_POINTS.length)];
+            }
+          } else {
+            const dx = v.wanderTarget.x - v.mesh.position.x;
+            const dz = v.wanderTarget.z - v.mesh.position.z;
+            const d = Math.hypot(dx, dz);
+            if (d < 0.8) {
+              v.wanderTarget = null;
+              v.wanderWait = 1.5 + Math.random() * 2.5;
+            } else {
+              const step = Math.min(d, v.speed * dt);
+              v.mesh.position.x += (dx / d) * step;
+              v.mesh.position.z += (dz / d) * step;
+            }
+          }
         }
 
         // Distinct visual body language per entity
-        if (v.type === 'evil') {
+        if (v.type === 'evil' || (v.type === 'blackflag' && !v.revealed)) {
           v.mesh.position.y = v.baseY + Math.sin(t * 6.5 + v.id) * 0.12;
           v.mesh.rotation.z = Math.sin(t * 14 + v.id) * 0.08;
         } else if (v.type === 'blackflag') {
-          v.mesh.position.y = v.baseY + Math.sin(t * 1.6 + v.id) * 0.14;
+          v.mesh.position.y = v.baseY + Math.sin(t * 2.2 + v.id) * 0.14;
           v.mesh.rotation.z = 0;
         } else if (v.type === 'deity') {
           v.mesh.position.y = v.baseY + Math.sin(t * 2.0 + v.id) * 0.08;
@@ -2097,9 +2769,85 @@
           v.mesh.lookAt(player.x, v.mesh.position.y, player.z);
         }
       }
+      aggroBar.classList.toggle('show', anyBfAggro);
+
+      // Update Held Prop floating in front of camera
+      if (heldProp) {
+        const offset = new THREE.Vector3(0.36, -0.24 + Math.sin(t * 4.5) * 0.025, -0.82);
+        offset.applyEuler(camera.rotation);
+        heldProp.mesh.position.copy(camera.position).add(offset);
+        heldProp.mesh.rotation.y += dt * 1.4;
+      }
+
+      // Update Thrown Props (parabolic flight, bounce, visitor hit detection, 15s auto-reset)
+      for (let i = thrownProps.length - 1; i >= 0; i--) {
+        const p = thrownProps[i];
+        if (p.state === 'flying') {
+          p.vel.y -= 14.5 * dt;
+          p.mesh.position.addScaledVector(p.vel, dt);
+          p.mesh.rotation.x += p.spin.x * dt;
+          p.mesh.rotation.y += p.spin.y * dt;
+          p.mesh.rotation.z += p.spin.z * dt;
+          // Mid-air impact check against visitors
+          if (!p.hitChecked) {
+            for (const v of state.visitors) {
+              const d = Math.hypot(v.mesh.position.x - p.mesh.position.x, v.mesh.position.z - p.mesh.position.z);
+              if (d < 1.35 && Math.abs(p.mesh.position.y - (v.mesh.position.y + 0.7)) < 1.2) {
+                resolvePropHit(p, p.mesh.position);
+                p.vel.multiplyScalar(-0.35);
+                p.vel.y = 2.2;
+                break;
+              }
+            }
+          }
+          // Floor collision & bounce
+          if (p.mesh.position.y <= p.groundY) {
+            p.mesh.position.y = p.groundY;
+            if (Math.abs(p.vel.y) > 2.2) {
+              p.vel.y = -p.vel.y * 0.35;
+              p.vel.x *= 0.55;
+              p.vel.z *= 0.55;
+              SFX.clatter();
+              resolvePropHit(p, p.mesh.position);
+            } else {
+              p.state = 'landed';
+              p.landTimer = 15.0;
+              if (!p.hitChecked) {
+                SFX.clatter();
+                resolvePropHit(p, p.mesh.position);
+              }
+            }
+          }
+        } else if (p.state === 'landed') {
+          p.landTimer -= dt;
+          if (p.landTimer <= 0) {
+            p.state = 'home';
+            p.mesh.position.copy(p.homePos);
+            p.mesh.rotation.copy(p.homeRot);
+            thrownProps.splice(i, 1);
+          }
+        }
+      }
+
+      // Update 3D Skill FX (Ward expanding ring & Manifest burst ring)
+      for (let i = activeEffects.length - 1; i >= 0; i--) {
+        const fx = activeEffects[i];
+        fx.t += dt / fx.dur;
+        if (fx.t >= 1) {
+          scene.remove(fx.mesh);
+          fx.mesh.geometry.dispose();
+          fx.mesh.material.dispose();
+          activeEffects.splice(i, 1);
+          continue;
+        }
+        const s = fx.kind === 'ward' ? (1 + fx.t * 14.5) : (1 + fx.t * 9.5);
+        fx.mesh.scale.setScalar(s);
+        fx.mesh.material.opacity = Math.max(0, 1 - fx.t);
+        if (fx.kind === 'ward') fx.mesh.position.y = 0.12 + fx.t * 0.65;
+      }
 
       raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const hits = raycaster.intersectObjects(interactables.filter(o => o.visible), true);
+      const hits = raycaster.intersectObjects(interactables.filter(o => o.visible && o !== heldProp?.mesh), true);
       let found = null, foundDist = 99;
       if (hits.length > 0 && hits[0].distance < 7.5) {
         let obj = hits[0].object;
