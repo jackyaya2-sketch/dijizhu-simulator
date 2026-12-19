@@ -2194,17 +2194,36 @@
         head.position.y = 1.38;
         g.add(body, head);
         if (def.blackflag) {
-          // Pivot at ghost's right hand/shoulder for natural draw & slash swing!
+          // Pivot at ghost's right hand/shoulder for natural hold & dramatic slash swing!
           const flagGroup = new THREE.Group();
-          flagGroup.position.set(0.28, 0.96, 0.1);
-          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 1.85, 6), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
-          pole.position.set(0, 0.65, 0);
-          const flag = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.42, 0.04), new THREE.MeshBasicMaterial({ color: 0x09090b }));
-          flag.position.set(0.31, 1.32, 0);
-          const trimGold = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.05, 0.045), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-          trimGold.position.set(0.31, 1.53, 0);
-          flagGroup.add(pole, flag, trimGold);
-          flagGroup.visible = false; // HIDDEN until provoked!
+          flagGroup.position.set(0.32, 0.98, 0.14);
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.028, 2.25, 8), new THREE.MeshBasicMaterial({ color: 0xfde047 }));
+          pole.position.set(0, 0.85, 0);
+          const finial = new THREE.Mesh(new THREE.SphereGeometry(0.065, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
+          finial.position.set(0, 2.0, 0);
+          const fc = document.createElement('canvas');
+          fc.width = 256; fc.height = 176;
+          const fctx = fc.getContext('2d');
+          fctx.fillStyle = '#09090b';
+          fctx.fillRect(0, 0, 256, 176);
+          fctx.strokeStyle = '#fbbf24';
+          fctx.lineWidth = 14;
+          fctx.strokeRect(7, 7, 242, 162);
+          fctx.fillStyle = '#ef4444';
+          fctx.font = 'bold 116px sans-serif';
+          fctx.textAlign = 'center';
+          fctx.textBaseline = 'middle';
+          fctx.fillText('令', 128, 94);
+          const flagTex = new THREE.CanvasTexture(fc);
+          const flag = new THREE.Mesh(
+            new THREE.BoxGeometry(0.92, 0.62, 0.045),
+            new THREE.MeshBasicMaterial({ map: flagTex })
+          );
+          flag.position.set(0.46, 1.56, 0);
+          const handHold = new THREE.Mesh(new THREE.SphereGeometry(0.085, 8, 8), new THREE.MeshBasicMaterial({ color: 0x450a0a }));
+          handHold.position.set(0, 0.0, 0);
+          flagGroup.add(pole, finial, flag, handHold);
+          flagGroup.visible = true; // Visible so ghost clearly holds the black command flag
           g.add(flagGroup);
           g.userData._flagGroup = flagGroup;
           const seal = new THREE.Mesh(
@@ -3477,31 +3496,32 @@
         }
 
         // Distinct grounded body language (NO floating in mid-air!)
-        if (v.type === 'evil' || (v.type === 'blackflag' && !v.revealed)) {
+        if (v.type === 'evil') {
           v.mesh.position.y = 0;
           v.mesh.rotation.z = Math.sin(t * 14 + v.id) * 0.05;
         } else if (v.type === 'blackflag') {
           v.mesh.position.y = v.aggro ? Math.abs(Math.sin(t * 9.5)) * 0.035 : 0;
           v.mesh.rotation.z = 0;
           const fg = v.mesh.userData._flagGroup;
-          if (fg && v.revealed) {
-            if (v.flagDrawT > 0 && v.flagDrawT < 1) {
-              v.flagDrawT = Math.min(1, v.flagDrawT + dt * 2.6);
-              const e = 1 - Math.pow(1 - v.flagDrawT, 3);
-              fg.scale.setScalar(0.1 + 0.9 * e);
-              fg.rotation.x = -1.6 + 1.45 * e;
-              fg.rotation.z = -0.7 + 0.55 * e;
-            } else if (v.flagSwingT > 0) {
-              v.flagSwingT = Math.max(0, v.flagSwingT - dt * 3.8);
+          if (fg) {
+            fg.visible = true;
+            if (v.flagSwingT > 0) {
+              v.flagSwingT = Math.max(0, v.flagSwingT - dt * 3.4);
               const p = 1 - v.flagSwingT;
               const swing = Math.sin(p * Math.PI);
               fg.scale.setScalar(1);
-              fg.rotation.x = -0.15 + swing * 1.45;
-              fg.rotation.z = -0.15 - swing * 0.9;
+              fg.rotation.x = -0.15 + swing * 1.65;
+              fg.rotation.z = -0.15 - swing * 1.1;
+            } else if (v.flagDrawT > 0 && v.flagDrawT < 1) {
+              v.flagDrawT = Math.min(1, v.flagDrawT + dt * 2.6);
+              const e = 1 - Math.pow(1 - v.flagDrawT, 3);
+              fg.scale.setScalar(0.8 + 0.2 * e);
+              fg.rotation.x = -1.2 + 1.05 * e;
+              fg.rotation.z = -0.45 + 0.3 * e;
             } else {
               fg.scale.setScalar(1);
-              fg.rotation.x = -0.15 + Math.sin(t * 4.2) * 0.08;
-              fg.rotation.z = -0.15 + Math.cos(t * 3.4) * 0.06;
+              fg.rotation.x = -0.12 + Math.sin(t * 3.8 + v.id) * 0.1;
+              fg.rotation.z = -0.12 + Math.cos(t * 3.1 + v.id) * 0.08;
             }
           }
         } else if (v.type === 'deity') {
