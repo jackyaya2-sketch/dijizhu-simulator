@@ -370,6 +370,9 @@
       floating: false,
       sprinting: false,
       punchCd: 0,
+      punchAnimT: 0,
+      hitsTaken: 0,
+      weakTimer: 0,
       propInfused: false,
       spiritVision: false,
       sipCd: 0,
@@ -2270,11 +2273,14 @@
         arrived: waypoints.length <= 1,
         quoteIndex: 0,
         quoteTimer: 0,
-        hp: def.type === 'evil' ? 100 : (def.blackflag ? 999 : 0),
-        maxHp: def.type === 'evil' ? 100 : (def.blackflag ? 999 : 0),
+        hp: (def.type === 'evil' || def.blackflag) ? 100 : 0,
+        maxHp: (def.type === 'evil' || def.blackflag) ? 100 : 0,
         aggro: false,
         aggroTimer: 0,
         revealed: false,
+        bfTalked: false,
+        bfMode: def.blackflag ? (Math.random() < 0.6 ? 'dream' : 'passby') : null,
+        bfPassTimer: 25,
         stunTimer: 0,
         atkCd: 0,
         flagDrawT: 0,
@@ -2302,6 +2308,46 @@
 
     // ---------- Player Camera & Collision ----------
     const player = { x: -22.8, z: -20.0, yaw: 2.35, pitch: -0.05, y: 1.1 };
+
+    // 3D 地基主 Avatar (visible in rear-elevated trailing camera)
+    const playerAvatar = new THREE.Group();
+    const matDzRobe = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.72 });
+    const matDzTrim = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.55, roughness: 0.35 });
+    const matDzSkin = new THREE.MeshStandardMaterial({ color: 0xf5d0a9, roughness: 0.8 });
+    const matDzHat  = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
+    const dzHalo = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.56, 24),
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.38, side: THREE.DoubleSide })
+    );
+    dzHalo.rotation.x = -Math.PI / 2; dzHalo.position.y = 0.03;
+    const dzBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 1.05, 12), matDzRobe);
+    dzBody.position.y = 0.54;
+    const dzBelt = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.32, 0.1, 12), matDzTrim);
+    dzBelt.position.y = 0.62;
+    const dzCollar = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.04, 8, 16), matDzTrim);
+    dzCollar.rotation.x = Math.PI / 2; dzCollar.position.y = 1.05;
+    const dzHead = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 12), matDzSkin);
+    dzHead.position.y = 1.28;
+    const dzHatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.07, 14), matDzHat);
+    dzHatBrim.position.y = 1.44;
+    const dzHatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.24, 0.14, 14), matDzHat);
+    dzHatTop.position.y = 1.54;
+    const dzHatBtn = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), matDzTrim);
+    dzHatBtn.position.y = 1.62;
+    const pArmL = new THREE.Group(); pArmL.position.set(-0.32, 0.98, 0);
+    const armMeshL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.52, 8), matDzRobe);
+    armMeshL.position.y = -0.22;
+    const handL = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), matDzSkin);
+    handL.position.y = -0.48;
+    pArmL.add(armMeshL, handL);
+    const pArmR = new THREE.Group(); pArmR.position.set(0.32, 0.98, 0);
+    const armMeshR = armMeshL.clone();
+    const handR = handL.clone();
+    pArmR.add(armMeshR, handR);
+    playerAvatar.add(dzHalo, dzBody, dzBelt, dzCollar, dzHead, dzHatBrim, dzHatTop, dzHatBtn, pArmL, pArmR);
+    playerAvatar.position.set(player.x, 0, player.z);
+    playerAvatar.rotation.y = player.yaw;
+    scene.add(playerAvatar);
 
     const WANDER_POINTS = [
       new THREE.Vector3(-26, 0.0, -16), // 神壇室
@@ -2495,30 +2541,36 @@
           if (data.rockers) {
             data.rockers.forEach(rk => { rk.rotation.x = rk.rotation.x > 0 ? -0.18 : 0.18; });
           }
-          triggerLightFlicker(data.roomIdx);
+          triggerLightFlicker(null); // house-wide flicker (全屋關燈/閃燈)
           SFX.scare();
-          const rl = roomLights[data.roomIdx]?.light;
-          const refX = rl ? rl.position.x : player.x;
-          const refZ = rl ? rl.position.z : player.z;
-          const nearbyHostiles = state.visitors.filter(v =>
-            v.hostile && Math.hypot(v.mesh.position.x - refX, v.mesh.position.z - refZ) < 10.5
-          );
-          if (nearbyHostiles.length > 0) {
-            const v = nearbyHostiles[0];
-            const isCrit = v.weak === 'flicker';
-            const rawHd = Math.round(8 * (isCrit ? 0.5 : 1));
-            const hd = ownerAwake ? rawHd : 0;
-            state.haunt += hd;
-            state.merit += (v.type === 'evil' ? 15 : 8) + (isCrit ? 6 : 0);
-            remove3DVisitor(v);
-            const hauntNote = ownerAwake ? `主人醒著，鬧鬼+${hd}%` : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`;
-            toast(isCrit ? `💡 閃燈嚇破膽！趕走${v.name}（${hauntNote}）` : `💡 閃燈趕走${v.name}！（${hauntNote}）`);
+          const houseHostiles = state.visitors.filter(v => {
+            if (!v.hostile) return false;
+            const vx = v.mesh.position.x, vz = v.mesh.position.z;
+            return vx >= -36 && vx <= 36 && vz >= -30 && vz <= 30;
+          });
+          if (houseHostiles.length > 0) {
+            let totalHd = 0, hitNosey = false;
+            for (const v of [...houseHostiles]) {
+              const isCrit = v.weak === 'flicker';
+              const isNosey = v.type === 'nosey_neighbor';
+              if (isNosey) hitNosey = true;
+              const rawHd = isNosey ? 28 : Math.round(8 * (isCrit ? 0.5 : 1));
+              totalHd += (isNosey || ownerAwake) ? rawHd : 0;
+              state.merit += (v.type === 'evil' ? 15 : 8) + (isCrit ? 6 : 0);
+              remove3DVisitor(v);
+            }
+            state.haunt += totalHd;
+            const names = houseHostiles.map(v => v.name).join('、');
+            const hauntNote = hitNosey
+              ? `含八卦鄰居四處宣揚，鬧鬼+${totalHd}%`
+              : (ownerAwake ? `主人醒著，鬧鬼+${totalHd}%` : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`);
+            toast(`💡 全屋閃燈嚇跑 ${houseHostiles.length} 位（${names}）！（${hauntNote}）`);
           } else {
             const hd = ownerAwake ? 4 : 0;
             state.haunt += hd;
             toast(ownerAwake
-              ? `💡 撥動${data.roomName}電燈開關！附近沒有惡客（主人醒著，鬧鬼+${hd}%）`
-              : `💡 撥動${data.roomName}電燈開關閃爍！（附近無敵對者）`);
+              ? `💡 全屋閃燈！屋內沒有惡客（主人醒著，鬧鬼+${hd}%）`
+              : `💡 全屋電燈閃爍！（屋內無敵對者）`);
           }
         }
       } else if (data.kind === 'altar') {
@@ -2545,35 +2597,81 @@
         state.catLeft -= 1; state.mana += 3; state.patience += 3; SFX.good();
         toast(`🐈 橘貓呼嚕嚕！+3神力 +3耐心 (剩${state.catLeft}次)`);
       } else if (data.kind === 'owner') {
-        toast(ownerInfo.hint);
+        const bfDream = state.visitors.find(x => x.blackflag && x.bfTalked && x.bfMode === 'dream' && !x.aggro);
+        if (bfDream) {
+          state.merit += 35;
+          state.faith += 5;
+          remove3DVisitor(bfDream);
+          SFX.good();
+          flashScreen('rgba(129,140,248,0.45)');
+          toast('🌙 託夢成功！主人醒來處理完畢，黑令旗已解除（+35功德）');
+        } else {
+          toast(ownerInfo.hint);
+        }
       } else if (data.kind === 'visitor') {
         const v = data.visitor;
         if (act === 'peace') {
-          if (v.type === 'deity') {
-            state.mana += 30; state.merit += 12;
-            const bf = state.visitors.find(x => x.blackflag);
-            if (bf) remove3DVisitor(bf);
-            remove3DVisitor(v); SFX.good(); flashScreen('rgba(253,224,71,0.4)');
-            toast(`🙏 判斷正確！原來是${v.name} (+30神力，順手調解)`);
-          } else if (v.type === 'medium') {
-            state.mana += 12; state.faith += 4; state.merit += 5; remove3DVisitor(v); SFX.good();
-            toast(`💬 判斷正確！原來是${v.name} (+12神力)`);
-          } else if (v.type === 'delivery') {
-            state.mana += 8; state.faith += 4; state.merit += 4; remove3DVisitor(v); SFX.good();
-            toast(`🛵 原來是${v.name}，平安送餐 (+8神力 +4信仰)`);
-          } else if (v.type === 'repairman') {
-            state.mana += 6; state.merit += 10; remove3DVisitor(v); SFX.good();
-            toast(`🔧 原來是${v.name}，保佑他順利修好 (+10功德 +6神力)`);
-          } else if (v.type === 'v_pet') {
-            state.faith += 5; state.mana += 4; remove3DVisitor(v); SFX.good();
-            toast(`🐾 原來是${v.name}，開心蹭蹭 (+5信仰 +4神力)`);
+          if (v.friendly) {
+            if (!v.greeted) {
+              v.greeted = true;
+              v.arrived = true;
+              v.mesh.userData.name = v.name;
+              if (v.type === 'deity') {
+                state.mana += 30; state.merit += 12;
+                const bf = state.visitors.find(x => x.blackflag);
+                if (bf) remove3DVisitor(bf);
+                flashScreen('rgba(253,224,71,0.4)');
+                toast(`🙏 ${v.name}（+30神力，留屋內巡視）`);
+              } else if (v.type === 'medium') {
+                state.mana += 12; state.faith += 4; state.merit += 5;
+                toast(`💬 ${v.name}（+12神力，留屋內走動）`);
+              } else if (v.type === 'delivery') {
+                state.mana += 8; state.faith += 4; state.merit += 4;
+                toast(`🛵 ${v.name}（+8神力，留屋內走動）`);
+              } else if (v.type === 'repairman') {
+                state.mana += 6; state.merit += 10;
+                toast(`🔧 ${v.name}（+10功德，留屋內走動）`);
+              } else if (v.type === 'v_pet') {
+                state.faith += 5; state.mana += 4;
+                toast(`🐾 ${v.name}（+5信仰，留屋內走動）`);
+              }
+              SFX.good();
+            } else {
+              SFX.good();
+              toast(`😊 ${v.name}在屋內自由走動中`);
+            }
           } else if (v.blackflag) {
             if (v.aggro) {
               SFX.bad();
-              return toast('🏴 他正在暴走追殺中，先逃到屋外拉開距離冷靜他！');
+              return toast('🏴 正在追擊，先逃到屋外冷靜！');
             }
-            state.merit += 30; remove3DVisitor(v); SFX.good(); flashScreen('rgba(129,140,248,0.4)');
-            toast(`🌙 托夢調解成功！和平送走${v.name} (+30高額功德)`);
+            if (!v.bfTalked) {
+              v.bfTalked = true;
+              v.revealed = true;
+              if (v.mesh.userData._flagGroup) {
+                v.mesh.userData._flagGroup.visible = true;
+                v.mesh.userData._flagGroup.scale.setScalar(0.1);
+              }
+              v.flagDrawT = 0.01;
+              if (v.bfMode === 'dream') {
+                v.mesh.userData.name = '🏴 黑令旗幽靈（待託夢）';
+                v.quotes = ['需求：找主人託夢還願後解除'];
+                v.quoteIndex = 0;
+                SFX.drum();
+                toast('🏴 得知需求：去找主人託夢，即可解除！');
+              } else {
+                v.bfPassTimer = 25;
+                v.mesh.userData.name = '🏴 黑令旗幽靈（路過）';
+                v.quotes = [`路過中，剩 ${Math.ceil(v.bfPassTimer)}s 離開`];
+                v.quoteIndex = 0;
+                SFX.good();
+                toast('🏴 只是路過，等待時間結束就會離開');
+              }
+            } else if (v.bfMode === 'dream') {
+              toast('🏴 請去找主人「託夢解除」');
+            } else {
+              toast(`🏴 路過中，剩 ${Math.max(1, Math.ceil(v.bfPassTimer))}s 自動離開`);
+            }
           } else {
             state.patience -= 6; SFX.bad();
             toast(`這招似乎沒用，原來對方心懷不軌（${v.name}）…`);
@@ -2583,7 +2681,10 @@
           const cost = costs[act] || 15;
           if (state.mana < cost) { SFX.bad(); return toast(`神力不足！需 ${cost}`); }
           state.mana -= cost;
-          if (v.blackflag) {
+          if (act === 'manifest' && v.kindClass === 'spirit') {
+            SFX.manifest();
+            toast('⚡ 顯靈對幽靈無效，只嚇走人類');
+          } else if (v.blackflag) {
             state.merit -= 20; state.shakeTime = 0.4; SFX.bad(); flashScreen('rgba(220,38,38,0.45)');
             toast(`⚡ 遭天譴！剛才那位其實是${v.name}，嚴禁動武 (-20功德)`);
           } else if (v.friendly) {
@@ -2599,16 +2700,19 @@
             if (act === 'flicker') triggerLightFlicker();
             if (act === 'manifest') { state.shakeTime = 0.45; flashScreen('rgba(239,68,68,0.4)'); }
             if (act === 'ward') flashScreen('rgba(52,211,153,0.4)');
-            const rawHd = act === 'ward' ? -6 : Math.round((act === 'manifest' ? 18 : 8) * (isCrit ? 0.5 : 1));
-            // CRITICAL RULE: Haunt ONLY increases when owner is home AND awake!
-            const hd = (rawHd > 0 && !ownerAwake) ? 0 : rawHd;
+            const isNosey = v.type === 'nosey_neighbor';
+            const rawHd = isNosey ? 28 : (act === 'ward' ? -6 : Math.round((act === 'manifest' ? 18 : 8) * (isCrit ? 0.5 : 1)));
+            // CRITICAL RULE: Haunt ONLY increases when owner is home AND awake (except nosey neighbor who gossips!)
+            const hd = (rawHd > 0 && !ownerAwake && !isNosey) ? 0 : rawHd;
             state.haunt += hd;
             state.merit += (v.type === 'evil' ? 15 : 8) + (isCrit ? 6 : 0);
             remove3DVisitor(v);
             SFX.scare();
-            const hauntNote = ownerAwake
-              ? `主人醒著，鬧鬼${hd >= 0 ? '+' : ''}${hd}%`
-              : (hd < 0 ? `鬧鬼${hd}%` : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`);
+            const hauntNote = isNosey
+              ? `四處宣揚，鬧鬼+${hd}%`
+              : (ownerAwake
+                ? `主人醒著，鬧鬼${hd >= 0 ? '+' : ''}${hd}%`
+                : (hd < 0 ? `鬧鬼${hd}%` : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`));
             toast(isCrit ? `🎯 命中弱點！趕走${v.name}（${hauntNote}）` : `趕走${v.name}！（${hauntNote}）`);
           }
         }
@@ -2664,9 +2768,23 @@
         }
         v.aggro = true;
         v.aggroTimer = 10.0;
-        v.hp = Math.max(850, v.hp - Math.min(10, dmg));
+        v.hp -= dmg;
         updateSpiritHPBar(v);
         state.shakeTime = 0.25;
+        if (v.hp <= 0) {
+          state.merit -= 30;
+          state.faith -= 20;
+          state.haunt += 25;
+          remove3DVisitor(v);
+          SFX.bad();
+          state.shakeTime = 0.55;
+          flashScreen('rgba(220,38,38,0.65)');
+          toast('⚡ 毀滅持旗冤魂遭天譴！（功德-30 信仰-20 鬧鬼+25%）');
+        } else {
+          SFX.hit();
+          toast(`👊 ${sourceLabel}命中！造成 ${dmg} 傷害（剩 ${Math.max(0, v.hp)}/${v.maxHp} HP）`);
+        }
+        clampStats(); checkMoveOutState(); updateHUD();
         return;
       }
       v.hp -= dmg;
@@ -2676,9 +2794,11 @@
       flashScreen('rgba(251,191,36,0.28)');
       if (v.hp <= 0) {
         state.merit += 18;
+        state.mana += 15;
+        state.faith += 5;
         remove3DVisitor(v);
         SFX.good();
-        toast(`💥 ${sourceLabel}擊潰了${v.name}！（功德+18）`);
+        toast(`💥 ${sourceLabel}擊潰了${v.name}！（功德+18 神力+15 信仰+5）`);
       } else {
         toast(`👊 ${sourceLabel}命中！造成 ${dmg} 傷害（剩 ${v.hp}/${v.maxHp} HP）`);
       }
@@ -2689,10 +2809,10 @@
     btnPunch.onclick = () => {
       if (state.punchCd > 0) return;
       state.punchCd = 0.42;
+      state.punchAnimT = 1.0;
       state.shakeTime = 0.1;
       SFX.punch();
-      const fwd = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation);
-      fwd.y = 0; fwd.normalize();
+      const fwd = new THREE.Vector3(-Math.sin(player.yaw), 0, -Math.cos(player.yaw)).normalize();
       let hitAny = false;
       for (const v of [...state.visitors]) {
         if (v.kindClass !== 'spirit' || v.friendly) continue;
@@ -2734,54 +2854,67 @@
 
     function resolvePropHit(prop, hitPos) {
       if (prop.hitChecked) return;
+      prop.hitChecked = true;
+      const isInf = !!prop.infused;
+      prop.infused = false;
       const ownerInfo = getOwnerSchedule();
       const ownerAwake = ownerInfo.status === 'awake';
-      // Check closest visitor within 2.6m of impact/flight path
-      let target = null, bestD = 2.6;
-      for (const v of state.visitors) {
-        const d = Math.hypot(v.mesh.position.x - hitPos.x, v.mesh.position.z - hitPos.z);
-        if (d < bestD) { bestD = d; target = v; }
-      }
-      if (!target) {
+      const aoeR = isInf ? 8.0 : 6.0;
+      const targets = state.visitors.filter(v =>
+        Math.hypot(v.mesh.position.x - hitPos.x, v.mesh.position.z - hitPos.z) <= aoeR
+      );
+      if (targets.length === 0) {
         const hd = ownerAwake ? 5 : 0;
         if (hd > 0) {
           state.haunt += hd;
           toast(`💥 ${prop.label}摔落！（主人醒著，鬧鬼+${hd}%）`);
         } else {
-          toast(`💥 ${prop.label}落地（未命中訪客，15秒後自動歸位）`);
+          toast(`💥 ${prop.label}落地（範圍 ${aoeR}m 內無訪客，15秒後歸位）`);
         }
-        prop.hitChecked = true;
         clampStats(); checkMoveOutState(); updateHUD();
         return;
       }
-      prop.hitChecked = true;
-      const isInf = !!prop.infused;
-      prop.infused = false;
-      if (target.blackflag) {
-        damageSpirit(target, isInf ? 40 : 12, isInf ? '靈力飛擲' : prop.label);
-      } else if (target.type === 'evil') {
-        damageSpirit(target, isInf ? 75 : 18, isInf ? `🌟靈力${prop.label}` : prop.label);
-      } else if (target.friendly) {
-        state.faith -= 15;
-        const hd = ownerAwake ? 18 : 0;
-        state.haunt += hd;
-        remove3DVisitor(target); SFX.bad();
-        toast(ownerAwake
-          ? `慘了！${prop.label}嚇跑友善的${target.name} (-15信仰，鬧鬼+18%)`
-          : `慘了！${prop.label}嚇跑友善的${target.name} (-15信仰，主人不在/熟睡 鬧鬼+0%)`);
-      } else {
-        const isCrit = target.weak === 'move';
-        const rawHd = Math.round(8 * (isCrit ? 0.5 : 1));
-        const hd = ownerAwake ? rawHd : 0;
-        state.haunt += hd;
-        state.merit += (target.type === 'evil' ? 15 : 8) + (isCrit ? 6 : 0);
-        remove3DVisitor(target); SFX.scare();
-        const hauntNote = ownerAwake
-          ? `主人醒著，鬧鬼+${hd}%`
-          : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`;
-        toast(isCrit
-          ? `🎯 ${prop.label}正中弱點！嚇跑${target.name}（${hauntNote}）`
-          : `💥 ${prop.label}嚇跑${target.name}！（${hauntNote}）`);
+      let scaredCount = 0, totalHd = 0, hitNosey = false;
+      const directHitR = 1.65;
+      for (const target of [...targets]) {
+        const distToHit = Math.hypot(target.mesh.position.x - hitPos.x, target.mesh.position.z - hitPos.z);
+        if (target.blackflag || target.type === 'evil') {
+          // Spirits require a direct hit to take damage!
+          if (distToHit > directHitR) continue;
+          if (target.blackflag) {
+            damageSpirit(target, isInf ? 40 : 12, isInf ? '靈力飛擲' : prop.label);
+          } else {
+            damageSpirit(target, isInf ? 75 : 18, isInf ? `🌟靈力${prop.label}` : prop.label);
+          }
+        } else if (target.friendly) {
+          state.faith -= 15;
+          const hd = ownerAwake ? 18 : 0;
+          state.haunt += hd;
+          remove3DVisitor(target); SFX.bad();
+          toast(ownerAwake
+            ? `慘了！${prop.label}嚇跑友善的${target.name} (-15信仰，鬧鬼+18%)`
+            : `慘了！${prop.label}嚇跑友善的${target.name} (-15信仰，鬧鬼+0%)`);
+        } else {
+          const isCrit = target.weak === 'move';
+          const isNosey = target.type === 'nosey_neighbor';
+          if (isNosey) hitNosey = true;
+          const rawHd = isNosey ? 28 : Math.round(8 * (isCrit ? 0.5 : 1));
+          const hd = (isNosey || ownerAwake) ? rawHd : 0;
+          totalHd += hd;
+          state.merit += (target.type === 'evil' ? 15 : 8) + (isCrit ? 6 : 0);
+          remove3DVisitor(target);
+          scaredCount++;
+        }
+      }
+      if (scaredCount > 0) {
+        state.haunt += totalHd;
+        SFX.scare();
+        const hauntNote = hitNosey
+          ? `含八卦鄰居四處宣揚，鬧鬼+${totalHd}%`
+          : (ownerAwake
+            ? `主人醒著，鬧鬼+${totalHd}%`
+            : `主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%`);
+        toast(`💥 ${prop.label}範圍嚇跑 ${scaredCount} 位！（${hauntNote}）`);
       }
       clampStats(); checkMoveOutState(); updateHUD();
     }
@@ -2893,19 +3026,27 @@
       );
       if (humanTargets.length > 0) {
         let totalHd = 0;
+        let hitNosey = false;
         for (const v of humanTargets) {
-          totalHd += ownerAwake ? 18 : 0;
+          if (v.type === 'nosey_neighbor') {
+            totalHd += 28;
+            hitNosey = true;
+          } else {
+            totalHd += ownerAwake ? 18 : 0;
+          }
           state.merit += 10;
           remove3DVisitor(v);
         }
         state.haunt += totalHd;
-        toast(ownerAwake
-          ? `⚡ 半身顯靈嚇跑 ${humanTargets.length} 名不速之客！（主人目擊，鬧鬼+${totalHd}%）`
-          : `⚡ 半身顯靈嚇跑 ${humanTargets.length} 名不速之客！（主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%）`);
+        toast(hitNosey
+          ? `⚡ 顯靈嚇跑 ${humanTargets.length} 人（含八卦鄰居四處宣揚，鬧鬼+${totalHd}%）`
+          : (ownerAwake
+            ? `⚡ 顯靈嚇跑 ${humanTargets.length} 人（主人目擊，鬧鬼+${totalHd}%）`
+            : `⚡ 顯靈嚇跑 ${humanTargets.length} 人（主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%）`));
       } else {
         const hd = ownerAwake ? 12 : 0;
         state.haunt += hd;
-        toast('⚡ 顯靈只對人類有效');
+        toast('⚡ 顯靈對幽靈無效，只嚇走人類');
       }
       clampStats(); checkMoveOutState(); updateHUD();
     };
@@ -2951,11 +3092,20 @@
         btnPrimary.classList.add('friendly');
         pIc.textContent = '🐾'; pTx.textContent = `摸貓 (${state.catLeft})`;
       } else if (data.kind === 'owner') {
-        btnPrimary.classList.add('friendly');
-        pIc.textContent = '👀'; pTx.textContent = '看作息';
+        const bfDream = state.visitors.find(x => x.blackflag && x.bfTalked && x.bfMode === 'dream' && !x.aggro);
+        btnPrimary.classList.add(bfDream ? 'ready' : 'friendly');
+        pIc.textContent = bfDream ? '🌙' : '👀';
+        pTx.textContent = bfDream ? '託夢解除' : '看作息';
       } else if (data.kind === 'visitor') {
         btnPrimary.classList.add('friendly');
-        pIc.textContent = '🌙'; pTx.textContent = '溝通/托夢';
+        if (data.visitor?.blackflag && data.visitor.bfTalked) {
+          pIc.textContent = '🏴';
+          pTx.textContent = data.visitor.bfMode === 'dream' ? '待找主人' : `剩 ${Math.max(1, Math.ceil(data.visitor.bfPassTimer))}s`;
+        } else if (data.visitor?.friendly && data.visitor.greeted) {
+          pIc.textContent = '😊'; pTx.textContent = '打招呼';
+        } else {
+          pIc.textContent = '💬'; pTx.textContent = '對話詢問';
+        }
       }
     }
 
@@ -3014,6 +3164,28 @@
     const clock = new THREE.Clock();
     const chEl = document.getElementById('crosshair');
 
+    function registerPlayerHit(dmgAmt) {
+      state.hitsTaken += dmgAmt;
+      if (state.hitsTaken >= 30) {
+        state.hitsTaken = 0;
+        state.weakTimer = 20;
+        const farPts = WANDER_POINTS.filter(p => Math.hypot(p.x - player.x, p.z - player.z) > 12);
+        const pool = farPts.length > 0 ? farPts : WANDER_POINTS;
+        const dest = pool[Math.floor(Math.random() * pool.length)];
+        player.x = dest.x;
+        player.z = dest.z;
+        state.sprinting = false;
+        if (typeof btnSprint !== 'undefined' && btnSprint) {
+          btnSprint.classList.remove('active-float');
+          btnSprint.textContent = '💨 疾行逃跑';
+        }
+        state.shakeTime = 0.5;
+        SFX.phase();
+        flashScreen('rgba(168,85,247,0.58)');
+        toast(`💫 重創！隨機傳送至${detectRoomName(player.x, player.z)}，虛弱緩行 20 秒`);
+      }
+    }
+
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.08);
@@ -3032,7 +3204,7 @@
       if (mag > 0.05) {
         const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
         // Calmer, slower walking speed
-        const speed = state.phasing ? 6.5 : ((state.sprinting || keys.ShiftLeft || keys.ShiftRight) ? 6.8 : 4.2);
+        const speed = state.weakTimer > 0 ? 1.85 : (state.phasing ? 6.5 : ((state.sprinting || keys.ShiftLeft || keys.ShiftRight) ? 6.8 : 4.2));
         const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
         const vx = (-sin * (-ny) + cos * nx) * speed * dt;
         const vz = (-cos * (-ny) - sin * nx) * speed * dt;
@@ -3048,16 +3220,50 @@
       player.y += (targetY - player.y) * Math.min(1, dt * 8);
 
       let sx = 0, sy = 0;
+      if (state.weakTimer > 0) {
+        state.weakTimer = Math.max(0, state.weakTimer - dt);
+        if (state.weakTimer === 0) toast('✨ 虛弱狀態解除');
+      }
       if (state.punchCd > 0) state.punchCd -= dt;
+      if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 4.5);
       if (state.shakeTime > 0) {
         state.shakeTime -= dt;
         sx = (Math.random() - 0.5) * 0.14;
         sy = (Math.random() - 0.5) * 0.14;
       }
-      camera.position.set(player.x + sx, player.y + Math.sin(t * 2.2) * 0.025 + sy, player.z);
-      camera.rotation.order = 'YXZ';
-      camera.rotation.y = player.yaw;
-      camera.rotation.x = player.pitch;
+      // Update 地基主 avatar transform & animation
+      const avatarLift = state.floating ? 0.65 : 0.0;
+      const walkBob = mag > 0.05 ? Math.abs(Math.sin(t * 9.5)) * 0.08 : Math.sin(t * 2.6) * 0.03;
+      playerAvatar.position.set(player.x, avatarLift + walkBob, player.z);
+      playerAvatar.rotation.y = player.yaw;
+      playerAvatar.rotation.z = state.weakTimer > 0 ? Math.sin(t * 4.5) * 0.14 : 0;
+      const armSwing = mag > 0.05 ? Math.sin(t * 9.5) * 0.35 : 0;
+      pArmL.rotation.x = armSwing;
+      if (state.punchAnimT > 0) {
+        pArmR.rotation.x = -Math.sin(state.punchAnimT * Math.PI) * 1.45;
+      } else if (heldProp) {
+        pArmR.rotation.x = -1.1;
+      } else {
+        pArmR.rotation.x = -armSwing;
+      }
+
+      // Rear-elevated trailing camera behind 地基主 looking forward (with wall pullback)
+      const backX = Math.sin(player.yaw);
+      const backZ = Math.cos(player.yaw);
+      let camDist = 3.2;
+      for (let dTest = 0.6; dTest <= 3.2; dTest += 0.35) {
+        if (!canStand(player.x + backX * dTest, player.z + backZ * dTest)) {
+          camDist = Math.max(0.55, dTest - 0.35);
+          break;
+        }
+      }
+      const camH = Math.max(1.25, Math.min(4.4, player.y + 1.85 - player.pitch * 1.4));
+      camera.position.set(player.x + backX * camDist + sx, camH + sy, player.z + backZ * camDist);
+      camera.lookAt(
+        player.x - backX * 4.5,
+        Math.max(0.3, player.y + 0.15 + player.pitch * 3.0),
+        player.z - backZ * 4.5
+      );
 
       document.getElementById('room-now').textContent = detectRoomName(player.x, player.z);
 
@@ -3161,6 +3367,18 @@
           continue;
         }
 
+        // Pass-by blackflag ghost countdown (only after talking & learning requirement)
+        if (v.blackflag && !v.aggro && v.bfTalked && v.bfMode === 'passby') {
+          v.bfPassTimer -= dt;
+          v.quotes = [`路過中，剩 ${Math.max(0, Math.ceil(v.bfPassTimer))}s 離開`];
+          if (v.bfPassTimer <= 0) {
+            state.merit += 20;
+            remove3DVisitor(v);
+            SFX.good();
+            toast('🏴 路過的黑令旗幽靈時間到，已平靜離開（+20功德）');
+            continue;
+          }
+        }
         // Keep gold seal completely hidden until blackflag is provoked & revealed!
         if (v.mesh.userData._sealMesh) {
           v.mesh.userData._sealMesh.material.opacity = v.revealed ? 0.55 : 0.0;
@@ -3197,6 +3415,7 @@
               SFX.hit();
               flashScreen('rgba(220,38,38,0.55)');
               toast('🏴 旗擊！神力-14 耐心-6');
+              registerPlayerHit(14);
               clampStats(); updateHUD();
             }
           }
@@ -3214,6 +3433,7 @@
             SFX.hit();
             flashScreen('rgba(220,38,38,0.38)');
             toast('👹 黑煞惡靈反擊！神力-8 耐心-4');
+            registerPlayerHit(8);
             clampStats(); updateHUD();
           }
         } else if (!v.arrived && v.wpIndex < v.waypoints.length) {
@@ -3233,7 +3453,7 @@
             v.mesh.position.z += (dz / d) * step;
             v.baseY += (wp.y - v.baseY) * Math.min(1, dt * 4);
           }
-        } else if (v.kindClass === 'spirit') {
+        } else if (v.kindClass === 'spirit' || v.friendly) {
           // Spirits roam freely around the enlarged 72x60 house!
           if (!v.wanderTarget) {
             if (v.wanderWait > 0) {
@@ -3300,9 +3520,9 @@
 
       // Update Held Prop floating in front of camera
       if (heldProp) {
-        const offset = new THREE.Vector3(0.36, -0.24 + Math.sin(t * 4.5) * 0.025, -0.82);
-        offset.applyEuler(camera.rotation);
-        heldProp.mesh.position.copy(camera.position).add(offset);
+        const handOff = new THREE.Vector3(0.45, 1.05 + Math.sin(t * 4.5) * 0.04, -0.78);
+        handOff.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+        heldProp.mesh.position.set(player.x + handOff.x, avatarLift + handOff.y, player.z + handOff.z);
         heldProp.mesh.rotation.y += dt * 1.4;
       }
 
