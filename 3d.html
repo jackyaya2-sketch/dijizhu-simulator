@@ -3613,13 +3613,29 @@
         if (fx.kind === 'ward') fx.mesh.position.y = 0.12 + fx.t * 0.65;
       }
 
-      raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-      const hits = raycaster.intersectObjects(interactables.filter(o => o.visible && o !== heldProp?.mesh), true);
-      let found = null, foundDist = 99;
-      if (hits.length > 0 && hits[0].distance < 7.5) {
-        let obj = hits[0].object;
-        while (obj && !obj.userData?.kind) obj = obj.parent;
-        if (obj?.userData?.kind) { found = obj.userData; foundDist = hits[0].distance; }
+      // Proximity-based interaction: being near any target enables interaction (no crosshair aim needed!)
+      const fwdX = -Math.sin(player.yaw), fwdZ = -Math.cos(player.yaw);
+      let found = null, foundDist = 99, bestScore = 999;
+      const tmpPos = new THREE.Vector3();
+      for (const obj of interactables) {
+        if (!obj || !obj.visible || obj === heldProp?.mesh) continue;
+        let dataObj = obj;
+        while (dataObj && !dataObj.userData?.kind) dataObj = dataObj.parent;
+        const kind = dataObj?.userData?.kind;
+        if (!kind) continue;
+        obj.getWorldPosition(tmpPos);
+        const dx = tmpPos.x - player.x;
+        const dz = tmpPos.z - player.z;
+        const d = Math.hypot(dx, dz);
+        const maxR = kind === 'visitor' ? 5.0 : (kind === 'switch' ? 4.2 : (kind === 'prop' ? 3.8 : 4.6));
+        if (d > maxR) continue;
+        const dot = d > 0.01 ? (dx * fwdX + dz * fwdZ) / d : 1;
+        const score = d - dot * 0.45; // slight preference for what you're facing
+        if (score < bestScore) {
+          bestScore = score;
+          found = dataObj.userData;
+          foundDist = d;
+        }
       }
       chEl.classList.toggle('locked', !!found);
       renderTargetCard(found, foundDist);
