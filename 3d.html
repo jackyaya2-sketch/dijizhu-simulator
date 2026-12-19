@@ -167,6 +167,15 @@
       box-shadow: 0 0 20px rgba(239, 68, 68, 0.65);
     }
     #aggro-bar.show { display: block; }
+    #heal-bar {
+      position: fixed; left: 50%; top: 96px; transform: translateX(-50%);
+      z-index: 46; display: none; padding: 6px 14px; border-radius: 999px;
+      background: rgba(6, 78, 59, 0.92); color: #d1fae5;
+      border: 1.5px solid rgba(52, 211, 153, 0.75);
+      font-size: 12.5px; font-weight: 800; box-shadow: 0 6px 18px rgba(0,0,0,0.4);
+      white-space: nowrap;
+    }
+    #heal-bar.show { display: block; }
     .btn-ic { font-size: 19px; line-height: 1.05; }
     .btn-tx { font-size: 10px; margin-top: 2px; white-space: nowrap; }
 
@@ -272,6 +281,7 @@
   <div id="joystick-zone"><div id="joystick-knob"></div></div>
 
   <div id="aggro-bar">🏴 黑令旗追殺中！快逃出大門！</div>
+  <div id="heal-bar">💚 療癒中</div>
 
   <div id="action-cluster">
     <button id="btn-ward" class="act-round" title="神壇結界鎮煞 / 定身黑令旗">
@@ -2796,6 +2806,7 @@
     const btnInfuse = document.getElementById('btn-infuse');
     const btnSprint = document.getElementById('btn-sprint');
     const aggroBar = document.getElementById('aggro-bar');
+    const healBar = document.getElementById('heal-bar');
 
     btnSprint.onclick = () => {
       state.sprinting = !state.sprinting;
@@ -3201,7 +3212,16 @@
       state.hitsTaken += dmgAmt;
       if (state.hitsTaken >= 30) {
         state.hitsTaken = 0;
-        state.weakTimer = 20;
+        state.weakTimer = 10;
+        for (const vv of state.visitors) {
+          if (vv.aggro) {
+            vv.aggro = false;
+            vv.aggroTimer = 0;
+            if (vv.blackflag && !vv.bfTalked) {
+              vv.mesh.userData.name = '🏴 黑令旗幽靈（已冷靜）';
+            }
+          }
+        }
         const farPts = WANDER_POINTS.filter(p => Math.hypot(p.x - player.x, p.z - player.z) > 12);
         const pool = farPts.length > 0 ? farPts : WANDER_POINTS;
         const dest = pool[Math.floor(Math.random() * pool.length)];
@@ -3215,7 +3235,7 @@
         state.shakeTime = 0.5;
         SFX.phase();
         flashScreen('rgba(168,85,247,0.58)');
-        toast(`💫 重創！隨機傳送至${detectRoomName(player.x, player.z)}，虛弱緩行 20 秒`);
+        toast(`💫 重創！已傳送至${detectRoomName(player.x, player.z)}，療癒中 10 秒（仇恨已清除）`);
       }
     }
 
@@ -3255,7 +3275,14 @@
       let sx = 0, sy = 0;
       if (state.weakTimer > 0) {
         state.weakTimer = Math.max(0, state.weakTimer - dt);
-        if (state.weakTimer === 0) toast('✨ 虛弱狀態解除');
+        healBar.classList.add('show');
+        healBar.textContent = `💚 療癒中（剩 ${Math.ceil(state.weakTimer)}s）`;
+        if (state.weakTimer === 0) {
+          healBar.classList.remove('show');
+          toast('✨ 療癒完成，恢復正常速度');
+        }
+      } else if (healBar.classList.contains('show')) {
+        healBar.classList.remove('show');
       }
       if (state.manifestTimer > 0) {
         state.manifestTimer = Math.max(0, state.manifestTimer - dt);
