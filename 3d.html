@@ -410,6 +410,7 @@
       punchAnimT: 0,
       hitsTaken: 0,
       weakTimer: 0,
+      manifestTimer: 0,
       propInfused: false,
       spiritVision: false,
       sipCd: 0,
@@ -2379,13 +2380,13 @@
 
     // 3D 地基主 Avatar (visible in rear-elevated trailing camera)
     const playerAvatar = new THREE.Group();
-    const matDzRobe = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.72, transparent: true, opacity: 0.52 });
-    const matDzTrim = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.55, roughness: 0.35, transparent: true, opacity: 0.58 });
-    const matDzSkin = new THREE.MeshStandardMaterial({ color: 0xf5d0a9, roughness: 0.8, transparent: true, opacity: 0.52 });
-    const matDzHat  = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7, transparent: true, opacity: 0.52 });
+    const matDzRobe = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.72, transparent: true, opacity: 0.20 });
+    const matDzTrim = new THREE.MeshStandardMaterial({ color: 0xfbbf24, metalness: 0.55, roughness: 0.35, transparent: true, opacity: 0.26 });
+    const matDzSkin = new THREE.MeshStandardMaterial({ color: 0xf5d0a9, roughness: 0.8, transparent: true, opacity: 0.20 });
+    const matDzHat  = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7, transparent: true, opacity: 0.20 });
     const dzHalo = new THREE.Mesh(
       new THREE.RingGeometry(0.42, 0.56, 24),
-      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.38, side: THREE.DoubleSide })
+      new THREE.MeshBasicMaterial({ color: 0xfde68a, transparent: true, opacity: 0.18, side: THREE.DoubleSide })
     );
     dzHalo.rotation.x = -Math.PI / 2; dzHalo.position.y = 0.03;
     const dzBody = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 1.05, 12), matDzRobe);
@@ -3077,41 +3078,10 @@
     btnManifest.onclick = () => {
       if (state.mana < 45) { SFX.bad(); return toast('神力不足！顯靈需 45'); }
       state.mana -= 45;
-      state.shakeTime = 0.48;
+      state.manifestTimer = 5.0;
       SFX.manifest();
-      flashScreen('rgba(239,68,68,0.45)');
-      const dir = new THREE.Vector3(0, 0, -1).applyEuler(camera.rotation).normalize();
-      spawnManifestBurst(player.x + dir.x * 2.2, player.y, player.z + dir.z * 2.2);
-      const ownerInfo = getOwnerSchedule();
-      const ownerAwake = ownerInfo.status === 'awake';
-      const humanTargets = state.visitors.filter(v =>
-        v.kindClass === 'human' && v.hostile && Math.hypot(v.mesh.position.x - player.x, v.mesh.position.z - player.z) < 13.0
-      );
-      if (humanTargets.length > 0) {
-        let totalHd = 0;
-        let hitNosey = false;
-        for (const v of humanTargets) {
-          if (v.type === 'nosey_neighbor') {
-            totalHd += 28;
-            hitNosey = true;
-          } else {
-            totalHd += ownerAwake ? 18 : 0;
-          }
-          state.merit += 10;
-          remove3DVisitor(v);
-        }
-        state.haunt += totalHd;
-        toast(hitNosey
-          ? `⚡ 顯靈嚇跑 ${humanTargets.length} 人（含八卦鄰居四處宣揚，鬧鬼+${totalHd}%）`
-          : (ownerAwake
-            ? `⚡ 顯靈嚇跑 ${humanTargets.length} 人（主人目擊，鬧鬼+${totalHd}%）`
-            : `⚡ 顯靈嚇跑 ${humanTargets.length} 人（主人${ownerInfo.status === 'asleep' ? '熟睡中' : '不在家'}，鬧鬼+0%）`));
-      } else {
-        const hd = ownerAwake ? 12 : 0;
-        state.haunt += hd;
-        toast('⚡ 顯靈對幽靈無效，只嚇走人類');
-      }
-      clampStats(); checkMoveOutState(); updateHUD();
+      toast('👁️ 顯靈現身 5 秒（可視範圍內人類看到滿 1 秒會嚇跑）');
+      clampStats(); updateHUD();
     };
 
     function renderTargetCard(data, dist) {
@@ -3287,6 +3257,16 @@
         state.weakTimer = Math.max(0, state.weakTimer - dt);
         if (state.weakTimer === 0) toast('✨ 虛弱狀態解除');
       }
+      if (state.manifestTimer > 0) {
+        state.manifestTimer = Math.max(0, state.manifestTimer - dt);
+        if (state.manifestTimer === 0) toast('🌫️ 顯靈結束，恢復半透明');
+      }
+      const isMan = state.manifestTimer > 0;
+      matDzRobe.opacity = isMan ? 1.0 : 0.20;
+      matDzTrim.opacity = isMan ? 1.0 : 0.26;
+      matDzSkin.opacity = isMan ? 1.0 : 0.20;
+      matDzHat.opacity  = isMan ? 1.0 : 0.20;
+      dzHalo.material.opacity = isMan ? 0.55 : 0.18;
       if (state.punchCd > 0) state.punchCd -= dt;
       if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 4.5);
       if (state.shakeTime > 0) {
@@ -3452,6 +3432,85 @@
 
         // Aggro chase & counter-attack for evil & provoked blackflag!
         const distP = Math.hypot(player.x - v.mesh.position.x, player.z - v.mesh.position.z);
+        // Fleeing human runs out the nearest doorway instead of vanishing
+        if (v.fleeing) {
+          const wp = v.fleePath[v.fleeIdx];
+          if (!wp) {
+            remove3DVisitor(v);
+            continue;
+          }
+          const fdx = wp[0] - v.mesh.position.x;
+          const fdz = wp[1] - v.mesh.position.z;
+          const fd = Math.hypot(fdx, fdz);
+          if (fd < 0.9) {
+            v.fleeIdx++;
+            if (v.fleeIdx >= v.fleePath.length) {
+              remove3DVisitor(v);
+              continue;
+            }
+          } else {
+            const fstep = Math.min(fd, 5.4 * dt);
+            v.mesh.position.x += (fdx / fd) * fstep;
+            v.mesh.position.z += (fdz / fd) * fstep;
+          }
+          v.mesh.position.y = Math.abs(Math.sin(t * 15 + v.id)) * 0.08;
+          v.mesh.lookAt(wp[0], v.mesh.position.y, wp[1]);
+          continue;
+        }
+        // Humans seeing manifested solid 地基主 for 1 full second panic, speak, and flee through door!
+        if (state.manifestTimer > 0 && v.kindClass === 'human' && distP <= 16.0) {
+          let blockedWall = false;
+          const steps = Math.max(4, Math.ceil(distP / 0.35));
+          const vx = v.mesh.position.x, vz = v.mesh.position.z;
+          for (let si = 1; si < steps; si++) {
+            const frac = si / steps;
+            const px = player.x + (vx - player.x) * frac;
+            const pz = player.z + (vz - player.z) * frac;
+            for (const wb of wallBoxes) {
+              if (px > wb.minX && px < wb.maxX && pz > wb.minZ && pz < wb.maxZ) {
+                blockedWall = true;
+                break;
+              }
+            }
+            if (blockedWall) break;
+          }
+          if (!blockedWall) {
+            v.seeManifestT = (v.seeManifestT || 0) + dt;
+            if (v.seeManifestT >= 1.0) {
+              const ownerInfo = getOwnerSchedule();
+              const ownerAwake = ownerInfo.status === 'awake';
+              const isNosey = v.type === 'nosey_neighbor';
+              v.fleeing = true;
+              // Choose nearest doorway (front door X=20.4,Z=-30 vs back door X=25.2,Z=30)
+              const dFront = Math.hypot(vx - 20.4, vz + 30);
+              const dBack = Math.hypot(vx - 25.2, vz - 30);
+              v.fleePath = dFront <= dBack
+                ? [[20.4, -27.5], [20.4, -31.8], [20.4, -44.0]]
+                : [[25.2, 27.5], [25.2, 31.8], [25.2, 42.0]];
+              v.fleeIdx = 0;
+              const shout = isNosey ? '哎呀媽呀有鬼！我要跟全社區說！' : '啊——有鬼啊！快逃！';
+              showDialog(v.name, shout);
+              if (v.friendly) {
+                state.faith -= 15;
+                state.haunt += ownerAwake ? 18 : 0;
+                SFX.bad();
+                toast(`😱 嚇跑友善的${v.name}（信仰-15）`);
+              } else {
+                const hd = isNosey ? 28 : (ownerAwake ? 18 : 0);
+                state.haunt += hd;
+                state.merit += 10;
+                SFX.scare();
+                toast(isNosey ? `😱 ${v.name}嚇逃四處宣揚！（鬧鬼+28%）` : `😱 ${v.name}看到顯靈嚇跑了！`);
+              }
+              clampStats(); checkMoveOutState(); updateHUD();
+              continue;
+            }
+          } else {
+            v.seeManifestT = Math.max(0, (v.seeManifestT || 0) - dt * 0.5);
+          }
+        } else if (v.seeManifestT) {
+          v.seeManifestT = Math.max(0, v.seeManifestT - dt * 0.5);
+        }
         if (v.blackflag && v.aggro) {
           anyBfAggro = true;
           if (playerOutside && distP >= 18.0) {
