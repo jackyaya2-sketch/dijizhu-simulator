@@ -1,6 +1,6 @@
 // 進入點：把各模組接起來，跑主迴圈與每秒結算。
 import { THREE, state, player, SFX, audio, gainMana, addHaunt, addIncense } from './core.js';
-import { scene, camera, renderer, updateWorld, setDayNight } from './world.js';
+import { scene, camera, renderer, updateWorld, setDayNight, endFlicker } from './world.js';
 import { updateHUD, dialog, toast, openCodex, showSummary } from './ui.js';
 import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
 import { updatePlayer, updateCamera } from './player.js';
@@ -76,7 +76,7 @@ function frame() {
     updateWorld(dt, simT);
     acc += dt;
     while (acc >= 1) { acc -= 1; secondTick(); }
-  }
+  } else endFlicker();
   updateCamera();
   updateBubbles(frozen ? 0 : dt);
   renderer.render(scene, camera);

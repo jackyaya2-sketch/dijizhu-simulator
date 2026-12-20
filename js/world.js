@@ -1,6 +1,6 @@
 // 世界：場景、資料驅動的房屋格局、門、家具、可互動物件。
 // 要改隔間只需調整下方 ROOMS 與 WALLS 兩張表，牆、門、碰撞與尋路都會自動重建。
-import { THREE, state, SFX, clamp, blobShadow, pick } from './core.js';
+import { THREE, state, player, SFX, clamp, blobShadow, pick } from './core.js';
 import { buildGrid } from './nav.js';
 
 // ====================================================================
@@ -426,7 +426,7 @@ for (const r of ROOMS) {
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfff3d1 }));
   bulb.position.set(cx, HOUSE.h - 0.14, cz);
   scene.add(light, bulb);
-  roomLights[r.id] = { light, base: 1.5, day: 1.5, night: 1.3 };
+  roomLights[r.id] = { light, bulb, base: 1.5, day: 1.5, night: 1.3 };
   // 電燈開關
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.05), std({ color: 0xfefce8, roughness: 0.4 }));
   plate.position.set(r.sw[0], 1.3, r.sw[1]);
@@ -1007,6 +1007,27 @@ spawnDirt(3);
 // 特效：閃燈、電視、香火光球
 // ====================================================================
 const flickers = [];
+const EXPOSURE = renderer.toneMappingExposure;
+// 燈滅時燈泡變黑；人在那間房裡時整個畫面一起暗下來，再亮回來
+// 每秒約 2.5 次，刻意不閃太快，避免刺眼
+function applyFlicker() {
+  const here = roomAt(player.x, player.z)?.id;
+  let dark = false;
+  for (const id in roomLights) {
+    const r = roomLights[id];
+    const off = flickers.some(f => (!f.id || f.id === id) && Math.floor(f.t * 5) % 2 === 0);
+    r.light.intensity = off ? 0 : r.base;
+    r.bulb.material.color.setHex(off ? 0x2b2a26 : 0xfff3d1);
+    if (off && id === here) dark = true;
+  }
+  renderer.toneMappingExposure = dark ? EXPOSURE * 0.2 : EXPOSURE;
+}
+// 對話或視窗打開時世界會暫停，先把燈恢復，免得停在全暗
+export function endFlicker() {
+  if (!flickers.length) return;
+  flickers.length = 0;
+  applyFlicker();
+}
 export function flickerRoom(id = null, dur = 0.6) { flickers.push({ id, t: dur }); }
 
 export function setTV(on) {
@@ -1044,13 +1065,9 @@ export function updateWorld(dt, t) {
   for (let i = flickers.length - 1; i >= 0; i--) {
     const f = flickers[i];
     f.t -= dt;
-    const off = f.t > 0 && Math.floor(f.t * 11) % 2 === 0;
-    for (const id in roomLights) {
-      if (f.id && f.id !== id) continue;
-      roomLights[id].light.intensity = off ? 0.04 : roomLights[id].base;
-    }
     if (f.t <= 0) flickers.splice(i, 1);
   }
+  applyFlicker();
   if (state.tvOn) tv.mat.emissiveIntensity = 1.2 + Math.sin(t * 17) * 0.25 + Math.sin(t * 5.3) * 0.2;
   if (state.pcOn) pc.mat.emissiveIntensity = 1.2 + Math.sin(t * 9) * 0.15;
   if (mahjong.t > 0) {

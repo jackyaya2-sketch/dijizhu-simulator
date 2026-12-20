@@ -264,7 +264,7 @@ function primary() {
   } else if (t.kind === 'switch') {
     if (!spendMana(8)) return;
     t.rocker.rotation.x = t.rocker.rotation.x > 0 ? -0.2 : 0.2;
-    flickerRoom(t.room, 0.7);
+    flickerRoom(t.room, 1.39);
     SFX.scare();
     onFlicker(t.room);
   } else if (t.kind === 'tv') {
