@@ -118,7 +118,7 @@ export function setDayNight(isNight) {
   for (const id in roomLights) {
     const r = roomLights[id];
     r.base = isNight ? r.night : r.day;
-    r.light.intensity = r.base;
+    r.light.intensity = r.on ? r.base : 0;
   }
   const hex = isNight ? SKY_NIGHT : SKY_DAY;
   scene.fog.color.setHex(hex);
@@ -426,7 +426,7 @@ for (const r of ROOMS) {
   const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 10), new THREE.MeshBasicMaterial({ color: 0xfff3d1 }));
   bulb.position.set(cx, HOUSE.h - 0.14, cz);
   scene.add(light, bulb);
-  roomLights[r.id] = { light, bulb, base: 1.5, day: 1.5, night: 1.3 };
+  roomLights[r.id] = { light, bulb, base: 1.5, day: 1.5, night: 1.3, on: true };
   // 電燈開關
   const plate = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.26, 0.05), std({ color: 0xfefce8, roughness: 0.4 }));
   plate.position.set(r.sw[0], 1.3, r.sw[1]);
@@ -437,7 +437,9 @@ for (const r of ROOMS) {
   rocker.position.y = -0.04;
   plate.add(dot, rocker);
   scene.add(plate);
-  interactables.push({ kind: 'switch', obj: plate, room: r.id, name: `${r.name}電燈`, r: 2.2, rocker });
+  interactables.push({ kind: 'switch', obj: plate, room: r.id, name: `${r.name}電燈`, r: 2.2 });
+  Object.assign(roomLights[r.id], { rocker, dot });
+  rocker.rotation.x = 0.2;
 }
 
 const matDoor = {
@@ -1012,21 +1014,33 @@ const EXPOSURE = renderer.toneMappingExposure;
 // 每秒約 2.5 次，刻意不閃太快，避免刺眼
 function applyFlicker() {
   const here = roomAt(player.x, player.z)?.id;
-  let dark = false;
+  let level = 1;
   for (const id in roomLights) {
     const r = roomLights[id];
-    const off = flickers.some(f => (!f.id || f.id === id) && Math.floor(f.t * 5) % 2 === 0);
+    const blink = flickers.some(f => (!f.id || f.id === id) && Math.floor(f.t * 5) % 2 === 0);
+    const off = blink || !r.on;
     r.light.intensity = off ? 0 : r.base;
     r.bulb.material.color.setHex(off ? 0x2b2a26 : 0xfff3d1);
-    if (off && id === here) dark = true;
+    // 關著燈時要還看得到路，所以比閃燈那一瞬間亮一些；晚上本來就暗，壓少一點
+    if (off && id === here) level = r.on ? 0.2 : state.isNight ? 0.4 : 0.28;
   }
-  renderer.toneMappingExposure = dark ? EXPOSURE * 0.2 : EXPOSURE;
+  renderer.toneMappingExposure = EXPOSURE * level;
 }
 // 對話或視窗打開時世界會暫停，先把燈恢復，免得停在全暗
 export function endFlicker() {
   if (!flickers.length) return;
   flickers.length = 0;
   applyFlicker();
+}
+// 開關電燈：關掉就一直暗著，直到再按一次。回傳現在是否亮著
+export const lightOn = id => roomLights[id].on;
+export function toggleLight(id) {
+  const r = roomLights[id];
+  r.on = !r.on;
+  r.rocker.rotation.x = r.on ? 0.2 : -0.2;
+  r.dot.material.color.setHex(r.on ? 0xf97316 : 0x4ade80);   // 關燈時亮綠點，暗中找得到開關
+  applyFlicker();
+  return r.on;
 }
 export function flickerRoom(id = null, dur = 0.6) { flickers.push({ id, t: dur }); }
 

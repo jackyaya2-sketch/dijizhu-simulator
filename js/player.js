@@ -1,13 +1,13 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
 import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, ownerSees, hooks } from './core.js';
 import {
-  scene, camera, canStand, wallAt, losClear, interactables, roomName, flickerRoom, setTV, absorbBurst,
+  scene, camera, canStand, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
   removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt,
 } from './world.js';
 import { buildPlayerAvatar } from './people.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
-  talkTo, bowTo, punchTarget, propLanded, onFlicker, dreamTarget, doDream, giveItem, wantsItem, petCat, owner,
+  talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, owner,
   onMahjong, onRead, onClean, onPC, onTV,
 } from './visitors.js';
 
@@ -193,7 +193,7 @@ function renderButtons() {
   } else if (t) {
     name = t.name; cls = 'ready';
     if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = '活人會看到它浮在空中'; }
-    else if (t.kind === 'switch') { ic = '💡'; tx = '閃燈 8'; hint = '房間裡的活人會嚇到'; }
+    else if (t.kind === 'switch') { ic = '💡'; tx = lightOn(t.room) ? '關燈 5' : '開燈 5'; hint = '燈自己開關，會嚇到房間裡的活人'; }
     else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關電視' : '開電視 5'; hint = '客廳裡的活人和醒著的主人都會嚇到'; }
     else if (t.kind === 'pc') { ic = '🖥️'; tx = state.pcOn ? '關電腦' : '開電腦 5'; hint = '螢幕自己亮起來，會嚇到書房裡的活人'; }
     else if (t.kind === 'mahjong') { ic = '🀄'; tx = '洗牌 5'; hint = '嘩啦啦的洗牌聲，會嚇到客廳裡的活人'; }
@@ -262,11 +262,10 @@ function primary() {
     if (i >= 0) thrown.splice(i, 1);
     SFX.pickup();
   } else if (t.kind === 'switch') {
-    if (!spendMana(8)) return;
-    t.rocker.rotation.x = t.rocker.rotation.x > 0 ? -0.2 : 0.2;
-    flickerRoom(t.room, 1.39);
-    SFX.scare();
-    onFlicker(t.room);
+    if (!spendMana(5)) return;
+    const on = toggleLight(t.room);
+    SFX.light(on);
+    onLight(t.room, on);
   } else if (t.kind === 'tv') {
     if (!state.tvOn && !spendMana(5)) return;
     setTV(!state.tvOn);

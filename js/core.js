@@ -53,6 +53,9 @@ export const SFX = {
   infuse: () => { beep(740, 0.16, 'sine', 0.06, 1180); later(90, () => beep(1180, 0.2, 'triangle', 0.05, 1480)); },
   drum: () => { beep(68, 0.42, 'sawtooth', 0.11, 32); later(180, () => beep(55, 0.45, 'square', 0.08, 28)); },
   bell: () => { beep(988, 0.32, 'sine', 0.07); later(260, () => beep(784, 0.5, 'sine', 0.07)); },
+  // 風鈴：有訪客進到屋裡
+  arrive: () => [1568, 2093, 1760, 2637].forEach((f, i) => later(i * 110, () => beep(f, 0.7, 'sine', 0.075))),
+  light: on => beep(on ? 900 : 600, 0.05, 'square', 0.06, on ? 1300 : 300),
   door: () => beep(240, 0.09, 'triangle', 0.035, 170),
   step: vol => beep(95 + Math.random() * 30, 0.045, 'triangle', vol, 60),
   type: () => beep(1250 + Math.random() * 250, 0.018, 'square', 0.012),

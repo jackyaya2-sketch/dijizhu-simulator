@@ -583,9 +583,10 @@ function flee(v, o = {}) {
     addIncense(-8); addHaunt(hd); addMerit(-5); judged(v, false);
   }
 }
-export function onFlicker(roomId) {
-  spookRoom(roomId, '燈怎麼自己在閃！');
-  if (hauntIfSeen(4)) toast('💡 主人注意到燈在閃（鬧鬼+4）');
+export function onLight(roomId, on) {
+  const what = on ? '燈怎麼自己亮了！' : '燈怎麼自己關了！';
+  spookRoom(roomId, what);
+  if (hauntIfSeen(4)) toast(`💡 主人發現燈自己${on ? '亮' : '關'}了（鬧鬼+4）`);
 }
 // 屋裡的東西自己動起來：嚇同一間房的活人
 function spookRoom(roomId, cry) {
@@ -1071,6 +1072,8 @@ export function updateVisitors(dt, t) {
     if (v.gone) continue;
     passive(v, dt, dP);
     if (v.gone) continue;
+    // 第一次踏進屋裡時響風鈴。人和靈體同一個聲音，是誰要自己去試探
+    if (!v.entered && insideHouse(pos.x, pos.z)) { v.entered = true; SFX.arrive(); }
 
     // 偷聽：頭頂短句
     v.barkT -= dt;
