@@ -1,0 +1,189 @@
+// 核心：共用狀態、數值規則、時鐘、音效。其他模組都從這裡取用。
+import * as THREE from '../lib/three.module.js';
+export { THREE };
+
+// ---------- 小工具 ----------
+export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+export const rand = (a, b) => a + Math.random() * (b - a);
+export const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+export const dist2 = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+export function lerpAngle(a, b, k) {
+  let d = (b - a) % (Math.PI * 2);
+  if (d > Math.PI) d -= Math.PI * 2;
+  if (d < -Math.PI) d += Math.PI * 2;
+  return a + d * k;
+}
+
+// ---------- 音效（純 Web Audio，零外部檔案） ----------
+let audioCtx = null;
+export const audio = { on: true };
+function beep(freq, dur = 0.12, type = 'sine', vol = 0.06, slide = null) {
+  if (!audio.on) return;
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (!audioCtx) return;
+  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  const now = audioCtx.currentTime;
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, now);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(slide, now + dur);
+  g.gain.setValueAtTime(0.001, now);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0012, vol), now + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  osc.connect(g); g.connect(audioCtx.destination);
+  osc.start(now); osc.stop(now + dur + 0.02);
+}
+const later = (ms, fn) => setTimeout(fn, ms);
+export const SFX = {
+  incense: () => { beep(660, 0.15, 'sine', 0.06); later(80, () => beep(880, 0.2, 'sine', 0.05)); },
+  phase: () => beep(320, 0.22, 'sine', 0.05, 540),
+  scare: () => beep(170, 0.3, 'sawtooth', 0.07, 65),
+  good: () => { beep(523, 0.1, 'triangle', 0.06); later(85, () => beep(784, 0.18, 'triangle', 0.06)); },
+  bad: () => beep(190, 0.25, 'square', 0.05, 110),
+  bump: () => beep(105, 0.07, 'triangle', 0.045, 70),
+  pickup: () => beep(420, 0.11, 'sine', 0.055, 680),
+  throw: () => beep(260, 0.18, 'triangle', 0.06, 520),
+  clatter: () => { beep(180, 0.08, 'square', 0.045, 95); later(65, () => beep(140, 0.1, 'triangle', 0.035, 80)); },
+  ward: () => { beep(520, 0.26, 'sine', 0.06, 780); later(110, () => beep(780, 0.32, 'triangle', 0.05, 1040)); },
+  manifest: () => { beep(130, 0.36, 'sawtooth', 0.08, 48); later(80, () => beep(210, 0.24, 'square', 0.05, 90)); },
+  punch: () => beep(150, 0.1, 'triangle', 0.075, 58),
+  hit: () => beep(115, 0.14, 'sawtooth', 0.08, 45),
+  infuse: () => { beep(740, 0.16, 'sine', 0.06, 1180); later(90, () => beep(1180, 0.2, 'triangle', 0.05, 1480)); },
+  drum: () => { beep(68, 0.42, 'sawtooth', 0.11, 32); later(180, () => beep(55, 0.45, 'square', 0.08, 28)); },
+  bell: () => { beep(988, 0.32, 'sine', 0.07); later(260, () => beep(784, 0.5, 'sine', 0.07)); },
+  door: () => beep(240, 0.09, 'triangle', 0.035, 170),
+  step: vol => beep(95 + Math.random() * 30, 0.045, 'triangle', vol, 60),
+  type: () => beep(1250 + Math.random() * 250, 0.018, 'square', 0.012),
+  reveal: () => { beep(196, 0.5, 'triangle', 0.09, 98); later(40, () => beep(392, 0.42, 'sine', 0.05)); },
+  holy: () => { beep(523, 0.3, 'sine', 0.06); later(120, () => beep(659, 0.3, 'sine', 0.06)); later(240, () => beep(784, 0.5, 'sine', 0.07)); },
+  ascend: () => { beep(440, 0.5, 'sine', 0.05, 880); later(200, () => beep(660, 0.6, 'sine', 0.04, 1320)); },
+  hiss: () => beep(2400, 0.22, 'sawtooth', 0.02, 1500),
+  vacuum: () => { beep(110, 0.9, 'sawtooth', 0.05, 190); beep(330, 0.9, 'triangle', 0.03, 420); },
+  tv: () => beep(900, 0.08, 'square', 0.03, 300),
+};
+
+// ---------- UI 掛鉤（由 ui.js 填入，避免循環相依） ----------
+export const hooks = { toast() {}, banner() {}, hud() {}, flash() {}, gameOver() {} };
+
+// ---------- 位階：功德累積升階，每階強化能力 ----------
+export const RANKS = [
+  { at: 0, title: '見習地基主' },
+  { at: 40, title: '地基主' },
+  { at: 100, title: '資深地基主' },
+  { at: 180, title: '鎮宅地基主' },
+  { at: 280, title: '護宅正神' },
+];
+
+export const WEEKDAYS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+
+export const state = {
+  // 四項數值
+  mana: 70, maxMana: 100, // 神力：所有行動的資源
+  incense: 60,            // 香火：主人的信仰。決定神力回復量，歸零＝香火斷絕
+  haunt: 8,               // 鬧鬼：到 100 主人搬家
+  merit: 0, rank: 0,      // 功德：累積升位階
+
+  dayIdx: 0, minutes: 8 * 60 + 10, dayCount: 1, isNight: false,
+  owner: { status: 'awake', home: true },
+
+  phasing: false, sprinting: false,
+  punchCd: 0, punchAnimT: 0, bowAnimT: 0,
+  hitsTaken: 0, weakTimer: 0, manifestTimer: 0, manifestSeenByOwner: false,
+  worshipReady: true, catLeft: 3, nearAltar: false,
+  tvOn: false, pcOn: false, readLeft: 3,
+
+  visitors: [], nextVid: 1, spawnT: 6, spawnCount: 0,
+  quests: [],
+  codex: {},
+  daily: { right: 0, wrong: 0, wishes: 0, merit: 0 },
+
+  shakeTime: 0, lastBumpAt: 0,
+  movingOut: false, gameOver: false, paused: false,
+};
+
+export const player = { x: 3.4, z: 6.6, yaw: 0.7, pitch: -0.05, y: 0.75 };
+
+// ---------- 數值規則 ----------
+export function punchDamage() { return 25 + state.rank * 5; }
+
+export function gainMana(n) {
+  state.mana = clamp(state.mana + n, 0, state.maxMana);
+}
+export function spendMana(n) {
+  if (state.mana < n) { SFX.bad(); hooks.toast(`神力不足（需 ${n}）`); return false; }
+  state.mana -= n;
+  hooks.hud();
+  return true;
+}
+export function addHaunt(n) {
+  state.haunt = clamp(state.haunt + n, 0, 100);
+  hooks.hud();
+}
+export function addIncense(n) {
+  state.incense = clamp(state.incense + n, 0, 100);
+  hooks.hud();
+  if (state.incense <= 0 && !state.gameOver) hooks.gameOver('incense');
+}
+export function addMerit(n) {
+  state.merit = Math.max(0, state.merit + n);
+  state.daily.merit += n;
+  while (state.rank < RANKS.length - 1 && state.merit >= RANKS[state.rank + 1].at) {
+    state.rank++;
+    state.maxMana += 20;
+    state.mana = state.maxMana;
+    SFX.holy();
+    hooks.banner(`升階・${RANKS[state.rank].title}`, 'good', '神力上限 +20　揮拳更強');
+  }
+  hooks.hud();
+}
+export const ownerSees = () => state.owner.home && state.owner.status === 'awake';
+// 只有主人在家且醒著，靈異現象才會被察覺而增加鬧鬼
+export function hauntIfSeen(n) {
+  if (!ownerSees()) return 0;
+  addHaunt(n);
+  return n;
+}
+
+// ---------- 時鐘與主人作息 ----------
+export function clockText() {
+  const hh = String(Math.floor(state.minutes / 60)).padStart(2, '0');
+  const mm = String(state.minutes % 60).padStart(2, '0');
+  return `${WEEKDAYS[state.dayIdx]} ${hh}:${mm}`;
+}
+export function ownerSchedule() {
+  const m = state.minutes;
+  if (state.dayIdx < 5) {
+    if (m < 7 * 60) return { status: 'asleep', spot: 'bed' };
+    if (m < 8 * 60 + 30) return { status: 'awake', spot: 'dining' };
+    if (m < 18 * 60) return { status: 'away', spot: null };
+    if (m < 23 * 60) return { status: 'awake', spot: 'sofa' };
+    return { status: 'asleep', spot: 'bed' };
+  }
+  if (m < 9 * 60) return { status: 'asleep', spot: 'bed' };
+  if (m < 12 * 60) return { status: 'awake', spot: 'sofa' };
+  if (m < 18 * 60) return { status: 'away', spot: null };
+  if (m < 23 * 60 + 30) return { status: 'awake', spot: 'sofa' };
+  return { status: 'asleep', spot: 'bed' };
+}
+
+// ---------- 共用的柔邊接觸陰影 ----------
+let shadowMat = null;
+export function blobShadow(sx = 1, sz = 1, y = 0.018) {
+  if (!shadowMat) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 60);
+    g.addColorStop(0, 'rgba(18,12,8,0.46)');
+    g.addColorStop(0.55, 'rgba(18,12,8,0.2)');
+    g.addColorStop(1, 'rgba(18,12,8,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    shadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false });
+  }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), shadowMat);
+  m.rotation.x = -Math.PI / 2;
+  m.position.y = y;
+  return m;
+}

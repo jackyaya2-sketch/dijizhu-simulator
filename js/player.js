@@ -1,0 +1,465 @@
+// 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
+import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, ownerSees, hooks } from './core.js';
+import {
+  scene, camera, canStand, wallAt, losClear, interactables, roomName, flickerRoom, setTV, absorbBurst,
+  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt,
+} from './world.js';
+import { buildPlayerAvatar } from './people.js';
+import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
+import {
+  talkTo, bowTo, punchTarget, propLanded, onFlicker, dreamTarget, doDream, giveItem, wantsItem, petCat, owner,
+  onMahjong, onRead, onClean, onPC, onTV,
+} from './visitors.js';
+
+const $ = id => document.getElementById(id);
+const avatar = buildPlayerAvatar();
+avatar.group.scale.set(0.62, 0.5, 0.62);   // 地基主個子矮，只有常人一半高
+scene.add(avatar.group);
+
+// ---------- 輸入 ----------
+const moveVec = { x: 0, y: 0 };
+const keys = {};
+const joyZone = $('joystick-zone'), joyKnob = $('joystick-knob');
+let joyId = null;
+function updateJoy(cx, cy) {
+  const r = joyZone.getBoundingClientRect();
+  let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy), maxR = 36;
+  if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
+  joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+  moveVec.x = dx / maxR; moveVec.y = dy / maxR;
+}
+function resetJoy() { joyId = null; joyKnob.style.transform = 'translate(0,0)'; moveVec.x = 0; moveVec.y = 0; }
+joyZone.addEventListener('pointerdown', e => { joyId = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
+joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
+joyZone.addEventListener('pointerup', e => { if (e.pointerId === joyId) resetJoy(); });
+joyZone.addEventListener('pointercancel', resetJoy);
+
+const wrapEl = $('canvas-wrap');
+let lookId = null, lastX = 0, lastY = 0;
+wrapEl.addEventListener('pointerdown', e => {
+  if (dialog.active) { dialog.advance(); return; }
+  lookId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
+});
+wrapEl.addEventListener('pointermove', e => {
+  if (e.pointerId !== lookId) return;
+  player.yaw -= (e.clientX - lastX) * 0.0055;
+  player.pitch = clamp(player.pitch - (e.clientY - lastY) * 0.0045, -0.85, 0.75);
+  lastX = e.clientX; lastY = e.clientY;
+});
+wrapEl.addEventListener('pointerup', e => { if (e.pointerId === lookId) lookId = null; });
+wrapEl.addEventListener('pointercancel', () => { lookId = null; });
+
+window.addEventListener('keydown', e => {
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (dialog.active) {
+    if (e.code === 'Space' || e.code === 'Enter' || e.code === 'KeyE') dialog.advance();
+    return;
+  }
+  if (state.paused || state.gameOver) return;
+  if (e.code === 'KeyE' || e.code === 'Space') primary();
+  else if (e.code === 'KeyF') punch();
+  else if (e.code === 'KeyR') second();
+  else if (e.code === 'KeyQ') manifest();
+  else if (e.code === 'KeyG') dropHeld(false);
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// ---------- 拿取與丟擲 ----------
+let held = null;
+const thrown = [];
+const btnPrimary = $('btn-primary'), btnSecond = $('btn-second'), btnInfuse = $('btn-infuse'), btnDrop = $('btn-drop');
+
+const isVac = p => !!p && p.tag === 'vacuum';
+function setHeld(p) {
+  held = p;
+  if (p) { p.state = 'held'; p.infused = false; }
+  // 活人看不見地基主，只會看到這樣東西浮在空中
+  state.heldName = p ? p.label.replace(/^\S+\s/, '') : null;
+  state.heldCry = isVac(p) ? '吸塵器怎麼自己在動！' : null;
+  state.heldId = (state.heldId || 0) + 1;
+  btnDrop.classList.toggle('show', !!p);
+  btnInfuse.classList.toggle('show', !!p && !isVac(p));
+  btnInfuse.classList.remove('on');
+  $('i-tx').textContent = '灌注 20';
+}
+function sendHome(p) {
+  p.state = 'home';
+  p.mesh.position.copy(p.homePos);
+  p.mesh.rotation.copy(p.homeRot);
+}
+function dropHeld(silent) {
+  if (!held) return;
+  const p = held;
+  setHeld(null);
+  sendHome(p);
+  if (!silent) { SFX.clatter(); toast(`把${p.label}放回原位`); }
+}
+function throwHeld() {
+  if (!spendMana(10)) return;
+  const p = held;
+  const infused = p.infused;
+  setHeld(null);
+  p.infused = infused;
+  p.state = 'flying'; p.hitChecked = false; p.landTimer = 0;
+  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
+  p.vel.copy(dir).multiplyScalar(10.5);
+  p.vel.y += 2.6;
+  p.spin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+  if (!thrown.includes(p)) thrown.push(p);
+  SFX.throw();
+}
+function resolveLanding(p) {
+  if (p.hitChecked) return;
+  p.hitChecked = true;
+  SFX.clatter();
+  propLanded(p.mesh.position, p.infused);
+  p.infused = false;
+}
+function updateThrown(dt) {
+  for (let i = thrown.length - 1; i >= 0; i--) {
+    const p = thrown[i];
+    if (p.state === 'flying') {
+      p.vel.y -= 14.5 * dt;
+      p.mesh.position.addScaledVector(p.vel, dt);
+      p.mesh.rotation.x += p.spin.x * dt;
+      p.mesh.rotation.y += p.spin.y * dt;
+      if (!p.hitChecked) {
+        for (const v of state.visitors) {
+          const vp = v.mesh.position;
+          if (dist2(vp.x, vp.z, p.mesh.position.x, p.mesh.position.z) < 0.7 && p.mesh.position.y < 1.7) {
+            resolveLanding(p);
+            p.vel.multiplyScalar(-0.3); p.vel.y = 2;
+            break;
+          }
+        }
+      }
+      if (wallAt(p.mesh.position.x, p.mesh.position.z, 0.05)) { p.vel.x *= -0.4; p.vel.z *= -0.4; p.mesh.position.addScaledVector(p.vel, dt * 2); }
+      if (p.mesh.position.y <= p.groundY) {
+        p.mesh.position.y = p.groundY;
+        if (Math.abs(p.vel.y) > 2.2) {
+          p.vel.y = -p.vel.y * 0.35; p.vel.x *= 0.5; p.vel.z *= 0.5;
+          resolveLanding(p);
+        } else {
+          p.state = 'landed'; p.landTimer = 15;
+          resolveLanding(p);
+        }
+      }
+    } else if (p.state === 'landed') {
+      p.landTimer -= dt;
+      if (p.landTimer <= 0) { sendHome(p); thrown.splice(i, 1); }
+    } else {
+      thrown.splice(i, 1);
+    }
+  }
+}
+
+// ---------- 互動目標 ----------
+let target = null;
+const tmp = new THREE.Vector3();
+function findTarget() {
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  let best = null, bestScore = 99;
+  for (const e of interactables) {
+    if (e.kind === 'prop' && (e.prop === held || e.prop.state === 'flying')) continue;
+    if (e.kind === 'visitor' && (e.visitor.gone || e.visitor.ascend > 0)) continue;
+    if (e.kind === 'owner' && !owner.visible) continue;
+    // 手上有東西時只鎖定訪客；拿吸塵器時只鎖定髒亂
+    if (held && e.kind !== (isVac(held) ? 'dirt' : 'visitor')) continue;
+    e.obj.getWorldPosition(tmp);
+    const dx = tmp.x - player.x, dz = tmp.z - player.z, d = Math.hypot(dx, dz);
+    if (d > e.r) continue;
+    if (e.kind !== 'visitor' && e.kind !== 'owner' && e.kind !== 'cat' && !losClear(player.x, player.z, tmp.x, tmp.z)) continue;
+    const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
+    const score = d - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0);
+    if (score < bestScore) { bestScore = score; best = e; }
+  }
+  return best;
+}
+
+let lastKey = '';
+function renderButtons() {
+  const t = target;
+  let ic = '✋', tx = '靠近互動', cls = '', sIc = null, sTx = '', name = '', hint = '';
+  if (held) {
+    cls = 'hold';
+    name = `手持 ${held.label}`;
+    if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) { ic = '🤲'; tx = '遞給他'; hint = '這是他要的東西'; }
+    else if (isVac(held)) {
+      ic = '🌀'; tx = t ? '吸乾淨' : '找髒亂'; hint = t ? '香火 +2' : '靠近髒亂就能打掃，小心被活人看到';
+    }
+    else { ic = '📤'; tx = '丟出 10'; hint = held.infused ? '已灌注神力，直擊靈體傷害大增' : '嚇活人用砸的，打靈體要直擊'; }
+  } else if (t) {
+    name = t.name; cls = 'ready';
+    if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = '活人會看到它浮在空中'; }
+    else if (t.kind === 'switch') { ic = '💡'; tx = '閃燈 8'; hint = '房間裡的活人會嚇到'; }
+    else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關電視' : '開電視 5'; hint = '客廳裡的活人和醒著的主人都會嚇到'; }
+    else if (t.kind === 'pc') { ic = '🖥️'; tx = state.pcOn ? '關電腦' : '開電腦 5'; hint = '螢幕自己亮起來，會嚇到書房裡的活人'; }
+    else if (t.kind === 'mahjong') { ic = '🀄'; tx = '洗牌 5'; hint = '嘩啦啦的洗牌聲，會嚇到客廳裡的活人'; }
+    else if (t.kind === 'book') { ic = '📖'; tx = `看書 ${state.readLeft}`; hint = '功德 +1、神力 +5；有活人在會看到書自己翻'; }
+    else if (t.kind === 'dirt') { ic = '🧹'; tx = '要吸塵器'; cls = ''; hint = '先到後陽台拿吸塵器'; }
+    else if (t.kind === 'cat') { ic = '🐾'; tx = `摸貓 ${state.catLeft}`; hint = '牠盯著誰看，誰就不是活人'; }
+    else if (t.kind === 'altar') {
+      if (state.worshipReady) { ic = '🍗'; tx = '享用供品'; }
+      else { ic = '💨'; tx = '吸收中'; cls = ''; }
+      hint = `站在旁邊自動吸香火，每秒神力 +${1 + Math.floor(state.incense / 40)}`;
+      sIc = '🛡️'; sTx = '鎮煞 30';
+    } else if (t.kind === 'owner') {
+      const dv = dreamTarget();
+      if (dv) { ic = '🌙'; tx = '託夢'; hint = owner.lying ? '走進他的夢裡化解舊債' : '要等主人睡著'; }
+      else { ic = '👀'; tx = '主人'; cls = ''; hint = state.owner.status === 'asleep' ? '睡得很熟' : '他看不見你'; }
+    } else if (t.kind === 'visitor') {
+      const v = t.visitor;
+      name = v.revealed ? `${v.def.icon} ${v.def.name}` : v.known === 'human' ? '活人（身分不明）' : v.known === 'spirit' ? '靈體（身分不明）' : '？？？';
+      cls = 'talk'; ic = '💬'; tx = '搭話';
+      hint = v.revealed ? '' : '搭話、行禮、揮拳都是試探';
+      sIc = '🙏'; sTx = '行禮';
+    }
+  }
+  const key = `${ic}|${tx}|${cls}|${sIc}|${sTx}|${name}|${hint}`;
+  if (key === lastKey) return;
+  lastKey = key;
+  $('p-ic').textContent = ic; $('p-tx').textContent = tx;
+  btnPrimary.className = `act ${cls}`;
+  btnSecond.classList.toggle('show', !!sIc);
+  if (sIc) { $('s-ic').textContent = sIc; $('s-tx').textContent = sTx; }
+  $('aim-pill').classList.toggle('show', !!name);
+  $('aim-name').textContent = name;
+  $('aim-hint').textContent = hint;
+  $('crosshair').classList.toggle('locked', !!t);
+}
+
+// ---------- 行動 ----------
+function primary() {
+  if (dialog.active) { dialog.advance(); return; }
+  const t = target;
+  if (held) {
+    if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) {
+      const p = held;
+      setHeld(null);
+      if (p.tag === 'watch') removeProp(p); else sendHome(p);
+      SFX.good();
+      giveItem(t.visitor, p);
+      return;
+    }
+    if (isVac(held)) {
+      if (!t) { toast('靠近髒亂再吸'); return; }
+      const dp = t.dirt.spot;
+      cleanDirt(t.dirt);
+      target = null;
+      SFX.vacuum();
+      onClean(dp);
+      return;
+    }
+    throwHeld();
+    return;
+  }
+  if (!t) { toast('靠近人、物品或開關再互動'); return; }
+  if (t.kind === 'prop') {
+    setHeld(t.prop);
+    const i = thrown.indexOf(t.prop);
+    if (i >= 0) thrown.splice(i, 1);
+    SFX.pickup();
+  } else if (t.kind === 'switch') {
+    if (!spendMana(8)) return;
+    t.rocker.rotation.x = t.rocker.rotation.x > 0 ? -0.2 : 0.2;
+    flickerRoom(t.room, 0.7);
+    SFX.scare();
+    onFlicker(t.room);
+  } else if (t.kind === 'tv') {
+    if (!state.tvOn && !spendMana(5)) return;
+    setTV(!state.tvOn);
+    if (state.tvOn) onTV();
+  } else if (t.kind === 'pc') {
+    if (!state.pcOn && !spendMana(5)) return;
+    setPC(!state.pcOn);
+    if (state.pcOn) onPC();
+  } else if (t.kind === 'mahjong') {
+    if (!spendMana(5)) return;
+    shuffleMahjong();
+    SFX.clatter(); setTimeout(SFX.clatter, 180); setTimeout(SFX.clatter, 420);
+    onMahjong();
+  } else if (t.kind === 'book') {
+    onRead();
+  } else if (t.kind === 'dirt') {
+    toast('🌀 要拿吸塵器才能打掃，它在後陽台');
+  } else if (t.kind === 'cat') {
+    petCat();
+  } else if (t.kind === 'altar') {
+    if (state.worshipReady) {
+      const gain = Math.round(20 + state.incense * 0.5);
+      state.worshipReady = false;
+      gainMana(gain);
+      SFX.incense(); flash('rgba(251,191,36,0.35)');
+      absorbBurst(14, true, player);
+      toast(`🍗 享用今日供品（神力+${gain}，香火越旺越多）`);
+    } else {
+      toast('💨 站在矮桌旁就會自動吸香火');
+    }
+    updateHUD();
+  } else if (t.kind === 'owner') {
+    if (!doDream()) toast(state.owner.status === 'asleep' ? '主人睡得很熟' : '主人看不見你，也聽不見你');
+  } else if (t.kind === 'visitor') {
+    talkTo(t.visitor);
+  }
+  lastKey = '';
+}
+function second() {
+  if (dialog.active) return;
+  const t = target;
+  if (!t) return;
+  if (t.kind === 'visitor') bowTo(t.visitor);
+  else if (t.kind === 'altar') {
+    if (!spendMana(30)) return;
+    addHaunt(-10);
+    SFX.ward(); flash('rgba(52,211,153,0.4)');
+    toast('🛡️ 鎮煞淨宅（鬧鬼-10）');
+  }
+}
+function punch() {
+  if (dialog.active || state.punchCd > 0) return;
+  state.punchCd = 0.45; state.punchAnimT = 1;
+  SFX.punch();
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  let best = null, bd = 2.7;
+  for (const v of state.visitors) {
+    if (v.gone || v.ascend > 0) continue;
+    const dx = v.mesh.position.x - player.x, dz = v.mesh.position.z - player.z, d = Math.hypot(dx, dz);
+    if (d < bd && (dx * fx + dz * fz) / Math.max(0.01, d) > 0.3) { bd = d; best = v; }
+  }
+  if (best) { state.shakeTime = 0.12; punchTarget(best); }
+}
+function manifest() {
+  if (dialog.active || state.manifestTimer > 0) return;
+  if (!spendMana(30)) return;
+  state.manifestTimer = 5;
+  state.manifestSeenByOwner = false;
+  SFX.manifest();
+  toast('⚡ 顯靈 5 秒：看到你滿 1 秒的活人會嚇到');
+}
+function infuse() {
+  if (!held || held.infused) return;
+  if (!spendMana(20)) return;
+  held.infused = true;
+  btnInfuse.classList.add('on');
+  $('i-tx').textContent = '已灌注';
+  SFX.infuse(); flash('rgba(253,224,71,0.4)');
+  lastKey = '';
+}
+
+const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
+tap(btnPrimary, primary);
+tap(btnSecond, second);
+tap($('btn-punch'), punch);
+tap($('btn-manifest'), manifest);
+tap(btnInfuse, infuse);
+tap(btnDrop, () => dropHeld(false));
+tap($('btn-sprint'), () => { if (state.weakTimer <= 0) { state.sprinting = !state.sprinting; updateHUD(); } });
+tap($('btn-phase'), () => {
+  if (!state.phasing && state.mana < 5) { SFX.bad(); toast('神力不足，無法穿牆'); return; }
+  state.phasing = !state.phasing;
+  if (state.phasing) SFX.phase();
+  updateHUD();
+});
+
+// ---------- 每幀 ----------
+export function updatePlayer(dt, t) {
+  let ix = moveVec.x, iy = moveVec.y;
+  if (keys.KeyW || keys.ArrowUp) iy -= 1;
+  if (keys.KeyS || keys.ArrowDown) iy += 1;
+  if (keys.KeyA) ix -= 1;
+  if (keys.KeyD) ix += 1;
+  if (keys.ArrowLeft) player.yaw += 2 * dt;
+  if (keys.ArrowRight) player.yaw -= 2 * dt;
+  const mag = Math.hypot(ix, iy);
+  if (mag > 0.05) {
+    const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
+    const fast = state.sprinting || keys.ShiftLeft || keys.ShiftRight;
+    const speed = state.weakTimer > 0 ? 1.6 : state.phasing ? 4.6 : fast ? 5.0 : 3.1;
+    const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    const vx = (sin * ny + cos * nx) * speed * dt;
+    const vz = (cos * ny - sin * nx) * speed * dt;
+    let blocked = false;
+    if (canStand(player.x + vx, player.z, state.phasing)) player.x += vx; else blocked = true;
+    if (canStand(player.x, player.z + vz, state.phasing)) player.z += vz; else blocked = true;
+    if (blocked) {
+      const now = performance.now();
+      if (now - state.lastBumpAt > 420) { state.lastBumpAt = now; SFX.bump(); }
+    }
+  }
+
+  if (state.weakTimer > 0) state.weakTimer = Math.max(0, state.weakTimer - dt);
+  if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - dt);
+  if (state.punchCd > 0) state.punchCd -= dt;
+  if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 4.5);
+  if (state.bowAnimT > 0) state.bowAnimT = Math.max(0, state.bowAnimT - dt * 1.4);
+
+  const chasing = state.visitors.find(v => v.aggro > 0);
+  if (state.weakTimer > 0) setStatusBar(`💚 療癒中（剩 ${Math.ceil(state.weakTimer)} 秒）`);
+  else if (chasing) setStatusBar(chasing.side === 'flag' ? '🏴 黑令旗追擊中！逃到屋外等他冷靜' : '👹 惡靈纏上你了！打倒他', 'danger');
+  else if (state.manifestTimer > 0) setStatusBar(`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
+  else setStatusBar('');
+
+  // 地基主本人：平時半透明，顯靈時變實體
+  const solidNow = state.manifestTimer > 0;
+  avatar.mats.forEach((m, i) => { m.opacity = solidNow ? 1 : avatar.base[i]; });
+  avatar.halo.material.opacity = solidNow ? 0.55 : 0.18;
+  const bob = mag > 0.05 ? Math.abs(Math.sin(t * 9.5)) * 0.07 : Math.sin(t * 2.6) * 0.03;
+  avatar.group.position.set(player.x, bob, player.z);
+  avatar.group.rotation.y = player.yaw;
+  avatar.body.rotation.x = -Math.sin(state.bowAnimT * Math.PI) * 0.7;
+  avatar.body.rotation.z = state.weakTimer > 0 ? Math.sin(t * 4.5) * 0.14 : 0;
+  const swing = mag > 0.05 ? Math.sin(t * 9.5) * 0.35 : 0;
+  avatar.armL.rotation.x = swing;
+  avatar.armR.rotation.x = state.punchAnimT > 0 ? -Math.sin(state.punchAnimT * Math.PI) * 1.5 : held ? -1.1 : -swing;
+
+  if (held) {
+    const off = new THREE.Vector3(0.3, 0.62 + Math.sin(t * 4.5) * 0.03, -0.55).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+    held.mesh.position.set(player.x + off.x, off.y, player.z + off.z);
+    if (isVac(held)) {   // 吸塵器貼著地面推，吸頭朝前
+      held.mesh.position.y = 0;
+      held.mesh.rotation.y = player.yaw;
+    } else held.mesh.rotation.y += dt * 1.4;
+  }
+  updateThrown(dt);
+
+  state.nearAltar = dist2(player.x, player.z, POI.altar.x, POI.altar.z) < 2.6;
+  if (state.nearAltar && Math.random() < dt * 2.2) absorbBurst(1, false, player);
+
+  target = findTarget();
+  renderButtons();
+  setRoom(roomName(player.x, player.z));
+}
+
+let camDistNow = 2.9, camLast = performance.now();
+const sight = Array.from({ length: 5 }, () => new THREE.Vector3());
+export function updateCamera() {
+  const now = performance.now(), dt = Math.min(0.1, (now - camLast) / 1000);
+  camLast = now;
+  const bx = Math.sin(player.yaw), bz = Math.cos(player.yaw);
+  let camDist = 2.9;
+  for (let d = 0.4; d <= 2.9; d += 0.25) {
+    if (wallAt(player.x + bx * d, player.z + bz * d, 0.2)) { camDist = Math.max(0.35, d - 0.3); break; }
+  }
+  // 靠牆時立刻拉近，離開牆後再慢慢退回，畫面不會跳
+  camDistNow = camDist < camDistNow ? camDist : Math.min(camDist, camDistNow + 4 * dt);
+  camDist = camDistNow;
+  let sx = 0, sy = 0;
+  if (state.shakeTime > 0) { sx = (Math.random() - 0.5) * 0.12; sy = (Math.random() - 0.5) * 0.12; }
+  const maxH = insideHouse(player.x, player.z) ? HOUSE.h - 0.3 : 4.2;
+  const camH = clamp(player.y + 1.25 - player.pitch * 1.3, 0.7, maxH);
+  avatar.group.position.x = player.x; avatar.group.position.z = player.z;
+  avatar.group.rotation.y = player.yaw;
+  camera.position.set(player.x + bx * camDist + sx, camH + sy, player.z + bz * camDist);
+  camera.lookAt(player.x - bx * 4.5, Math.max(0.3, player.y + 0.15 + player.pitch * 3), player.z - bz * 4.5);
+  // 鏡頭與地基主之間的東西淡出：看頭、腳、左右肩，以及鏡頭高度的正前方
+  sight[0].set(player.x, 0.8, player.z);
+  sight[1].set(player.x, 0.15, player.z);
+  sight[2].set(player.x + bz * 0.4, 0.7, player.z - bx * 0.4);
+  sight[3].set(player.x - bz * 0.4, 0.7, player.z + bx * 0.4);
+  sight[4].set(player.x, camH, player.z);
+  fadeOccluders(camera.position, sight, dt);
+}
+
+hooks.dropHeld = () => dropHeld(true);

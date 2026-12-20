@@ -1,0 +1,107 @@
+// 進入點：把各模組接起來，跑主迴圈與每秒結算。
+import { THREE, state, player, SFX, audio, gainMana, addHaunt, addIncense } from './core.js';
+import { scene, camera, renderer, updateWorld, setDayNight } from './world.js';
+import { updateHUD, dialog, toast, openCodex, showSummary } from './ui.js';
+import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
+import { updatePlayer, updateCamera } from './player.js';
+
+const $ = id => document.getElementById(id);
+
+function newDay() {
+  state.worshipReady = true;
+  state.catLeft = 3;
+  state.readLeft = 3;
+  const calm = state.haunt < 40;
+  if (calm) addIncense(5);   // 家裡平靜，主人清晨照常上香
+  onDawn();
+  showSummary(() => toast(calm ? '🌅 主人清晨上了香（香火+5），供品已經擺好' : '🌅 主人心神不寧，今天沒上香'));
+  state.daily = { right: 0, wrong: 0, wishes: 0, merit: 0 };
+}
+
+function advanceMinutes(n) {
+  const prev = state.minutes;
+  state.minutes += n;
+  let dawn = prev < 360 && state.minutes >= 360;
+  if (state.minutes >= 1440) {
+    state.minutes -= 1440;
+    state.dayIdx = (state.dayIdx + 1) % 7;
+    state.dayCount++;
+    if (state.minutes >= 360) dawn = true;
+  }
+  const night = state.minutes >= 18 * 60 + 30 || state.minutes < 6 * 60;
+  if (night !== state.isNight) { state.isNight = night; setDayNight(night); }
+  if (dawn) newDay();
+}
+
+let tick = 0;
+function secondTick() {
+  tick++;
+  advanceMinutes(2);   // 現實 1 秒 = 遊戲 2 分鐘，一天約 12 分鐘
+  // 神力回復：香火越旺回得越快
+  if (tick % 4 === 0) gainMana(state.incense >= 70 ? 2 : 1);
+  if (state.nearAltar) gainMana(1 + Math.floor(state.incense / 40));
+  if (state.phasing) {
+    state.mana -= 3;
+    if (state.mana <= 0) { state.mana = 0; state.phasing = false; SFX.bad(); toast('神力耗盡，穿牆結束'); }
+  }
+  if (tick % 30 === 0 && state.haunt > 0 && !state.movingOut) addHaunt(-1);   // 風平浪靜時，傳聞會慢慢淡去
+  if (state.hitsTaken > 0) state.hitsTaken = Math.max(0, state.hitsTaken - 1);
+  directorTick();
+  updateHUD();
+}
+
+$('btn-codex').onclick = openCodex;
+$('btn-sfx').onclick = () => { audio.on = !audio.on; updateHUD(); };
+$('btn-skip').onclick = () => {
+  if (state.paused || dialog.active) return;
+  advanceMinutes(120);
+  SFX.phase();
+  toast('⏭️ 快轉 2 小時');
+  updateHUD();
+};
+
+const clock = new THREE.Clock();
+let simT = 0, acc = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const dt = Math.min(clock.getDelta(), 0.08);
+  dialog.update(dt);
+  // 對話、視窗開著時整個世界暫停，可以慢慢讀
+  const frozen = dialog.active || state.paused || state.gameOver;
+  if (!frozen) {
+    simT += dt;
+    if (state.shakeTime > 0) state.shakeTime -= dt;
+    updatePlayer(dt, simT);
+    updateVisitors(dt, simT);
+    updateWorld(dt, simT);
+    acc += dt;
+    while (acc >= 1) { acc -= 1; secondTick(); }
+  }
+  updateCamera();
+  updateBubbles(frozen ? 0 : dt);
+  renderer.render(scene, camera);
+}
+
+setDayNight(false);
+updateHUD();
+dialog.open('土地公的叮嚀', [
+  '新來的地基主，聽好。',
+  '進這扇門的，不一定是人。',
+  '活人看不見你，靈體會回頭看你。',
+  '別急著動手，先看清楚。',
+]);
+window.__state = state;
+window.__player = player;
+window.__skip = advanceMinutes;
+// 測試用：不靠畫面更新，直接推進模擬 n 步
+window.__step = (n = 60, dt = 1 / 30) => {
+  for (let i = 0; i < n; i++) {
+    if (dialog.active) { dialog.update(dt); continue; }
+    if (state.paused || state.gameOver) break;
+    simT += dt;
+    updatePlayer(dt, simT); updateVisitors(dt, simT); updateWorld(dt, simT);
+    acc += dt;
+    while (acc >= 1) { acc -= 1; secondTick(); }
+  }
+};
+frame();
