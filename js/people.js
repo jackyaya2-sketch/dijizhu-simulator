@@ -23,9 +23,9 @@ export function randomLook(t = {}) {
     pants: pick(PANTS), skin: pick(SKINS),
     hair: old ? pick([0x9ca3af, 0xd1d5db]) : pick(HAIRS),
     hairStyle: t.hairStyle || (old ? pick(['short', 'bun', 'thin']) : pick(HAIR_STYLES)),
-    hat: t.hat || null, hatColor: pick(CAPS),
+    hat: t.hat || null, hatColor: t.hatColor ?? pick(CAPS),
     carry: t.carry || null,
-    scale: 0.94 + Math.random() * 0.12,
+    scale: t.scale || 0.94 + Math.random() * 0.12,
     old,
   };
 }
@@ -109,6 +109,19 @@ export function buildFigure(look) {
     const mHat = mk(0xf8fafc);
     const shell = new THREE.Mesh(new THREE.SphereGeometry(0.3, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), mHat);
     head.add(shell);
+  } else if (look.hat === 'tao') {
+    // 道冠：黑色方帽加一顆髮髻
+    const mHat = mk(0x111827);
+    const crown = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.2, 0.36), mHat);
+    crown.position.y = 0.27;
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), mk(0xfacc15));
+    knot.position.y = 0.41;
+    head.add(crown, knot);
+  } else if (look.hat === 'tall') {
+    const mHat = mk(look.hatColor);
+    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.62, 10), mHat);
+    crown.position.y = 0.48;
+    head.add(crown);
   }
   body.add(head);
 
@@ -133,6 +146,22 @@ export function buildFigure(look) {
   } else if (look.carry === 'case') {
     carry = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.26, 0.38), mk(0x44403c));
     carry.position.y = -0.58;
+    armR.add(carry);
+  } else if (look.carry === 'sword') {
+    carry = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.02), mk(0x92400e));
+    carry.position.set(0, -0.42, 0.42); carry.rotation.x = Math.PI / 2;
+    armR.add(carry);
+  } else if (look.carry === 'bell') {
+    carry = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.09, 0.16, 10), mk(0xd9a441));
+    carry.position.y = -0.56;
+    armR.add(carry);
+  } else if (look.carry === 'mirror') {
+    carry = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.03, 8), mk(0xfde68a));
+    carry.position.set(0, -0.5, 0.1); carry.rotation.x = Math.PI / 2;
+    armR.add(carry);
+  } else if (look.carry === 'phone') {
+    carry = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.17, 0.02), mk(0x0f172a));
+    carry.position.set(0, -0.5, 0.06);
     armR.add(carry);
   }
   body.scale.setScalar(look.scale || 1);
@@ -321,6 +350,24 @@ export const IDENT = {
     tells: '挑主人在家時上門，纏著主人講話。靠近偷聽，滿口保證獲利、今天簽約。',
     barks: { enter: ['您好，打擾一下', '有個好消息'], chat: ['保證獲利', '今天簽有優惠', '只剩最後名額', '先匯訂金就好'], alone: ['沒人在？', '嘖'] },
   },
+  charlatan: {
+    cls: 'human', side: 'bad', name: '神棍', icon: '🪬', speed: 1.8, nerve: 60,
+    look: () => ({ shirt: '黃衣', hat: 'tao', carry: 'sword' }),
+    tells: '穿著道袍，卻不是主人打電話請來的。他看不見你，腳下也沒有視野範圍；纏著主人說印堂發黑、要花錢改運。',
+    barks: { enter: ['施主，貧道路過', '這屋子煞氣很重啊'], chat: ['你印堂發黑', '改運只要三萬六', '符水先喝一口', '不處理會出大事'], alone: ['沒人？', '嘖，白跑一趟'] },
+  },
+  streamer: {
+    cls: 'human', side: 'pass', name: '靈異直播主', icon: '📱', speed: 1.7, nerve: 999,
+    look: () => ({ carry: 'phone', hat: pick(['cap', null]) }),
+    tells: '鬧鬼值 40 以上才會來。舉著手機到處拍，對空氣喊話。他在場時什麼怪事都別做，被拍到一次鬧鬼 +12；什麼都沒拍到他就掃興離開。',
+    barks: { enter: ['各位觀眾，這就是傳說中的鬼屋', '有人在嗎～'], work: ['出來打聲招呼嘛', '按讚訂閱開啟小鈴鐺', '聊天室說這裡很陰', '給點反應啊'], leave: ['什麼都沒有，下播'] },
+  },
+  kid: {
+    cls: 'human', side: 'good', name: '親戚的小孩', icon: '🧒', speed: 2.2, nerve: 90, seesYou: true,
+    look: () => ({ scale: 0.62, hairStyle: pick(['short', 'bun']) }),
+    tells: '小孩子看得見你，會跟著你跑、指著你說話。對他行禮逗他笑；千萬別對他揮拳，他會大哭。',
+    barks: { enter: ['阿伯好～', '我來玩了'], chat: ['那裡有矮矮的爺爺', '爺爺等我', '你的帽子好好笑', '嘻嘻'], leave: ['爺爺掰掰'] },
+  },
   deity: {
     cls: 'spirit', side: 'deity', name: '土地公', icon: '🧓', speed: 1.3, hp: 75,
     look: () => ({ old: true, hairStyle: pick(['thin', 'short']) }),
@@ -344,6 +391,24 @@ export const IDENT = {
     look: () => pick([{}, {}, { old: true }, { hairStyle: 'long' }, { carry: 'bag' }]),
     tells: '外表像孤魂，卻緊跟著某個人不放。令旗平常藏著，被打才會亮出來，而且會反擊。查出他跟的是誰再處理。',
     barks: { idle: ['……', '…欠我的', '跑不掉的'] },
+  },
+  ancestor: {
+    cls: 'spirit', side: 'ancestor', name: '祖先（公媽）', icon: '🪦', speed: 1.3, hp: 60,
+    look: () => ({ old: true, hairStyle: pick(['bun', 'thin', 'short']) }),
+    tells: '這家的祖先回來看子孫。進門就直接走到客廳神桌前坐著，看著家裡笑。對他行禮；打他會大扣香火。',
+    barks: { idle: ['都長這麼大了', '神桌擦得很乾淨', '好、好', '家裡平安就好'] },
+  },
+  reaper: {
+    cls: 'spirit', side: 'reaper', name: '鬼差（七爺八爺）', icon: '⛓️', speed: 1.5, hp: 999,
+    look: o => (o.mate ? { shirt: '黑衣', hat: 'tall', hatColor: 0x111111, scale: 0.8 } : { shirt: '白衣', hat: 'tall', hatColor: 0xf8fafc, scale: 1.2 }),
+    tells: '一高一矮一起來，筆直走向屋裡的孤魂或惡靈，要把他帶走。讓路並行禮；孤魂的心願還沒完成時，行禮可以求寬限 60 秒。攔路或揮拳會被重罰。',
+    barks: { idle: ['公務在身', '時辰快到了', '……'] },
+  },
+  imp: {
+    cls: 'spirit', side: 'imp', name: '小鬼', icon: '👶', speed: 3.2, hp: 40,
+    look: () => ({ scale: 0.55, hairStyle: 'short' }),
+    tells: '跟你一樣矮，嘻嘻笑著到處推倒東西。他弄出的聲響，主人都算在鬧鬼值上。跑得很快，用疾行追上去揮拳。',
+    barks: { idle: ['嘻嘻', '嘿嘿嘿', '來抓我呀'] },
   },
 };
 
@@ -421,10 +486,24 @@ export const WISHES = {
   },
 };
 
+// 手札裡的道士說明
+export const TAO_GUIDE = [
+  '鬧鬼值到 <b>20、50、80</b>，主人會打電話請道士，約 30 秒後上門。同一級一天最多來一次。',
+  '道士<b>看得見你</b>，會把你當成鬼。地上的扇形是他的視野，牆會擋住；關燈的房間裡他只看得到一半遠。',
+  '被他看到約 1 秒就會被追，被桃木劍打到神力 −20。<b>離開他的視線 4 秒</b>才甩得掉。你打不到他，顯靈也嚇不走他。',
+  '<b>藏身處</b>：衣櫃、鞋櫃、浴缸、冰箱、洗衣機、書櫃、壁櫥、紙箱堆。點一下躲進去，再點一下出來；他正看著你時躲不了。',
+  '丟東西的聲音會把他引過去；在他附近疾行會被聽到。',
+  '<b>20 巡視</b>：一個道士走遍每個房間，門上貼封門符，你出不了屋子。全程沒被發現鬧鬼 −10，被發現 +8。',
+  '<b>50 淨宅煙霧</b>：他在玄關唸咒 10 秒後放煙，持續 40 秒。從後門或穿牆到屋外等；待在煙裡每秒神力 −8，歸零會被逼出屋外、香火 −5。屋裡的孤魂、惡靈、小鬼也會被燻走。順利避開鬧鬼 −20。',
+  '<b>80 三人搜索</b>：師父帶兩個徒弟搜 90 秒，還會打開藏身處。師父會丟符定身，持鈴的搖鈴時 4 公尺內隔牆也會察覺，持鏡的看得遠但視野窄。全程沒被發現鬧鬼 −25、功德 +10。',
+  '道士對土地公、祖先、鬼差會<b>行禮</b>，對黑令旗會說「這我管不了」，遇到孤魂和惡靈會直接趕走。',
+  '陰陽眼朋友在場時會替你說話；升到護宅正神後，第一級的道士會認得你。',
+];
+
 // 手札裡的數值說明
 export const STAT_GUIDE = [
   ['⚡ 神力', '所有法術的消耗。自然回復，站在矮桌旁會自動吸香火，享用供品也能一次補一大口；<b>香火越旺回得越多</b>。'],
   ['🕯️ 香火', '這個家對你的信仰，歸零就沒人拜你。<b>增加</b>：親友來訪 +4、完成心願 +3、化解黑令旗 +5、打倒惡靈 +5、土地公加持 +6、用吸塵器打掃 +2（吸塵器在後陽台）、主人清晨上香 +5（鬧鬼低於 40 才有）。<b>減少</b>：嚇跑好人或路人 −8、小偷得手 −12、詐騙得逞 −10、惡靈留在屋裡持續流失。'],
-  ['👻 鬧鬼', '主人的恐懼，滿 100 他就搬走。只有<b>主人醒著又在家</b>才會漲：看到你顯靈 +20、看到東西浮在空中 +8、電燈自己開或關 +4、東西摔落 +6、電視或電腦自己開 +6、麻將自己洗牌 +5、書自己翻 +4、惡靈或黑令旗纏著他、嚇跑好人或路人 +10、嚇跑鄰居 +22。<b>降低</b>：矮桌鎮煞 −10，平靜時每 30 秒 −1。'],
+  ['👻 鬧鬼', '主人的恐懼，滿 100 他就搬走。只有<b>主人醒著又在家</b>才會漲：看到你顯靈 +20、看到東西浮在空中 +8、電燈自己開或關 +4、東西摔落 +6、電視或電腦自己開 +6、麻將自己洗牌 +5、書自己翻 +4、惡靈或黑令旗纏著他、嚇跑好人或路人 +10、嚇跑鄰居 +22、小鬼搗蛋 +4、被直播主拍到 +12（不管主人在不在）。<b>降低</b>：矮桌鎮煞 −10，平靜時每 30 秒 −1，躲過道士 −10 到 −25。到 20、50、80 主人會請道士。'],
   ['📿 功德', '累積升位階。完成心願 +22、化解黑令旗 +30、趕走壞人 +12、打倒惡靈 +18、向神明行禮 +12、看書 +1、把靈體打出家門只有 +1；看走眼會倒扣。'],
 ];

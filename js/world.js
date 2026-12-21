@@ -6,14 +6,17 @@ import { buildGrid } from './nav.js';
 // ====================================================================
 // 格局資料（單位：公尺；北 = -Z，大門在北側）
 // ====================================================================
-export const HOUSE = { x0: -12, x1: 12, z0: -9, z1: 9, h: 3.3, t: 0.24 };
+export const HOUSE = { x0: -21, x1: 12, z0: -9, z1: 9, h: 3.3, t: 0.24 };
 
 export const ROOMS = [
+  { id: 'guest',   name: '客房',     rect: [-21, -12, -9, -1.5], floor: 'wood', sw: [-15.4, -1.66], tint: 0xffe8c7 },
   { id: 'study',   name: '書房',     rect: [-12, -5, -9, -1.5], floor: 'wood',  sw: [-7.9, -1.66], tint: 0xffe4b8 },
   { id: 'living',  name: '客廳',     rect: [-5, 6, -9, -1.5],   floor: 'wood',  sw: [5.25, -1.66], tint: 0xffe8c7 },
   { id: 'entry',   name: '玄關',     rect: [6, 12, -9, -5],     floor: 'tile',  sw: [7.3, -5.16],  tint: 0xffe6c2 },
   { id: 'bath',    name: '浴室',     rect: [6, 12, -5, -1.5],   floor: 'bath',  sw: [10.3, -1.66], tint: 0xe0f2fe },
-  { id: 'hall',    name: '走廊',     rect: [-12, 12, -1.5, 1],  floor: 'wood',  sw: [-5.6, 0.84],  tint: 0xffe4b8 },
+  { id: 'hall',    name: '走廊',     rect: [-21, 12, -1.5, 1],  floor: 'wood',  sw: [-5.6, 0.84],  tint: 0xffe4b8 },
+  { id: 'storage', name: '儲藏室',   rect: [-21, -17, 1, 9],    floor: 'stone', sw: [-18.0, 1.16], tint: 0xe7e5e4 },
+  { id: 'tea',     name: '和室',     rect: [-17, -12, 1, 9],    floor: 'tatami', sw: [-13.4, 1.16], tint: 0xfff1c9 },
   { id: 'bedroom', name: '主臥室',   rect: [-12, -4, 1, 9],     floor: 'wood',  sw: [-6.8, 1.16],  tint: 0xffd7b8 },
   { id: 'kitchen', name: '餐廳廚房', rect: [-4, 6, 1, 9],       floor: 'tile',  sw: [3.5, 1.16],   tint: 0xffe6c2 },
   { id: 'balcony', name: '後陽台',   rect: [6, 12, 1, 9],       floor: 'stone', sw: [10.3, 1.16],  tint: 0xdbeafe },
@@ -22,15 +25,18 @@ export const ROOMS = [
 // a:'z' = 牆在固定 Z、沿 X 延伸；a:'x' = 牆在固定 X、沿 Z 延伸。
 // gaps：c=開口中心、w=寬度、door=有門扇（活人會開門，靈體直接穿過）。
 const WALLS = [
-  { a: 'z', at: -9, from: -12, to: 12, ext: true, gaps: [{ c: 9, w: 1.6, door: 'front' }], windows: [-10.3, -1.5] },
-  { a: 'z', at: 9,  from: -12, to: 12, ext: true, gaps: [{ c: 9, w: 1.4, door: 'back' }], windows: [-10, 1] },
-  { a: 'x', at: -12, from: -9, to: 9, ext: true, windows: [-6.0, 6.2] },
+  { a: 'z', at: -9, from: -21, to: 12, ext: true, gaps: [{ c: 9, w: 1.6, door: 'front' }], windows: [-17, -10.3, -1.5] },
+  { a: 'z', at: 9,  from: -21, to: 12, ext: true, gaps: [{ c: 9, w: 1.4, door: 'back' }], windows: [-14.5, -10, 1] },
+  { a: 'x', at: -21, from: -9, to: 9, ext: true, windows: [-5.2, { c: 5, w: 0.9, h: 0.55, y: 2.15 }] },
+  { a: 'x', at: -12, from: -9, to: -1.5 },
+  { a: 'x', at: -12, from: 1, to: 9 },
+  { a: 'x', at: -17, from: 1, to: 9 },
   { a: 'x', at: 12,  from: -9, to: 9, ext: true, windows: [-7, 5, { c: -3.3, w: 0.9, h: 0.55, y: 2.15 }] },
   { a: 'x', at: -5, from: -9, to: -1.5, gaps: [{ c: -3.2, w: 1.2, door: 'wood' }] },
   { a: 'x', at: 6,  from: -9, to: -1.5, gaps: [{ c: -7, w: 2.0 }] },
   { a: 'z', at: -5, from: 6, to: 12 },
-  { a: 'z', at: -1.5, from: -12, to: 12, gaps: [{ c: -9, w: 1.2, door: 'wood' }, { c: 0.5, w: 8 }, { c: 9, w: 1.1, door: 'wood' }] },
-  { a: 'z', at: 1, from: -12, to: 12, gaps: [{ c: -8, w: 1.2, door: 'wood' }, { c: 1, w: 3.2 }, { c: 9, w: 1.2, door: 'wood' }] },
+  { a: 'z', at: -1.5, from: -21, to: 12, gaps: [{ c: -16.5, w: 1.2, door: 'wood' }, { c: -9, w: 1.2, door: 'wood' }, { c: 0.5, w: 8 }, { c: 9, w: 1.1, door: 'wood' }] },
+  { a: 'z', at: 1, from: -21, to: 12, gaps: [{ c: -19, w: 1.2, door: 'wood' }, { c: -14.5, w: 1.2, door: 'wood' }, { c: -8, w: 1.2, door: 'wood' }, { c: 1, w: 3.2 }, { c: 9, w: 1.2, door: 'wood' }] },
   { a: 'x', at: -4, from: 1, to: 9 },
   { a: 'x', at: 6,  from: 1, to: 9, gaps: [{ c: 5, w: 1.2, door: 'wood' }] },
 ];
@@ -58,14 +64,21 @@ export const POI = {
     { x: -8.5, z: -5 }, { x: -2.5, z: -3.4 }, { x: 4.0, z: -7.6 }, { x: 8, z: -6.4 }, { x: 9, z: -3.3 },
     { x: -2, z: -0.2 }, { x: 6, z: -0.2 }, { x: -7, z: 3.4 }, { x: -7.4, z: 7 },
     { x: -2.6, z: 3 }, { x: 3.6, z: 3.4 }, { x: 9, z: 4 }, { x: 8.6, z: 7.4 },
+    { x: -16.5, z: -5 }, { x: -16, z: -0.2 }, { x: -14.5, z: 3.2 }, { x: -19, z: 4.5 },
+  ],
+  // 道士巡視：每個房間一個點，照順序走
+  patrol: [
+    { x: 9, z: -7, room: 'entry' }, { x: 3.8, z: -3.2, room: 'living' }, { x: -8.5, z: -5, room: 'study' },
+    { x: -16.5, z: -5, room: 'guest' }, { x: -19, z: 4.5, room: 'storage' }, { x: -14.5, z: 3.2, room: 'tea' },
+    { x: -7, z: 3.4, room: 'bedroom' }, { x: 3.6, z: 3.4, room: 'kitchen' }, { x: 9, z: 4, room: 'balcony' }, { x: 9, z: -3.3, room: 'bath' },
   ],
   lostSpots: [
-    { x: -6.2, z: -7.9 }, { x: -4.9, z: 7.9 }, { x: 11.2, z: 7.8 }, { x: 6.7, z: -8.4 }, { x: -11.2, z: -0.25 }, { x: 11.3, z: -1.95 },
+    { x: -6.2, z: -7.9 }, { x: -4.9, z: 7.9 }, { x: 11.2, z: 7.8 }, { x: 6.7, z: -8.4 }, { x: -11.2, z: -0.25 }, { x: 11.3, z: -1.95 }, { x: -20.3, z: -2.2 }, { x: -16.4, z: 2.0 }, { x: -18.6, z: 1.8 },
   ],
   wallEntries: [
-    { from: { x: -17, z: -5 }, to: { x: -8.5, z: -5 } },
+    { from: { x: -26, z: -5 }, to: { x: -16.5, z: -5 } },
     { from: { x: 16.5, z: 4 }, to: { x: 9, z: 4 } },
-    { from: { x: -17, z: 3.4 }, to: { x: -7, z: 3.4 } },
+    { from: { x: -26, z: 3.4 }, to: { x: -14.5, z: 3.2 } },
     { from: { x: -2.5, z: -14.5 }, to: { x: -2.5, z: -3.4 } },
   ],
   catSpot: { x: -0.9, z: -5.7 },
@@ -77,7 +90,7 @@ export const POI = {
   dirtSpots: [
     { x: -3.0, z: -0.3 }, { x: 5.0, z: 0.1 }, { x: 4.4, z: -5.6 }, { x: -2.6, z: 5.6 }, { x: 3.6, z: 6.2 },
     { x: -7.2, z: 4.0 }, { x: -8.0, z: -3.6 }, { x: 8.0, z: -6.4 }, { x: 8.6, z: 6.0 }, { x: 9.2, z: -3.7 },
-    { x: -10.4, z: -0.2 }, { x: 0.2, z: -2.6 },
+    { x: -10.4, z: -0.2 }, { x: 0.2, z: -2.6 }, { x: -16, z: -3.6 }, { x: -15.6, z: 2.6 }, { x: -18.2, z: -0.3 },
   ],
 };
 
@@ -138,6 +151,14 @@ export const wallBoxes = [];    // 只有牆（視線、鏡頭用）
 export const outerBoxes = [];   // 院子圍牆（永遠擋住）
 export const interactables = [];
 export const doors = [];
+// 藏身處：道士來的時候可以躲進去
+export const hideSpots = [];
+function hideSpot(mesh, name) {
+  const entry = { kind: 'hide', obj: mesh, name, r: 2.3 };
+  interactables.push(entry);
+  hideSpots.push({ x: mesh.position.x, z: mesh.position.z, name, entry });
+  return mesh;
+}
 // 會擋住鏡頭的東西（牆、門、窗、高家具）：夾在鏡頭與地基主之間時自動淡出
 const occluders = [];
 const addOccluder = obj => { occluders.push({ obj, k: 1, hit: false, parts: null }); };
@@ -179,7 +200,7 @@ function addSolid(x, z, w, d) { const b = mkBox(x, z, w, d); solid.push(b); retu
 const hits = (x, z, r, b) => x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ;
 
 export function canStand(x, z, phasing = false, r = 0.36) {
-  if (x < -18.6 || x > 18.6 || z < -21.6 || z > 15.6) return false;
+  if (x < -27.6 || x > 18.6 || z < -21.6 || z > 15.6) return false;
   for (const b of outerBoxes) if (hits(x, z, r, b)) return false;
   if (!phasing) for (const b of solid) if (hits(x, z, r, b)) return false;
   return true;
@@ -285,6 +306,12 @@ const drawStone = (ctx, s) => {
     ctx.fillRect(c * 128 + 3, r * 128 + 3, 122, 122);
   }
 };
+const drawTatami = (ctx, s) => {
+  ctx.fillStyle = '#b9b27a'; ctx.fillRect(0, 0, s, s);
+  ctx.strokeStyle = 'rgba(90,96,50,0.22)';
+  for (let y = 0; y < s; y += 5) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(s, y); ctx.stroke(); }
+  ctx.strokeStyle = '#3f4a2a'; ctx.lineWidth = 8; ctx.strokeRect(0, 0, s, s);
+};
 const drawRedWood = (ctx, s) => {
   ctx.fillStyle = '#8b2323'; ctx.fillRect(0, 0, s, s);
   ctx.strokeStyle = 'rgba(45,8,8,0.28)';
@@ -344,10 +371,10 @@ function addFence(x, z, w, d) {
   scene.add(m);
   outerBoxes.push(mkBox(x, z, w, d));
 }
-addFence(-5.75, -17, 26.5, 0.4);   // 北側（院門開口 X 7.5~10.5）
+addFence(-10.25, -17, 35.5, 0.4);   // 北側（院門開口 X 7.5~10.5）
 addFence(14.75, -17, 8.5, 0.4);
-addFence(0, 16, 38.4, 0.4);
-addFence(-19, -0.5, 0.4, 33.4);
+addFence(-4.5, 16, 47.4, 0.4);
+addFence(-28, -0.5, 0.4, 33.4);
 addFence(19, -0.5, 0.4, 33.4);
 for (const gx of [7.35, 10.65]) {
   const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 2.0, 0.5), M.extWall);
@@ -369,7 +396,7 @@ function addTree(x, z, s = 1) {
   scene.add(g);
   addSolid(x, z, 0.6 * s, 0.6 * s);
 }
-addTree(-15, -13, 1.25); addTree(15.5, -12, 1.1); addTree(-15.5, 12, 1.3); addTree(15, 12.5, 1.1); addTree(-3, -14, 1.0);
+addTree(-15, -13, 1.25); addTree(15.5, -12, 1.1); addTree(-15.5, 12, 1.3); addTree(15, 12.5, 1.1); addTree(-3, -14, 1.0); addTree(-24.5, -12.5, 1.2); addTree(-24.5, 12, 1.1);
 
 // 路燈、機車、長椅
 {
@@ -406,18 +433,19 @@ addTree(-15, -13, 1.25); addTree(15.5, -12, 1.1); addTree(-15.5, 12, 1.3); addTr
 // ====================================================================
 // 房屋：地板、天花板、屋頂、牆、門、窗
 // ====================================================================
-const HW = HOUSE.x1 - HOUSE.x0, HD = HOUSE.z1 - HOUSE.z0;
-plane(HW, HD, std({ map: tex(256, drawWood, 14, 11), roughness: 0.78, metalness: 0.04 }), 0, 0, 0);
+const HW = HOUSE.x1 - HOUSE.x0, HD = HOUSE.z1 - HOUSE.z0, HCX = (HOUSE.x0 + HOUSE.x1) / 2;
+plane(HW, HD, std({ map: tex(256, drawWood, 19, 11), roughness: 0.78, metalness: 0.04 }), HCX, 0, 0);
 const floorMats = {
   tile: (w, d) => std({ map: tex(256, drawTerrazzo, w / 2.4, d / 2.4), roughness: 0.62, metalness: 0.06 }),
   bath: (w, d) => std({ map: tex(256, drawBathTile, w / 1.6, d / 1.6), roughness: 0.4 }),
   stone: (w, d) => std({ map: tex(256, drawStone, w / 2, d / 2), roughness: 0.84 }),
+  tatami: (w, d) => std({ map: tex(256, drawTatami, w / 1.8, d / 1.8), roughness: 0.9 }),
 };
 {
   const ceil = new THREE.Mesh(new THREE.PlaneGeometry(HW, HD), M.ceil);
-  ceil.rotation.x = Math.PI / 2; ceil.position.y = HOUSE.h;
+  ceil.rotation.x = Math.PI / 2; ceil.position.set(HCX, HOUSE.h, 0);
   const roof = new THREE.Mesh(new THREE.BoxGeometry(HW + 1.8, 0.4, HD + 1.8), M.roof);
-  roof.position.y = HOUSE.h + 0.22;
+  roof.position.set(HCX, HOUSE.h + 0.22, 0);
   scene.add(ceil, roof);
 }
 
@@ -728,7 +756,7 @@ export const pc = { mat: null };
 // ---------- 玄關 ----------
 {
   // 鞋櫃靠南牆（不擋東窗），上方掛鏡子
-  fb(10.6, -5.42, 1.7, 1.0, 0.5, M.wood);
+  hideSpot(fb(10.6, -5.42, 1.7, 1.0, 0.5, M.wood), '鞋櫃後面');
   registerProp(deco(new THREE.CylinderGeometry(0.13, 0.11, 0.035, 12), M.brass, 11.0, 1.02, -5.42), '🔑 鑰匙盤', 0.03);
   vase(10.1, 1.0, -5.42, 0x2563eb, 0xffffff, 0.85);
   const mirror = new THREE.Group();
@@ -745,7 +773,7 @@ export const pc = { mat: null };
 
 // ---------- 浴室 ----------
 {
-  fb(11.35, -3.3, 0.95, 0.58, 2.3, M.white);
+  hideSpot(fb(11.35, -3.3, 0.95, 0.58, 2.3, M.white), '浴缸裡');
   fb(6.6, -4.3, 0.55, 0.42, 0.7, M.white);
   fb(6.6, -4.72, 0.5, 0.5, 0.18, M.white, { y: 0.42, col: false, shadow: false });
   fb(6.55, -2.3, 0.5, 0.85, 0.75, M.white);
@@ -757,7 +785,7 @@ export const pc = { mat: null };
   fb(-11.4, -6.0, 0.9, 0.76, 2.0, M.wood);
   fb(-10.45, -6.0, 0.5, 0.48, 0.5, col(0x334155), { col: false });
   // 書櫃
-  fb(-7.0, -8.65, 2.4, 2.2, 0.45, M.darkWood);
+  hideSpot(fb(-7.0, -8.65, 2.4, 2.2, 0.45, M.darkWood), '書櫃縫隙');
   const bookCols = [0x1d4ed8, 0xb91c1c, 0x15803d, 0xca8a04, 0x7c3aed];
   for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) {
     deco(new THREE.BoxGeometry(0.16, 0.42, 0.06), col(bookCols[(i + row) % 5], { roughness: 0.8 }), -8.0 + i * 0.25, 0.5 + row * 0.62, -8.4);
@@ -805,7 +833,7 @@ export const pc = { mat: null };
   fb(-11.6, 7.45, 0.5, 0.5, 0.5, M.wood);
   registerProp(deco(new THREE.BoxGeometry(0.14, 0.1, 0.08), col(0xef4444), -11.6, 0.55, 4.95), '⏰ 鬧鐘', 0.05);
   deco(new THREE.CylinderGeometry(0.1, 0.14, 0.16, 10), std({ color: 0xfde68a, emissive: 0xfbbf24, emissiveIntensity: 0.4 }), -11.6, 0.68, 7.45);
-  fb(-6.2, 8.6, 2.4, 2.2, 0.6, M.darkWood);                 // 衣櫃（避開南窗）
+  hideSpot(fb(-6.2, 8.6, 2.4, 2.2, 0.6, M.darkWood), '主臥衣櫃');               // 衣櫃（避開南窗）
   fb(-4.42, 4.5, 0.5, 0.9, 1.4, M.lightWood);               // 梳妝櫃（貴重物品）
   for (const dz of [-0.35, 0.35]) deco(new THREE.BoxGeometry(0.03, 0.04, 0.3), M.brass, -4.68, 0.55, 4.5 + dz);
   registerProp(deco(new THREE.BoxGeometry(0.2, 0.12, 0.14), col(0x7c2d12, { roughness: 0.5 }), -4.42, 0.96, 4.5), '💍 珠寶盒', 0.06);
@@ -854,7 +882,7 @@ export const smoke = [];
   deco(new THREE.BoxGeometry(0.7, 0.04, 0.45), M.metal, 0.9, 0.97, 8.6);
   const cooker = deco(new THREE.CylinderGeometry(0.17, 0.18, 0.2, 12), col(0x16a34a, { roughness: 0.35 }), -0.6, 1.06, 8.6);
   cooker.add(new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M.metal).translateY(0.09));
-  fb(3.2, 8.5, 0.8, 1.9, 0.8, col(0xe2e8f0, { roughness: 0.35, metalness: 0.2 }));
+  hideSpot(fb(3.2, 8.5, 0.8, 1.9, 0.8, col(0xe2e8f0, { roughness: 0.35, metalness: 0.2 })), '冰箱旁邊');
   // 上方吊櫃
   fb(-2.0, 8.72, 2.8, 0.7, 0.4, M.cream, { y: 1.9, col: false, shadow: false });
   frame(-3.86, 2.0, 4.6, 0.8, 0.6, Math.PI / 2, 0xf59e0b);
@@ -914,7 +942,7 @@ export const smoke = [];
 
 // ---------- 後陽台 ----------
 {
-  fb(11.45, 2.1, 0.75, 0.95, 0.75, M.white);
+  hideSpot(fb(11.45, 2.1, 0.75, 0.95, 0.75, M.white), '洗衣機後面');
   deco(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 16), M.dark, 11.05, 0.55, 2.1).rotation.z = Math.PI / 2;
   // 吸塵器（打掃必備，放在洗衣機旁；原點在地面，吸頭朝 -Z）
   const vac = new THREE.Group();
@@ -948,6 +976,44 @@ export const smoke = [];
   addSolid(11.2, 6.4, 0.3, 1.9);
   plant(6.6, 8.3, 1.0, 0x7c2d12);
   plant(11.4, 8.4, 0.9);
+}
+// ---------- 客房 ----------
+{
+  fb(-19.9, -6.4, 1.3, 0.42, 2.1, M.cream);
+  fb(-19.9, -6.4, 1.2, 0.1, 2.0, col(0xa7f3d0, { roughness: 0.9 }), { y: 0.42, col: false, shadow: false });
+  deco(new THREE.BoxGeometry(0.9, 0.12, 0.45), M.white, -19.9, 0.58, -7.15);
+  fb(-20.5, -4.9, 0.5, 0.5, 0.5, M.wood);
+  hideSpot(fb(-13.6, -8.6, 2.0, 2.2, 0.6, M.darkWood), '客房衣櫃');
+  fb(-12.5, -4.2, 0.6, 0.76, 1.6, M.lightWood);
+  registerProp(deco(new THREE.BoxGeometry(0.22, 0.05, 0.16), col(0x15803d, { roughness: 0.8 }), -12.5, 0.79, -4.2), '📗 舊相簿', 0.03);
+  rug(-16.5, -5.4, 2.6, 2.0, 0x9a8c6c);
+  frame(-12.14, 2.0, -6.6, 0.8, 0.6, -Math.PI / 2, 0x38bdf8);
+  plant(-20.4, -2.1, 1.0);
+}
+
+// ---------- 和室 ----------
+{
+  fb(-14.5, 5.6, 1.3, 0.34, 0.8, M.wood);
+  for (const [dx, dz] of [[-1.0, 0], [1.0, 0], [0, -0.75], [0, 0.75]]) {
+    fb(-14.5 + dx, 5.6 + dz, 0.5, 0.08, 0.5, col(0x7c2d12, { roughness: 0.95 }), { col: false, shadow: false });
+  }
+  const pot = deco(new THREE.SphereGeometry(0.09, 10, 10), col(0x1f2937, { roughness: 0.4 }), -14.5, 0.42, 5.6);
+  pot.scale.y = 0.8;
+  registerProp(pot, '🍶 茶具', 0.08);
+  hideSpot(fb(-12.45, 6.6, 0.6, 2.0, 2.2, M.lightWood), '和室壁櫥');
+  frame(-16.86, 1.9, 5.2, 0.6, 1.1, Math.PI / 2, 0xf5f0e6);
+  plant(-16.5, 8.4, 1.0, 0x1f2937);
+}
+
+// ---------- 儲藏室 ----------
+{
+  fb(-20.55, 5.2, 0.6, 1.9, 4.6, M.wood);
+  for (const [z, c] of [[3.6, 0xb45309], [4.8, 0x475569], [6.0, 0xc8a06a], [7.0, 0x7c2d12]]) {
+    deco(new THREE.BoxGeometry(0.5, 0.36, 0.7), col(c, { roughness: 0.9 }), -20.5, 2.08, z);
+  }
+  hideSpot(fb(-17.75, 8.1, 1.0, 0.9, 1.2, col(0xc8a06a, { roughness: 0.9 })), '紙箱堆後面');
+  fb(-17.7, 6.8, 0.7, 0.5, 0.7, col(0xb8905a, { roughness: 0.9 }));
+  fb(-17.45, 2.2, 0.4, 1.3, 0.5, M.metal);
 }
 plant(7.4, -9.9, 1.0); plant(10.6, -9.9, 1.0);   // 大門兩側迎賓盆栽
 
@@ -1047,6 +1113,29 @@ export function toggleLight(id) {
   applyFlicker();
   return r.on;
 }
+export function allLightsOn() { for (const id in roomLights) if (!roomLights[id].on) toggleLight(id); }
+
+// 淨宅煙霧：畫面變得灰濛濛
+let haze = 0;
+export function setHaze(k) {
+  haze = k;
+  scene.fog.density = 0.011 + k * 0.2;
+  const base = new THREE.Color(state.isNight ? SKY_NIGHT : SKY_DAY);
+  scene.fog.color.copy(base.lerp(new THREE.Color(0xd8d3c4), k));
+}
+// 封門符：貼在前後門內側，貼著的時候地基主出不了屋子
+const seals = [];
+for (const z of [-8.84, 8.84]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.8, 0.02), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  m.position.set(9, 1.55, z);
+  const ink = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.6, 0.03), new THREE.MeshBasicMaterial({ color: 0xb91c1c }));
+  m.add(ink);
+  m.visible = false;
+  scene.add(m);
+  seals.push(m);
+}
+export function setSeal(on) { for (const m of seals) m.visible = on; }
+
 export function flickerRoom(id = null, dur = 0.6) { flickers.push({ id, t: dur }); }
 
 export function setTV(on) {

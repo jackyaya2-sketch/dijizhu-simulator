@@ -68,7 +68,7 @@ export const SFX = {
 };
 
 // ---------- UI 掛鉤（由 ui.js 填入，避免循環相依） ----------
-export const hooks = { toast() {}, banner() {}, hud() {}, flash() {}, gameOver() {} };
+export const hooks = { toast() {}, banner() {}, hud() {}, flash() {}, gameOver() {}, noise() {} };
 
 // ---------- 位階：功德累積升階，每階強化能力 ----------
 export const RANKS = [
@@ -101,6 +101,10 @@ export const state = {
   quests: [],
   codex: {},
   daily: { right: 0, wrong: 0, wishes: 0, merit: 0 },
+
+  // 道士：pending＝已經打電話、還沒到；active＝正在屋裡的是第幾級；done＝今天來過的級別
+  tao: { pending: null, active: 0, done: {}, sealed: false, watched: false, smokeT: 0, smokeR: 0 },
+  hiding: null, stunT: 0, moving: false,
 
   shakeTime: 0, lastBumpAt: 0,
   movingOut: false, gameOver: false, paused: false,

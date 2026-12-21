@@ -1,6 +1,6 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
 import { state, RANKS, SFX, hooks, clockText, audio } from './core.js';
-import { IDENT, GUIDE, STAT_GUIDE } from './people.js';
+import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE } from './people.js';
 
 const $ = id => document.getElementById(id);
 
@@ -197,12 +197,14 @@ function openModal(html, onClose = null) {
   if (btn) btn.onclick = () => { m.className = ''; state.paused = false; if (onClose) onClose(); };
 }
 
-const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗' };
+const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗', ancestor: '靈・祖先', reaper: '靈・官差', imp: '靈・惡靈' };
 export function openCodex() {
   let html = '<div class="m-title">📖 地基主手札</div><div class="m-sec">怎麼分辨</div><ul class="m-list">';
   for (const g of GUIDE) html += `<li>${g}</li>`;
   html += '</ul><div class="m-sec">數值</div><ul class="m-list">';
   for (const [k, v] of STAT_GUIDE) html += `<li><b>${k}</b>：${v}</li>`;
+  html += '</ul><div class="m-sec">道士</div><ul class="m-list">';
+  for (const g of TAO_GUIDE) html += `<li>${g}</li>`;
   html += '</ul><div class="m-sec">位階</div><ul class="m-list">';
   RANKS.forEach((r, i) => {
     html += `<li>${i === state.rank ? '<b>▶ ' : ''}${r.title}${i === state.rank ? '</b>' : ''}　功德 ${r.at}${i ? `　神力上限 ${100 + i * 20}、揮拳 ${25 + i * 5}` : ''}</li>`;

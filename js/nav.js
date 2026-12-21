@@ -1,7 +1,7 @@
 // 尋路：把所有碰撞盒烘成格網，用 A* 找路。
 // 房屋格局改動後只要重新 buildGrid，活人就會自動走門、繞家具。
 const CELL = 0.4;
-const X0 = -21, Z0 = -22.4, X1 = 21, Z1 = 17.6;
+const X0 = -31, Z0 = -22.4, X1 = 21, Z1 = 17.6;
 const W = Math.round((X1 - X0) / CELL), H = Math.round((Z1 - Z0) / CELL);
 const N = W * H;
 const blocked = new Uint8Array(N);
@@ -114,7 +114,8 @@ export function findPath(ax, az, bx, bz) {
       if (blocked[n]) continue;
       // 斜走時不可切過牆角
       if (di && dj && (blocked[cj * W + ni] || blocked[nj * W + ci])) continue;
-      const ng = g[cur] + cost;
+      // g 存在 Float32Array 裡，要先轉成同樣精度再比，否則同一格會被重複放進佇列，找不到路時永遠跑不完
+      const ng = Math.fround(g[cur] + cost);
       if (mark[n] === stamp && ng >= g[n]) continue;
       mark[n] = stamp; g[n] = ng; came[n] = cur;
       const hx = Math.abs(ni - e[0]), hz = Math.abs(nj - e[1]);

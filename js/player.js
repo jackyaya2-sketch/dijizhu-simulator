@@ -198,6 +198,18 @@ function tapPick(cx, cy) {
     return;
   }
 }
+// 躲進藏身處：不能動，道士看不到；他正看著你的時候躲不了
+function toggleHide(e) {
+  if (state.hiding) { state.hiding = null; SFX.door(); lastKey = ''; return; }
+  if (state.tao.watched) { SFX.bad(); toast('他正看著你，現在躲不了'); return; }
+  if (held) dropHeld(true);
+  state.phasing = false;
+  state.hiding = e;
+  SFX.door();
+  toast(`🫥 躲進${e.name}，再按一次出來`);
+  updateHUD();
+  lastKey = '';
+}
 function sprintBlock() {
   if (!state.sprinting) return false;
   toast('💨 疾行中不能互動，放開疾行');
@@ -205,6 +217,7 @@ function sprintBlock() {
 }
 
 function findTarget() {
+  if (state.hiding) return state.hiding;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bestScore = 99;
   for (const e of interactables) {
@@ -222,7 +235,9 @@ let lastKey = '';
 function renderButtons() {
   const t = target;
   let ic = '✋', tx = '靠近互動', cls = '', sIc = null, sTx = '', name = '', hint = '';
-  if (held) {
+  if (state.hiding) {
+    ic = '🚪'; tx = '出來'; cls = 'ready'; name = `躲在${state.hiding.name}`; hint = '躲著不會被看到，但不能動';
+  } else if (held) {
     cls = 'hold';
     name = `手持 ${held.label}`;
     if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) { ic = '🤲'; tx = '遞給他'; hint = '這是他要的東西'; }
@@ -239,6 +254,7 @@ function renderButtons() {
     else if (t.kind === 'mahjong') { ic = '🀄'; tx = '洗牌 5'; hint = '嘩啦啦的洗牌聲，會嚇到客廳裡的活人'; }
     else if (t.kind === 'book') { ic = '📖'; tx = `看書 ${state.readLeft}`; hint = '功德 +1、神力 +5；有活人在會看到書自己翻'; }
     else if (t.kind === 'dirt') { ic = '🧹'; tx = '要吸塵器'; cls = ''; hint = '先到後陽台拿吸塵器'; }
+    else if (t.kind === 'hide') { ic = '🫥'; tx = '躲進去'; hint = '道士來的時候可以躲在這裡'; }
     else if (t.kind === 'cat') { ic = '🐾'; tx = `摸貓 ${state.catLeft}`; hint = '牠盯著誰看，誰就不是活人'; }
     else if (t.kind === 'altar') {
       if (state.worshipReady) { ic = '🍗'; tx = '享用供品'; }
@@ -276,6 +292,7 @@ function renderButtons() {
 // ---------- 行動 ----------
 function primary() {
   if (dialog.active) { dialog.advance(); return; }
+  if (state.hiding) { toggleHide(); return; }
   if (sprintBlock()) return;
   const t = target;
   if (held) {
@@ -327,6 +344,8 @@ function primary() {
     onRead();
   } else if (t.kind === 'dirt') {
     toast('🌀 要拿吸塵器才能打掃，它在後陽台');
+  } else if (t.kind === 'hide') {
+    toggleHide(t);
   } else if (t.kind === 'cat') {
     petCat();
   } else if (t.kind === 'altar') {
@@ -349,7 +368,7 @@ function primary() {
   lastKey = '';
 }
 function second() {
-  if (dialog.active) return;
+  if (dialog.active || state.hiding) return;
   if (sprintBlock()) return;
   const t = target;
   if (!t) return;
@@ -362,7 +381,7 @@ function second() {
   }
 }
 function punch() {
-  if (dialog.active || state.punchCd > 0) return;
+  if (dialog.active || state.punchCd > 0 || state.hiding) return;
   state.punchCd = 0.45; state.punchAnimT = 1;
   SFX.punch();
   punchShout();
@@ -376,7 +395,7 @@ function punch() {
   if (best) { state.shakeTime = 0.12; punchTarget(best); }
 }
 function manifest() {
-  if (dialog.active || state.manifestTimer > 0) return;
+  if (dialog.active || state.manifestTimer > 0 || state.hiding) return;
   if (sprintBlock()) return;
   if (!spendMana(30)) return;
   state.manifestTimer = 5;
@@ -416,6 +435,7 @@ btnSprint.addEventListener('pointercancel', sprintUp);
 btnSprint.addEventListener('lostpointercapture', sprintUp);
 window.addEventListener('blur', () => { sprintPtr = null; for (const k in keys) keys[k] = false; });
 tap($('btn-phase'), () => {
+  if (state.hiding) return;
   if (!state.phasing && state.mana < 5) { SFX.bad(); toast('神力不足，無法穿牆'); return; }
   state.phasing = !state.phasing;
   if (state.phasing) SFX.phase();
@@ -433,7 +453,10 @@ export function updatePlayer(dt, t) {
   if (keys.KeyD) ix += 1;
   if (keys.ArrowLeft) player.yaw += 2 * dt;
   if (keys.ArrowRight) player.yaw -= 2 * dt;
+  if (state.stunT > 0) state.stunT = Math.max(0, state.stunT - dt);
+  if (state.hiding || state.stunT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
   const mag = Math.hypot(ix, iy);
+  state.moving = mag > 0.05;
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;
@@ -442,8 +465,11 @@ export function updatePlayer(dt, t) {
     const vx = (sin * ny + cos * nx) * speed * dt;
     const vz = (cos * ny - sin * nx) * speed * dt;
     let blocked = false;
-    if (canStand(player.x + vx, player.z, state.phasing)) player.x += vx; else blocked = true;
-    if (canStand(player.x, player.z + vz, state.phasing)) player.z += vz; else blocked = true;
+    // 封門符貼著的時候，走門或穿牆都出不了屋子
+    const sealed = state.tao.sealed && insideHouse(player.x, player.z);
+    const ok = (x, z) => canStand(x, z, state.phasing) && !(sealed && !insideHouse(x, z));
+    if (ok(player.x + vx, player.z)) player.x += vx; else blocked = true;
+    if (ok(player.x, player.z + vz)) player.z += vz; else blocked = true;
     if (blocked) {
       const now = performance.now();
       if (now - state.lastBumpAt > 420) { state.lastBumpAt = now; SFX.bump(); }
@@ -459,7 +485,9 @@ export function updatePlayer(dt, t) {
   const chasing = state.visitors.find(v => v.aggro > 0);
   if (state.weakTimer > 0) setStatusBar(`💚 療癒中（剩 ${Math.ceil(state.weakTimer)} 秒）`);
   else if (chasing) setStatusBar(chasing.side === 'flag' ? '🏴 黑令旗追擊中！逃到屋外等他冷靜' : '👹 惡靈纏上你了！打倒他', 'danger');
+  else if (state.stunT > 0) setStatusBar('📜 被符咒定住了！', 'danger');
   else if (state.manifestTimer > 0) setStatusBar(`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
+  else if (state.hiding) setStatusBar('🫥 躲藏中');
   else setStatusBar('');
 
   // 地基主本人：平時半透明，顯靈時變實體
@@ -467,6 +495,7 @@ export function updatePlayer(dt, t) {
   avatar.mats.forEach((m, i) => { m.opacity = solidNow ? 1 : avatar.base[i]; });
   avatar.halo.material.opacity = solidNow ? 0.55 : 0.18;
   const bob = mag > 0.05 ? Math.abs(Math.sin(t * 9.5)) * 0.07 : Math.sin(t * 2.6) * 0.03;
+  avatar.group.visible = !state.hiding;
   avatar.group.position.set(player.x, bob, player.z);
   avatar.group.rotation.y = player.yaw;
   avatar.body.rotation.x = -Math.sin(state.bowAnimT * Math.PI) * 0.7;

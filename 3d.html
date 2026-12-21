@@ -58,6 +58,13 @@
     #bar-mana .bar-fill { background: linear-gradient(90deg, #f59e0b, #fde047); }
     #bar-incense .bar-fill { background: linear-gradient(90deg, #dc2626, #fb923c); }
     #bar-haunt .bar-fill { background: linear-gradient(90deg, #7c3aed, #c084fc); }
+    /* 鬧鬼值 20 / 50 / 80 的刻度：到了主人就會請道士 */
+    #bar-haunt .bar-track { position: relative; }
+    #bar-haunt .bar-track::after {
+      content: ''; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(90deg, transparent 19%, #fff 19%, #fff 21%, transparent 21%, transparent 49%, #fff 49%, #fff 51%, transparent 51%, transparent 79%, #fff 79%, #fff 81%, transparent 81%);
+      opacity: 0.75;
+    }
     .bar.danger .bar-num { color: #fca5a5; animation: pulse 0.9s ease infinite; }
     @keyframes pulse { 50% { opacity: 0.45; } }
     #rank-row { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 11px; }

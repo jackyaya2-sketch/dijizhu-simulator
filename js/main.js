@@ -5,6 +5,7 @@ import { scene, camera, renderer, updateWorld, setDayNight, endFlicker } from '.
 import { updateHUD, dialog, toast, openCodex, showSummary } from './ui.js';
 import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
 import { updatePlayer, updateCamera } from './player.js';
+import { updateTaoists, taoDawn } from './taoist.js';
 
 const $ = id => document.getElementById(id);
 
@@ -15,6 +16,7 @@ function newDay() {
   const calm = state.haunt < 40;
   if (calm) addIncense(5);   // 家裡平靜，主人清晨照常上香
   onDawn();
+  taoDawn();
   showSummary(() => toast(calm ? '🌅 主人清晨上了香（香火+5），供品已經擺好' : '🌅 主人心神不寧，今天沒上香'));
   state.daily = { right: 0, wrong: 0, wishes: 0, merit: 0 };
 }
@@ -83,6 +85,7 @@ function frame() {
     if (state.shakeTime > 0) state.shakeTime -= dt;
     updatePlayer(dt, simT);
     updateVisitors(dt, simT);
+    updateTaoists(dt, simT);
     updateWorld(dt, simT);
     acc += dt;
     while (acc >= 1) { acc -= 1; secondTick(); }
@@ -100,6 +103,8 @@ dialog.open('土地公的叮嚀', [
   '進這扇門的，不一定是人。',
   '活人看不見你，靈體會回頭看你。',
   '別急著動手，先看清楚。',
+  '鬧鬼鬧大了，主人會請道士。',
+  '道士看得見你，記得躲好。',
 ]);
 window.__state = state;
 window.__player = player;
@@ -110,7 +115,7 @@ window.__step = (n = 60, dt = 1 / 30) => {
     if (dialog.active) { dialog.update(dt); continue; }
     if (state.paused || state.gameOver) break;
     simT += dt;
-    updatePlayer(dt, simT); updateVisitors(dt, simT); updateWorld(dt, simT);
+    updatePlayer(dt, simT); updateVisitors(dt, simT); updateTaoists(dt, simT); updateWorld(dt, simT);
     acc += dt;
     while (acc >= 1) { acc -= 1; secondTick(); }
   }
