@@ -1127,7 +1127,7 @@ const PUNCH_LINES = ['超度你！', '超派鐵拳！', '吃我一拳！', '給�
 const me = { mesh: { position: { x: 0, y: 0, z: 0 } }, bubble: new Bubble(), last: '' };
 export function punchShout() {
   me.last = pick(PUNCH_LINES.filter(l => l !== me.last));
-  me.bubble.say(me.last, 0.9);
+  me.bubble.shout(me.last, 1.1);
 }
 export function updateBubbles(dt) {
   me.mesh.position.x = player.x; me.mesh.position.z = player.z;

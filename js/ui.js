@@ -162,6 +162,11 @@ export class Bubble {
     this.hold = hold ?? (1.6 + text.length * 0.16);
     this.el.textContent = '';
   }
+  // 整句直接出現，不逐字打
+  shout(text, hold) {
+    this.say(text, hold);
+    this.shown = text.length; this.el.textContent = text;
+  }
   get busy() { return this.hold > 0; }
   // sx, sy：螢幕座標；visible：是否在鏡頭前且夠近
   update(dt, sx, sy, visible) {
