@@ -2,7 +2,7 @@
 import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, ownerSees, hooks } from './core.js';
 import {
   scene, camera, canStand, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
-  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt,
+  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt, view
 } from './world.js';
 import { buildPlayerAvatar } from './people.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
@@ -182,7 +182,7 @@ const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function tapPick(cx, cy) {
   if (dialog.active || state.paused || state.gameOver) return;
   const objs = interactables.map(e => e.obj).filter(o => o.visible !== false);
-  ndc.set((cx / window.innerWidth) * 2 - 1, -(cy / window.innerHeight) * 2 + 1);
+  ndc.set((cx / view.w) * 2 - 1, -(cy / view.h) * 2 + 1);
   ray.setFromCamera(ndc, camera);
   for (const hit of ray.intersectObjects(objs, true)) {
     let o = hit.object, e = null;

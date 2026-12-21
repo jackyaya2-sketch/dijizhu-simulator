@@ -5,7 +5,7 @@ import {
 } from './core.js';
 import {
   scene, camera, POI, STREET, interactables, doorWalkers, roomAt, insideHouse, losClear,
-  flickerRoom, spawnLostItem, removeProp, spawnDirt, dirts,
+  flickerRoom, spawnLostItem, removeProp, spawnDirt, dirts, view
 } from './world.js';
 import { findPath } from './nav.js';
 import { IDENT, WISHES, buildFigure, animateFigure, randomLook, makeLabel, setLabel, setFigureOpacity, buildCat } from './people.js';
@@ -1120,7 +1120,7 @@ function placeBubble(a, dt, height) {
   const p = a.mesh.position;
   tmp.set(p.x, p.y + height, p.z).project(camera);
   const vis = tmp.z > -1 && tmp.z < 1 && dist2(p.x, p.z, player.x, player.z) < 12 && a.mesh.visible !== false;
-  a.bubble.update(dt, (tmp.x * 0.5 + 0.5) * window.innerWidth, (-tmp.y * 0.5 + 0.5) * window.innerHeight, vis);
+  a.bubble.update(dt, (tmp.x * 0.5 + 0.5) * view.w, (-tmp.y * 0.5 + 0.5) * view.h, vis);
 }
 // 地基主揮拳時的喊話，不會連續喊同一句
 const PUNCH_LINES = ['超度你！', '超派鐵拳！', '吃我一拳！', '給我出去！', '這裡我罩的！', '香火之力！', '送你上路！', '地基主正拳！'];

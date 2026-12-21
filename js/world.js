@@ -90,19 +90,24 @@ const SKY_DAY = 0x9ec5e6, SKY_NIGHT = 0x10172b;
 scene.background = new THREE.Color(SKY_DAY);
 scene.fog = new THREE.FogExp2(SKY_DAY, 0.011);
 
-export const camera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 160);
+// 用容器尺寸而不是 window.innerWidth：iPhone 頁面被放大時 innerWidth 會變小
+export const view = { w: wrap.clientWidth || window.innerWidth, h: wrap.clientHeight || window.innerHeight };
+export const camera = new THREE.PerspectiveCamera(68, view.w / view.h, 0.1, 160);
 export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.setSize(view.w, view.h);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.06;
 wrap.appendChild(renderer.domElement);
-window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
+new ResizeObserver(() => {
+  const w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h || (w === view.w && h === view.h)) return;
+  view.w = w; view.h = h;
+  camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setSize(w, h);
+}).observe(wrap);
 
 const hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x5c6e4f, 1.05);
 const sunLight = new THREE.DirectionalLight(0xfff1d6, 0.9);

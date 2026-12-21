@@ -1,4 +1,5 @@
 // 進入點：把各模組接起來，跑主迴圈與每秒結算。
+import './nozoom.js';
 import { THREE, state, player, SFX, audio, gainMana, addHaunt, addIncense } from './core.js';
 import { scene, camera, renderer, updateWorld, setDayNight, endFlicker } from './world.js';
 import { updateHUD, dialog, toast, openCodex, showSummary } from './ui.js';
