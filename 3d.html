@@ -2,7 +2,10 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>地基主模擬器 3D</title>
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
@@ -99,9 +102,11 @@
 
     /* ---------- 操作 ---------- */
     #joystick-zone {
-      position: fixed; left: 16px; bottom: 18px; width: 104px; height: 104px; border-radius: 50%;
+      position: fixed; left: clamp(28px, 7vw, 90px); bottom: 36px; width: 104px; height: 104px; border-radius: 50%;
       background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.22); z-index: 25; touch-action: none;
     }
+    /* 看不見的外圈也能推，拇指不必按得很準 */
+    #joystick-zone::before { content: ''; position: absolute; inset: -24px; border-radius: 50%; }
     #joystick-knob {
       position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%;
       background: rgba(255,232,180,0.88); box-shadow: 0 4px 12px rgba(0,0,0,0.4); pointer-events: none;
@@ -208,6 +213,46 @@
     .cx-n { font-size: 13px; font-weight: 800; color: #fde68a; }
     .cx-s { font-size: 10.5px; color: var(--gold); margin: 1px 0 3px; }
     .cx-t { font-size: 11px; line-height: 1.5; opacity: 0.88; }
+
+    #btn-full { display: none; }
+    @media (pointer: coarse) { #hint-bar { display: none; } #btn-full.can { display: block; } }
+
+    /* ---------- 手機橫幅：數值壓成一條，中間留給畫面，按鈕靠近兩手拇指 ---------- */
+    @media (orientation: landscape) and (max-height: 500px) {
+      :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+      #hud {
+        left: calc(8px + var(--sl)); top: 6px; width: min(56vw, 430px); padding: 5px 10px 6px;
+        display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 12px;
+      }
+      .hud-row, #rank-row { grid-column: 1 / -1; }
+      .hud-row { align-items: center; }
+      .hud-row > div:first-child { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
+      #hud-title { font-size: 12px; }
+      #owner-status { font-size: 11px; margin-top: 0; }
+      .pill { padding: 6px 9px; }
+      .bar { grid-template-columns: auto 1fr auto; gap: 5px; margin-top: 4px; font-size: 10.5px; }
+      .bar-track { height: 7px; }
+      #rank-row { margin-top: 3px; font-size: 10px; }
+      #quests { left: calc(8px + var(--sl)); top: 86px; }
+      .quest { font-size: 11px; padding: 4px 8px; }
+      #status-bar { top: 84px; }
+      #toast-box { top: 114px; }
+      #banner { top: 30%; padding: 8px 10px; }
+      #banner-main { font-size: 28px; }
+      #hint-bar { display: none; }
+      #aim-pill { top: auto; bottom: calc(10px + var(--sb)); max-width: 34vw; }
+
+      #joystick-zone { left: calc(clamp(44px, 8vw, 84px) + var(--sl)); bottom: calc(36px + var(--sb)); width: 122px; height: 122px; }
+      #joystick-knob { width: 52px; height: 52px; margin: -26px 0 0 -26px; }
+      #action-cluster { right: calc(22px + var(--sr)); bottom: calc(18px + var(--sb)); }
+      #fabs { right: calc(22px + var(--sr)); bottom: calc(180px + var(--sb)); flex-direction: row; gap: 8px; }
+      .fab { min-height: 44px; padding: 0 14px; font-size: 12px; }
+
+      #dialog { bottom: calc(18px + var(--sb)); width: min(56vw, 470px); padding: 18px 18px 10px; }
+      #dlg-text { font-size: 17px; }
+      #modal { padding: 10px; }
+      #modal-body { max-width: 640px; max-height: 94vh; padding: 14px 18px; }
+    }
   </style>
 </head>
 <body>
@@ -227,6 +272,7 @@
         <button id="btn-codex" class="pill">📖 手札</button>
         <button id="btn-skip" class="pill" title="快轉 2 小時">⏭️</button>
         <button id="btn-sfx" class="pill">🔊</button>
+        <button id="btn-full" class="pill" title="全螢幕">⛶</button>
       </div>
     </div>
     <div class="bar" id="bar-mana"><span class="bar-k">⚡神力</span><div class="bar-track"><div class="bar-fill" id="bar-mana-fill"></div></div><span class="bar-num" id="bar-mana-num"></span></div>
@@ -254,7 +300,7 @@
     <button id="btn-sprint" class="fab">💨 疾行</button>
     <button id="btn-phase" class="fab">👻 穿牆 3/秒</button>
   </div>
-  <div id="hint-bar">WASD 移動 · 拖曳轉視角 · E 互動 · F 揮拳 · R 行禮 · Shift 疾行</div>
+  <div id="hint-bar">WASD 移動 · 拖曳轉視角 · 點東西或 E 互動 · F 揮拳 · R 行禮 · 按住 Shift 疾行</div>
 
   <div id="dialog">
     <div id="dlg-name"></div>

@@ -11,7 +11,6 @@ import { findPath } from './nav.js';
 import { IDENT, WISHES, buildFigure, animateFigure, randomLook, makeLabel, setLabel, setFigureOpacity, buildCat } from './people.js';
 import { toast, banner, flash, dialog, Bubble, renderQuests } from './ui.js';
 
-const LABEL_COL = { good: '#86efac', pass: '#e5e7eb', bad: '#fca5a5', deity: '#fde047', wander: '#a5b4fc', evil: '#f87171', flag: '#fbbf24' };
 const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
 // ====================================================================
@@ -38,6 +37,15 @@ function faceTo(a, p) {
   a.mesh.rotation.y = Math.atan2(p.x - pos.x, p.z - pos.z);
 }
 function say(a, text) { a.bubble.say(Array.isArray(text) ? pick(text) : text); }
+// 依序說完幾句話（頭頂泡泡），說完再執行 then
+function speak(a, lines, then = null) { a.lineQ = [...lines]; a.lineThen = then; a.bubble.hold = 0; }
+function tickLines(a) {
+  if (!a.lineQ || a.bubble.busy) return;
+  if (a.lineQ.length) { a.bubble.say(a.lineQ.shift(), null); return; }
+  const fn = a.lineThen;
+  a.lineQ = null; a.lineThen = null;
+  if (fn) fn(a);
+}
 
 // ====================================================================
 // 主人：照作息在屋內走動，頭上固定顯示「主人」
@@ -286,13 +294,10 @@ function resetTasks(v, ...tasks) { v.tasks = tasks; v.task = null; }
 function markKnown(v, kind) {
   if (v.revealed || v.known) return false;
   v.known = kind;
-  setLabel(v.label, kind === 'human' ? '活人' : '靈體', kind === 'human' ? '#fde68a' : '#a5b4fc');
   return true;
 }
-function refreshLabel(v) {
-  const hp = (v.side === 'evil' || v.side === 'flag') && v.hp < v.maxHp ? ` ${Math.max(0, Math.round(v.hp / v.maxHp * 100))}%` : '';
-  setLabel(v.label, `${v.def.icon} ${v.def.name}${hp}`, LABEL_COL[v.side]);
-}
+// 訪客頭上不顯示任何名字，身分只能從行為和話語判斷
+function refreshLabel() {}
 function reveal(v, text = null, tone = 'neutral', sub = '') {
   if (!v.revealed) {
     v.revealed = true;
@@ -300,7 +305,6 @@ function reveal(v, text = null, tone = 'neutral', sub = '') {
     state.codex[v.type] = true;
     refreshLabel(v);
     if (v.cls === 'spirit') setFigureOpacity(v.fig, 0.62);   // 識破後，才看得出他是半透明的
-    if (v.flagMesh) { v.flagMesh.visible = true; v.flagDraw = 0.01; }
   }
   if (text) banner(text, tone, sub);
 }
@@ -493,8 +497,7 @@ export function spawnVisitor(type, opts = {}) {
   const def = IDENT[type];
   const fig = buildFigure(randomLook(def.look ? def.look() : {}));
   const mesh = fig.group;
-  const label = makeLabel('？', '#e5e7eb');
-  mesh.add(label);
+  const label = null;
   if (def.cls === 'human') mesh.add(blobShadow(1.0, 1.0));   // 只有活人有影子
   const v = {
     id: state.nextVid++, type, def, cls: def.cls, side: def.side, fig, mesh, label,
@@ -674,42 +677,49 @@ function calm(v) {
   if (v.task) startTask(v, v.task);
 }
 
+// 驅逐：用拳頭或丟東西把靈體打出家門。走得掉，但功德很低
+const EXPEL_MERIT = 1;
+function expel(v) {
+  v.expelled = true;
+  v.aggro = 0; v.questOn = false;
+  dropQuest(v);
+  say(v, v.side === 'deity' ? '哼，老夫走就是了。' : v.side === 'flag' ? '這筆債，我記下了。' : '我走、我走…');
+  resetTasks(v, leave({ speed: 4.6 }));
+  addMerit(EXPEL_MERIT); judged(v, true);
+  SFX.phase();
+  toast(`💨 把${v.def.name}趕出去了（功德+${EXPEL_MERIT}，用打的功德很低）`);
+}
 export function damageSpirit(v, dmg) {
-  if (v.cls !== 'spirit' || v.gone || v.ascend > 0) return;
+  if (v.cls !== 'spirit' || v.gone || v.ascend > 0 || v.expelled) return;
   const first = !v.touched;
   v.touched = true;
   if (v.side === 'deity') {
-    reveal(v, '啊…他是神明！', 'bad', '冒犯神明　功德 -25');
-    addMerit(-25); judged(v, false);
+    if (!v.revealed) reveal(v, '啊…他是神明！', 'bad', '動手趕神明，得不到什麼功德');
     say(v, '沒大沒小！');
-    state.weakTimer = 8;
-    flash('rgba(253,224,71,0.5)');
+    v.hp -= dmg;
+    flash('rgba(253,224,71,0.5)'); SFX.hit();
+    if (v.hp <= 0) expel(v);
     return;
   }
   if (v.side === 'flag') {
-    if (!v.revealed) reveal(v, '他…怎麼會有黑令旗！？', 'bad', '動手遭天譴　功德 -20');
-    else { toast('🏴 黑令旗不可冒犯（功德-20）'); SFX.drum(); }
-    addMerit(-20); judged(v, false);
-    v.attacked = true; v.aggro = 10; v.hp -= dmg;
-    refreshLabel(v);
-    if (v.hp <= 0) {
-      addMerit(-30); addHaunt(25);
-      banner('天譴', 'bad', '打散持令冤魂　功德 -30　鬧鬼 +25');
-      removeVisitor(v);
+    // 黑令旗平常藏著，被打才亮出來，而且會反擊
+    if (!v.attacked) {
+      v.attacked = true;
+      reveal(v, '他…怎麼會有黑令旗！？', 'bad', '持令冤魂被激怒了');
+      v.flagMesh.visible = true; v.flagDraw = 0.01;
+      SFX.drum();
     }
+    v.aggro = 10; v.hp -= dmg;
+    SFX.hit();
+    if (v.hp <= 0) expel(v);
     return;
   }
   if (v.side === 'wander') {
-    reveal(v, first ? '原來是孤魂野鬼…' : null, 'bad', '他沒有惡意　功德 -8');
-    addMerit(-8); judged(v, false);
+    reveal(v, first ? '原來是孤魂野鬼…' : null, 'bad', '他沒有惡意，打走他功德很低');
     v.cowerT = 2.5; v.hp -= dmg;
     say(v, '別、別打我…');
     SFX.hit();
-    if (v.hp <= 0) {
-      addMerit(-12);
-      toast('💨 孤魂被打散了…（功德-12）');
-      removeVisitor(v);
-    }
+    if (v.hp <= 0) expel(v);
     return;
   }
   // 惡靈：還沒識破就先動手＝先手，傷害加倍
@@ -738,9 +748,7 @@ function ambush(v, sub) {
 export function punchTarget(v) {
   if (v.cls === 'human') {
     if (v.def.seesYou) { say(v, '欸！別鬧啦'); return; }
-    const fresh = markKnown(v, 'human');
-    scare(v, 25);
-    if (fresh && !v.fleeing) banner('啊！他是活人！', 'neutral', '拳頭穿了過去，他打了個冷顫');
+    scare(v, 25);   // 拳頭穿過去，只會打個冷顫
     return;
   }
   damageSpirit(v, punchDamage());
@@ -764,18 +772,20 @@ export function talkTo(v) {
   if (v.gone || v.ascend > 0) return;
   if (v.cls === 'human') {
     if (v.def.seesYou) {
+      faceTo(v, player);
       if (!v.revealed) {
-        dialog.open('？？？', ['咦？你在跟我說話？', '我看得見你喔，地基主。', mediumHint()], () => {
+        speak(v, ['咦？你在叫我？', '我看得見你喔，地基主。', mediumHint()], () => {
           reveal(v, '啊，她是好人！', 'good', '陰陽眼朋友　神力 +15');
           gainMana(15); judged(v, true);
         });
       } else {
-        dialog.open('🔮 陰陽眼朋友', [mediumHint()]);
+        speak(v, [mediumHint()]);
       }
       return;
     }
-    if (markKnown(v, 'human')) banner('啊！他是活人！', 'neutral', '他聽不見你說話');
-    else toast('活人聽不見你說話');
+    // 一般活人看不見也聽不見你：什麼反應都沒有
+    markKnown(v, 'human');
+    toast('…他完全沒有反應');
     return;
   }
   v.touched = true;
@@ -783,14 +793,15 @@ export function talkTo(v) {
   faceTo(v, player);
   if (v.side === 'evil') { ambush(v, '一開口就被攻擊'); return; }
   if (v.side === 'deity') {
-    if (v.revealed) dialog.open('🧓 土地公', ['好好守著這個家。']);
-    else { markKnown(v, 'spirit'); dialog.open('老人家', ['呵呵，路過看看而已。', '你忙你的。']); }
+    markKnown(v, 'spirit');
+    speak(v, v.revealed ? ['好好守著這個家。'] : ['呵呵，路過看看而已。', '你忙你的。']);
     return;
   }
   if (v.side === 'wander') {
     const W = WISHES[v.wish];
-    if (v.questOn) { dialog.open('🕯️ 孤魂野鬼', W.remind); return; }
-    dialog.open('？？？', W.ask, () => {
+    if (v.questOn) { speak(v, W.remind); return; }
+    if (v.lineQ) return;
+    speak(v, W.ask, () => {
       reveal(v, '原來是孤魂野鬼', 'neutral', '幫他完成心願，他才會離開');
       startWish(v);
     });
@@ -798,13 +809,15 @@ export function talkTo(v) {
   }
   // 黑令旗
   const toOwner = v.target === 'owner';
-  if (v.revealed) {
-    dialog.open('🏴 黑令旗', toOwner ? ['他欠我一個道歉。'] : ['別擋路。']);
+  if (v.talked || v.revealed) {
+    speak(v, toOwner ? ['他欠我一個道歉。'] : ['別擋路。']);
     return;
   }
+  if (v.lineQ) return;
   const who = toOwner ? '我找這家的主人。' : `我找的是那個穿${shirtOf(v.target)}的。`;
-  dialog.open('？？？', ['……', '我奉令而來，討一筆債。', who], () => {
-    reveal(v, '他…怎麼會有黑令旗！？', 'neutral', toOwner ? '他要找的是主人' : '冤有頭債有主，別擋他的路');
+  // 只說來討債，令旗不會亮出來
+  speak(v, ['……', '我奉令而來，討一筆債。', who], () => {
+    v.talked = true;
     if (toOwner) addQuest(v, '🌙 等主人睡著，到床邊託夢化解');
   });
 }
@@ -814,15 +827,15 @@ export function bowTo(v) {
   state.bowAnimT = 1;
   if (v.cls === 'human') {
     if (v.def.seesYou) { say(v, '不用多禮啦'); return; }
-    if (markKnown(v, 'human')) banner('啊！他是活人！', 'neutral', '他看不見你行禮');
-    else toast('活人看不見你');
+    markKnown(v, 'human');
+    toast('…他完全沒有反應');
     return;
   }
   const first = !v.touched;
   v.touched = true;
   if (v.side === 'evil') { ambush(v, '行禮時被偷襲'); return; }
   if (v.side !== 'deity') { markKnown(v, 'spirit'); say(v, '…？'); return; }
-  if (v.revealed) { say(v, '嗯。'); return; }
+  if (v.revealed || v.lineQ) { say(v, '嗯。'); return; }
   const gain = first ? 17 : 12;
   reveal(v, '啊！他是神明！', 'holy', `${first ? '一眼認出　' : ''}功德 +${gain}　神力全滿`);
   addMerit(gain); judged(v, true);
@@ -842,7 +855,7 @@ export function bowTo(v) {
     lines.push('香火，替你添一點。');
     after = () => addIncense(6);
   }
-  dialog.open('🧓 土地公', lines, after);
+  speak(v, lines, after);
 }
 
 // ====================================================================
@@ -894,7 +907,7 @@ function completeWish(v) {
   if (!v.questOn) return;
   v.questOn = false;
   resetTasks(v, wait(FOREVER, { pose: 'bow' }));
-  dialog.open('🕯️ 孤魂野鬼', WISHES[v.wish].done, () => {
+  speak(v, WISHES[v.wish].done, () => {
     addMerit(22); addIncense(3);
     state.daily.wishes++; judged(v, true);
     toast('🙏 心願已了，他安心離開了（功德+22　香火+3）');
@@ -922,7 +935,7 @@ function settleDebt(v) {
   v.ascend = 1.6;
 }
 export function dreamTarget() {
-  return state.visitors.find(x => x.side === 'flag' && x.target === 'owner' && x.revealed && !x.gone && x.aggro <= 0 && x.ascend <= 0) || null;
+  return state.visitors.find(x => x.side === 'flag' && x.target === 'owner' && (x.talked || x.revealed) && !x.gone && !x.expelled && x.aggro <= 0 && x.ascend <= 0) || null;
 }
 export function doDream() {
   const v = dreamTarget();
@@ -1050,12 +1063,12 @@ export function updateVisitors(dt, t) {
     if (v.gone) continue;
     const pos = v.mesh.position;
     if (v.cls === 'human') doorWalkers.push(pos);
+    tickLines(v);
     // 安心離開：往上飄、淡出
     if (v.ascend > 0) {
       v.ascend -= dt;
       pos.y += dt * 0.8;
       setFigureOpacity(v.fig, clamp(v.ascend / 1.6, 0, 1) * 0.62);
-      v.label.material.opacity = clamp(v.ascend / 1.6, 0, 1);
       animateFigure(v.fig, t, false, v.pose, v.phase);
       if (v.ascend <= 0) removeVisitor(v);
       continue;
@@ -1109,7 +1122,16 @@ function placeBubble(a, dt, height) {
   const vis = tmp.z > -1 && tmp.z < 1 && dist2(p.x, p.z, player.x, player.z) < 12 && a.mesh.visible !== false;
   a.bubble.update(dt, (tmp.x * 0.5 + 0.5) * window.innerWidth, (-tmp.y * 0.5 + 0.5) * window.innerHeight, vis);
 }
+// 地基主揮拳時的喊話，不會連續喊同一句
+const PUNCH_LINES = ['超度你！', '超派鐵拳！', '吃我一拳！', '給我出去！', '這裡我罩的！', '香火之力！', '送你上路！', '地基主正拳！'];
+const me = { mesh: { position: { x: 0, y: 0, z: 0 } }, bubble: new Bubble(), last: '' };
+export function punchShout() {
+  me.last = pick(PUNCH_LINES.filter(l => l !== me.last));
+  me.bubble.say(me.last, 0.9);
+}
 export function updateBubbles(dt) {
+  me.mesh.position.x = player.x; me.mesh.position.z = player.z;
+  placeBubble(me, dt, 1.15);
   for (const v of state.visitors) placeBubble(v, dt, 2.12);
   placeBubble(owner, dt, owner.lying ? 0.9 : 2.14);
   placeBubble(cat, dt, 0.78);

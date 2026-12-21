@@ -52,6 +52,15 @@ function secondTick() {
 
 $('btn-codex').onclick = openCodex;
 $('btn-sfx').onclick = () => { audio.on = !audio.on; updateHUD(); };
+// 全螢幕並鎖定橫向；iPhone 的 Safari 不支援，就不顯示這顆按鈕
+if (document.fullscreenEnabled) $('btn-full').classList.add('can');
+$('btn-full').onclick = async () => {
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  try {
+    await document.documentElement.requestFullscreen();
+    await screen.orientation.lock('landscape');
+  } catch { /* 有些瀏覽器不能鎖方向，全螢幕就好 */ }
+};
 $('btn-skip').onclick = () => {
   if (state.paused || dialog.active) return;
   advanceMinutes(120);
@@ -84,6 +93,7 @@ function frame() {
 
 setDayNight(false);
 updateHUD();
+if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) toast('📱 手機橫著拿，比較好操作');
 dialog.open('土地公的叮嚀', [
   '新來的地基主，聽好。',
   '進這扇門的，不一定是人。',
