@@ -1393,6 +1393,9 @@ function startWish(v) {
   } else if (v.wish === 'mahjong') {
     addQuest(v, W.task());
     resetTasks(v, go(POI.mahjongSeat), wait(FOREVER, { face: POI.mahjong }));
+  } else if (v.wish === 'tv') {
+    addQuest(v, W.task());
+    resetTasks(v, go(POI.sofaSide), wait(FOREVER, { face: POI.tv }));
   } else if (v.wish === 'read') {
     addQuest(v, W.task());
     resetTasks(v, go(POI.deskSide), wait(FOREVER, { face: POI.desk }));
@@ -1546,9 +1549,11 @@ function passive(v, dt, dP) {
     v.going = true;
     resetTasks(v, go({ x: 9, z: -18 }), act(completeWish));
   }
-  if (v.questOn && v.wish === 'tv' && state.tvOn && !v.going) {
-    v.going = true;
-    resetTasks(v, go(POI.sofaSide), wait(5, { face: POI.tv }), act(completeWish));
+  // 陪他看電視：他坐到沙發旁、電視開著、你在旁邊才算時間。走開或電視關了只會暫停，不用重來
+  if (v.questOn && v.wish === 'tv' && state.tvOn && dP < 3 && dist2(pos.x, pos.z, POI.sofaSide.x, POI.sofaSide.z) < 1.2) {
+    v.watchT = (v.watchT || 0) + dt;
+    state.tvWatch = { left: Math.max(1, Math.ceil(12 - v.watchT)), t: 0.3 };
+    if (v.watchT >= 12) completeWish(v);
   }
   if (v.questOn && v.wish === 'pc' && state.pcOn && !v.going) {
     v.going = true;

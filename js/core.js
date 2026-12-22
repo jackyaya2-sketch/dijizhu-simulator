@@ -63,6 +63,8 @@ export const SFX = {
   step: vol => beep(95 + Math.random() * 30, 0.045, 'triangle', vol, 60),
   type: () => beep(1250 + Math.random() * 250, 0.018, 'square', 0.012),
   reveal: () => { beep(196, 0.5, 'triangle', 0.09, 98); later(40, () => beep(392, 0.42, 'sine', 0.05)); },
+  // 磬：電視播到最高級的留言時輕輕敲一聲
+  blessing: () => { beep(1175, 1.6, 'sine', 0.035); later(30, () => beep(1762, 1.1, 'sine', 0.015)); },
   holy: () => { beep(523, 0.3, 'sine', 0.06); later(120, () => beep(659, 0.3, 'sine', 0.06)); later(240, () => beep(784, 0.5, 'sine', 0.07)); },
   ascend: () => { beep(440, 0.5, 'sine', 0.05, 880); later(200, () => beep(660, 0.6, 'sine', 0.04, 1320)); },
   hiss: () => beep(2400, 0.22, 'sawtooth', 0.02, 1500),
@@ -110,7 +112,7 @@ export const state = {
   punchCd: 0, punchAnimT: 0, bowAnimT: 0,
   hitsTaken: 0, weakTimer: 0, manifestTimer: 0, manifestSeenByOwner: false,
   worshipReady: true, catLeft: 3, nearAltar: false,
-  tvOn: false, pcOn: false, readLeft: 3,
+  tvOn: true, tvBackT: 0, tvOddT: 0, tvWatch: null, pcOn: false, readLeft: 3,
   streak: 0,   // 連續幾次沒看走眼
   sitting: null, companyLeft: 1, shrineLeft: 1, wardLeft: 3,   // 坐著的那張椅子；今天還能陪主人、向神明請安幾次
 

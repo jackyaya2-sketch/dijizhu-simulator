@@ -90,7 +90,7 @@ wrapEl.addEventListener('pointerup', e => {
 wrapEl.addEventListener('pointercancel', () => { lookId = null; });
 
 window.addEventListener('keydown', e => {
-  if (e.target.tagName === 'TEXTAREA') return;   // 正在打留言
+  if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;   // 正在打留言或金額
   if (e.code === 'Space' && !state.paused && !state.gameOver) e.preventDefault();   // 空白鍵只用來互動，不去觸發剛按過的按鈕
   if (e.repeat) return;
   keys[e.code] = true;
@@ -343,7 +343,7 @@ function renderButtons() {
     name = t.name; cls = 'ready';
     if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = '活人會看到它浮在空中'; }
     else if (t.kind === 'switch') { ic = '💡'; tx = lightOn(t.room) ? '關燈 5' : '開燈 5'; hint = '燈自己開關，會嚇到房間裡的活人'; }
-    else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關電視' : '開電視 5'; hint = '客廳裡的活人和醒著的主人都會嚇到'; }
+    else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關掉一下下' : '開電視'; hint = '花 5 神力，5 秒後會自己打開嚇人'; }
     else if (t.kind === 'offer') { ic = '🪙'; tx = '投錢'; hint = '贊助開發者，想說的話會在電視播出'; }
     else if (t.kind === 'seat') {
       ic = t.seat.lie ? '🛏️' : t.seat.zen ? '🧘' : '🪑'; tx = t.seat.lie ? '躺下' : t.seat.zen ? '打坐' : '坐下';
@@ -440,9 +440,9 @@ function primary() {
     SFX.light(on);
     onLight(t.room, on);
   } else if (t.kind === 'tv') {
-    if (!state.tvOn && !spendMana(5)) return;
+    if (state.tvOn && !spendMana(5)) return;   // 關掉要神力，因為等一下它自己打開會嚇到人
     setTV(!state.tvOn);
-    if (state.tvOn) onTV();
+    if (state.tvOn) onTV(); else state.tvBackT = 5;
   } else if (t.kind === 'offer') {
     openOffer();
   } else if (t.kind === 'seat') {
@@ -648,11 +648,17 @@ export function updatePlayer(dt, t) {
   if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 4.5);
   if (state.bowAnimT > 0) state.bowAnimT = Math.max(0, state.bowAnimT - dt * 1.4);
 
+  // 靈騷：電視關掉 5 秒後自己打開
+  state.tvOddT = Math.max(0, state.tvOddT - dt);
+  if (!state.tvOn && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
+
   const chasing = state.visitors.find(v => v.aggro > 0);
   if (state.weakTimer > 0) setStatusBar(T`💚 療癒中（剩 ${Math.ceil(state.weakTimer)} 秒）`);
   else if (chasing) setStatusBar(chasing.side === 'flag' ? '🏴 黑令旗追擊中！逃到屋外等他冷靜' : '👹 惡靈纏上你了！打倒他', 'danger');
   else if (state.stunT > 0) setStatusBar('📜 被符咒定住了！', 'danger');
   else if (state.manifestTimer > 0) setStatusBar(T`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
+  else if (state.tvOddT > 0) setStatusBar('📺 奇異靈騷現象自己開電視');
+  else if (state.tvWatch && (state.tvWatch.t -= dt) > 0) setStatusBar(T`📺 陪他看電視（剩 ${state.tvWatch.left} 秒）`);
   else if (state.hiding) setStatusBar('🫥 躲藏中');
   else if (state.sitting) setStatusBar(state.sitting.seat.lie || state.sitting.seat.zen ? '😌 休息中：每秒神力 +1，推搖桿起身' : '😌 休息中：每 2 秒神力 +1，推搖桿起身');
   else setStatusBar('');

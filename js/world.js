@@ -724,7 +724,7 @@ export const fishTank = { fish: [], t: 0 };
 export const pc = { mat: null };
 {
   fb(-1.6, -8.6, 3.0, 0.5, 0.5, M.darkWood);
-  tv.mat = std({ color: 0x0f172a, emissive: 0x60a5fa, emissiveIntensity: 0, roughness: 0.3 });
+  tv.mat = std({ color: 0x0f172a, emissive: 0x60a5fa, emissiveIntensity: state.tvOn ? 1.2 : 0, roughness: 0.3 });
   tv.screen = deco(new THREE.BoxGeometry(3.4, 1.9, 0.07), tv.mat, -1.6, 1.58, -8.72);
   deco(new THREE.BoxGeometry(0.6, 0.16, 0.12), M.dark, -1.6, 0.57, -8.7);
   interactables.push({ kind: 'tv', obj: tv.screen, name: '電視', r: 2.6, y: 0 });
