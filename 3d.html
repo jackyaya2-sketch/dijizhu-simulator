@@ -18,6 +18,7 @@
       background: #121016; color: #fff7eb;
       font-family: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
     }
+    :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --st: env(safe-area-inset-top, 0px); }
     :root { --serif: "Songti TC", "Noto Serif TC", "PMingLiU", "STSong", serif; --gold: #d8b36a; }
     #canvas-wrap { position: fixed; inset: 0; touch-action: none; }
     canvas { display: block; width: 100%; height: 100%; }
@@ -72,6 +73,8 @@
     .rank-track { flex: 1; height: 4px; border-radius: 99px; background: rgba(255,255,255,0.12); overflow: hidden; }
     #rank-fill { height: 100%; background: #34d399; transition: width 0.3s ease; }
     #rank-num { opacity: 0.8; white-space: nowrap; }
+    .bar i, #rank-row i, .pill i, #hud-title i { font-style: normal; }
+    .mini { display: none; }
 
     #quests { position: fixed; left: 8px; top: 150px; z-index: 19; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
     .quest {
@@ -109,9 +112,11 @@
     }
     #status-bar.show { display: block; }
     #status-bar.danger { background: rgba(127,29,29,0.92); color: #fecaca; border-color: #f87171; }
-    @media (max-width: 720px) { #status-bar { top: 158px; } }
 
     /* ---------- 操作 ---------- */
+    /* 手機：左下這一塊任何地方按下去都能推，搖桿會跳到手指的位置 */
+    #move-pad { display: none; position: fixed; left: 0; bottom: 0; width: 46vw; height: 56vh; z-index: 24; touch-action: none; }
+    @media (pointer: coarse) { #move-pad { display: block; } }
     #joystick-zone {
       position: fixed; left: clamp(28px, 7vw, 90px); bottom: 36px; width: 104px; height: 104px; border-radius: 50%;
       background: rgba(255,255,255,0.1); border: 2px solid rgba(255,255,255,0.22); z-index: 25; touch-action: none;
@@ -191,7 +196,6 @@
     @keyframes bob { 50% { transform: translateY(3px); } }
 
     #toast-box { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 50; pointer-events: none; display: flex; flex-direction: column; gap: 5px; align-items: center; }
-    @media (max-width: 720px) { #toast-box { top: 196px; } }
     .toast {
       background: rgba(20,15,12,0.92); color: #fef3c7; font-weight: 700; font-size: 12.5px; padding: 6px 14px; border-radius: 4px;
       border-left: 3px solid var(--gold); box-shadow: 0 6px 18px rgba(0,0,0,0.4); max-width: 88vw; animation: fadeToast 3.2s ease forwards;
@@ -199,6 +203,24 @@
     @keyframes fadeToast { 0% { opacity: 0; transform: translateY(8px); } 8% { opacity: 1; transform: none; } 85% { opacity: 1; } 100% { opacity: 0; transform: translateY(-8px); } }
 
     /* ---------- 視窗 ---------- */
+    /* ---------- 擲筊：主人問、你答 ---------- */
+    #oracle {
+      position: fixed; left: 50%; top: 34%; transform: translateX(-50%); z-index: 70; display: none;
+      width: min(86vw, 330px); padding: 12px 14px; text-align: center;
+      background: #2a0d0d; border: 1px solid var(--gold); border-radius: 8px;
+    }
+    #oracle.show { display: block; }
+    #oracle-q { font-family: var(--serif); font-size: 15px; font-weight: 900; color: #fde68a; line-height: 1.5; }
+    #oracle-bar { height: 4px; margin: 9px 0; border-radius: 9px; background: rgba(255,255,255,0.15); overflow: hidden; }
+    #oracle-fill { height: 100%; width: 100%; background: #fbbf24; }
+    #oracle-btns { display: flex; gap: 8px; }
+    #oracle-btns button {
+      flex: 1; padding: 10px 4px; border: 1px solid var(--gold); border-radius: 4px; cursor: pointer;
+      background: #7f1d1d; color: #fde68a; font-size: 15px; font-weight: 900;
+    }
+    #oracle-btns small { display: block; font-size: 11px; font-weight: 700; opacity: 0.85; }
+    .m-opt { letter-spacing: 0.04em; font-size: 14px; padding: 8px; margin-top: 8px; }
+    .m-opt small { display: block; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0; opacity: 0.8; margin-top: 2px; }
     #modal { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(12,8,10,0.84); backdrop-filter: blur(6px); }
     #modal.show { display: flex; }
     #modal-body {
@@ -228,26 +250,57 @@
     #btn-full { display: none; }
     @media (pointer: coarse) { #hint-bar { display: none; } #btn-full.can { display: block; } }
 
-    /* ---------- 手機橫幅：數值壓成一條，中間留給畫面，按鈕靠近兩手拇指 ---------- */
-    @media (orientation: landscape) and (max-height: 500px) {
-      :root { --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); }
+    /* ---------- 手機（直幅和橫幅共用）：上方數值壓成細細一條，半透明，不擋畫面 ---------- */
+    @media (max-width: 720px), (orientation: landscape) and (max-height: 500px) {
       #hud {
-        left: calc(8px + var(--sl)); top: 6px; width: min(56vw, 430px); padding: 5px 10px 6px;
-        display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 12px;
+        left: calc(6px + var(--sl)); top: calc(6px + var(--st)); width: auto; padding: 4px 8px; border-radius: 10px;
+        display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px;
+        background: rgba(24,17,13,0.6); backdrop-filter: none;
       }
-      .hud-row, #rank-row { grid-column: 1 / -1; }
-      .hud-row { align-items: center; }
-      .hud-row > div:first-child { display: flex; align-items: baseline; gap: 8px; white-space: nowrap; }
-      #hud-title { font-size: 12px; }
-      #owner-status { font-size: 11px; margin-top: 0; }
-      .pill { padding: 6px 9px; }
-      .bar { grid-template-columns: auto 1fr auto; gap: 5px; margin-top: 4px; font-size: 10.5px; }
-      .bar-track { height: 7px; }
-      #rank-row { margin-top: 3px; font-size: 10px; }
-      #quests { left: calc(8px + var(--sl)); top: 86px; }
+      .hud-row > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 7px; min-width: 0; }
+      #hud-title { font-size: 12px; white-space: nowrap; }
+      #owner-status { font-size: 11px; margin-top: 0; white-space: nowrap; }
+      .pill { padding: 7px 9px; min-width: 34px; white-space: nowrap; }
+      .pills { flex: none; }
+      .bar { display: flex; gap: 4px; margin-top: 0; font-size: 10.5px; }
+      .bar-k i, .bar-num i, #rank-num i, #rank-title { display: none; }
+      .mini { display: inline; }
+      .bar-track { width: 34px; height: 7px; }
+      #rank-row { margin-top: 0; font-size: 10px; gap: 4px; }
+      .rank-track { flex: none; width: 30px; }
+      /* 這幾樣都排在數值列正下方，數值列多高由程式量 */
+      #status-bar { top: calc(var(--hud-b, 40px) + 6px); }
+      #toast-box { top: calc(var(--hud-b, 40px) + 42px); }
+      #quests { top: calc(var(--hud-b, 40px) + 6px); left: calc(6px + var(--sl)); }
       .quest { font-size: 11px; padding: 4px 8px; }
-      #status-bar { top: 84px; }
-      #toast-box { top: 114px; }
+    }
+
+    /* ---------- 手機直幅：數值兩排佔滿寬度，任務移到搖桿上方，按鈕避開底部橫條 ---------- */
+    @media (max-width: 720px) and (orientation: portrait) {
+      #hud { right: calc(6px + var(--sr)); }
+      .hud-row { flex: 1 0 100%; align-items: center; }
+      .pill i { display: none; }
+      .bar { flex: 1; }
+      .bar-track { flex: 1; width: auto; }
+      #quests { top: auto; bottom: calc(184px + var(--sb)); }
+      #move-pad { width: 50vw; height: 44vh; }
+      #joystick-zone { bottom: calc(40px + var(--sb)); width: 116px; height: 116px; }
+      #joystick-knob { width: 50px; height: 50px; margin: -25px 0 0 -25px; }
+      #action-cluster { bottom: calc(18px + var(--sb)); }
+      #fabs { bottom: calc(200px + var(--sb)); gap: 8px; }
+      .fab { min-height: 42px; padding: 0 13px; font-size: 12px; }
+      #dialog { bottom: calc(128px + var(--sb)); }
+    }
+
+    /* ---------- 手機橫幅：數值一條放左上，功能鍵獨立放右上，按鈕靠近兩手拇指 ---------- */
+    @media (orientation: landscape) and (max-height: 500px) {
+      #hud { max-width: calc(100vw - var(--sl) - var(--sr) - 176px); }
+      .hud-row { display: contents; }
+      #hud { gap: 3px 8px; }
+      #hud-title i, .pill i, .rank-track { display: none; }
+      .bar-track { width: 30px; }
+      .pills { position: fixed; top: calc(6px + var(--st)); right: calc(8px + var(--sr)); z-index: 21; }
+      .pill { background: rgba(24,17,13,0.62); border: 1px solid rgba(216,179,106,0.3); }
       #banner { top: 30%; padding: 8px 10px; }
       #banner-main { font-size: 28px; }
       #hint-bar { display: none; }
@@ -261,6 +314,8 @@
 
       #dialog { bottom: calc(18px + var(--sb)); width: min(56vw, 470px); padding: 18px 18px 10px; }
       #dlg-text { font-size: 17px; }
+      #oracle { top: 22%; padding: 8px 12px; }
+      .m-opt { padding: 5px; margin-top: 6px; font-size: 13px; }
       #modal { padding: 10px; }
       #modal-body { max-width: 640px; max-height: 94vh; padding: 14px 18px; }
     }
@@ -276,19 +331,19 @@
   <div id="hud">
     <div class="hud-row">
       <div>
-        <div id="hud-title">🏮 <span id="room-now">餐廳廚房</span> · <span id="clock-now">週一 08:10</span></div>
+        <div id="hud-title"><i>🏮 </i><span id="room-now">餐廳廚房</span> · <span id="clock-now">週一 08:10</span></div>
         <div id="owner-status">👀 主人醒著</div>
       </div>
       <div class="pills">
-        <button id="btn-codex" class="pill">📖 手札</button>
+        <button id="btn-codex" class="pill">📖<i> 手札</i></button>
         <button id="btn-skip" class="pill" title="快轉 2 小時">⏭️</button>
         <button id="btn-sfx" class="pill">🔊</button>
         <button id="btn-full" class="pill" title="全螢幕">⛶</button>
       </div>
     </div>
-    <div class="bar" id="bar-mana"><span class="bar-k">⚡神力</span><div class="bar-track"><div class="bar-fill" id="bar-mana-fill"></div></div><span class="bar-num" id="bar-mana-num"></span></div>
-    <div class="bar" id="bar-incense"><span class="bar-k">🕯️香火</span><div class="bar-track"><div class="bar-fill" id="bar-incense-fill"></div></div><span class="bar-num" id="bar-incense-num"></span></div>
-    <div class="bar" id="bar-haunt"><span class="bar-k">👻鬧鬼</span><div class="bar-track"><div class="bar-fill" id="bar-haunt-fill"></div></div><span class="bar-num" id="bar-haunt-num"></span></div>
+    <div class="bar" id="bar-mana"><span class="bar-k">⚡<i>神力</i></span><div class="bar-track"><div class="bar-fill" id="bar-mana-fill"></div></div><span class="bar-num" id="bar-mana-num"></span></div>
+    <div class="bar" id="bar-incense"><span class="bar-k">🕯️<i>香火</i></span><div class="bar-track"><div class="bar-fill" id="bar-incense-fill"></div></div><span class="bar-num" id="bar-incense-num"></span></div>
+    <div class="bar" id="bar-haunt"><span class="bar-k">👻<i>鬧鬼</i></span><div class="bar-track"><div class="bar-fill" id="bar-haunt-fill"></div></div><span class="bar-num" id="bar-haunt-num"></span></div>
     <div id="rank-row"><span id="rank-title"></span><div class="rank-track"><div id="rank-fill"></div></div><span id="rank-num"></span></div>
   </div>
   <div id="quests"></div>
@@ -297,6 +352,7 @@
   <div id="banner"><div id="banner-main"></div><div id="banner-sub"></div></div>
   <div id="status-bar"></div>
 
+  <div id="move-pad"></div>
   <div id="joystick-zone"><div id="joystick-knob"></div></div>
 
   <div id="action-cluster">
@@ -317,6 +373,14 @@
     <div id="dlg-name"></div>
     <div id="dlg-text"></div>
     <div id="dlg-foot"><span id="dlg-page"></span><span id="dlg-next">點一下繼續 ▼</span></div>
+  </div>
+  <div id="oracle">
+    <div id="oracle-q"></div>
+    <div id="oracle-bar"><div id="oracle-fill"></div></div>
+    <div id="oracle-btns">
+      <button id="oracle-yes">🌗 聖筊<small>可以</small></button>
+      <button id="oracle-no">🌑 陰筊<small>不行</small></button>
+    </div>
   </div>
   <div id="toast-box"></div>
   <div id="modal"><div id="modal-body"></div></div>

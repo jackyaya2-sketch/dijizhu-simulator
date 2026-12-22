@@ -1,0 +1,315 @@
+// 民俗內容：擲筊、托夢、供品規矩、節日、動工補拜、身世、灶神與春聯、換屋主。
+// 其他模組透過 core.js 的 hooks 呼叫這裡，避免互相 import。
+import { THREE, state, SFX, pick, addHaunt, addIncense, addMerit, spendMana, hooks, ownerSees, PROFILES } from './core.js';
+import { scene, POI, interactables, registerProp, removeProp, roomName, insideHouse } from './world.js';
+import { toast, banner, dialog, flash, choose, updateHUD } from './ui.js';
+import { owner, say, ownerGoTo, ownerAt, resetOwner, spawnVisitor } from './visitors.js';
+import { MEMORIES } from './people.js';
+
+const $ = id => document.getElementById(id);
+const L = state.lore;
+const mat = c => new THREE.MeshToonMaterial({ color: c });
+
+// ====================================================================
+// 擲筊：主人問、你答。聖筊＝可以，陰筊＝不行，10 秒不答＝笑筊
+// ====================================================================
+function closeOracle() { L.oracle = null; $('oracle').className = ''; }
+hooks.oracle = o => {
+  if (L.oracle || !ownerSees() || state.tao.active) return false;
+  L.oracle = { ...o, t: 10 };
+  $('oracle-q').textContent = o.q;
+  $('oracle').className = 'show';
+  SFX.clatter(); setTimeout(SFX.clatter, 220);
+  say(owner, o.ask || '地基主啊，請給我一個筊…');
+  return true;
+};
+function answer(kind) {
+  const o = L.oracle;
+  if (!o) return;
+  closeOracle();
+  SFX.clatter();
+  toast(kind === 'yes' ? '🌗 聖筊：一正一反' : kind === 'no' ? '🌑 陰筊：兩面都蓋著' : '😄 笑筊：兩面朝上，主人看不懂');
+  if (o[kind]) o[kind]();
+}
+const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
+tap($('oracle-yes'), () => answer('yes'));
+tap($('oracle-no'), () => answer('no'));
+
+// 供品規矩「不能拜太久」：主人會到矮桌前問你吃飽沒
+function askMeal() {
+  const ok = hooks.oracle({
+    q: '主人問：地基主，吃飽了嗎？可以收供品了嗎？', ask: '地基主，吃飽了嗎？',
+    yes() {
+      L.askedMeal = true;
+      if (state.worshipReady) {
+        state.worshipReady = false;
+        toast('🍱 供品被收走了，你今天還沒吃到…');
+      } else {
+        addIncense(3);
+        toast('🍱 主人收了供品，拜得剛剛好（香火+3）');
+      }
+      say(owner, '好，那我收了。');
+    },
+    no() {
+      say(owner, '還沒啊？那我晚點再問。');
+      if (++L.mealAsk >= 2) {
+        L.askedMeal = true;
+        toast('🥢 供品擺太久，味道引來了餓鬼');
+        if (!state.visitors.some(v => v.type === 'hungry')) spawnVisitor('hungry');
+      } else L.mealT = 20;
+    },
+    none() { say(owner, '笑筊…等一下再擲。'); L.mealT = 30; },
+  });
+  if (!ok) L.mealT = 40;
+}
+
+// ====================================================================
+// 托夢：主人睡著時說一句話，一晚一次
+// ====================================================================
+function dream(msg, fn) {
+  if (!spendMana(15)) return;
+  L.dreamUsed = true;
+  fn();
+  SFX.ascend(); flash('rgba(129,140,248,0.4)');
+  toast(`🌙 ${msg}`);
+}
+export function openDream() {
+  if (!owner.lying) return false;
+  if (L.dreamUsed) { toast('🌙 今天已經托過夢了'); return true; }
+  choose('🌙 托夢', '走進主人的夢裡，說一句話。一天一次，耗神力 15。', [
+    { label: '「別怕，是我在顧家。」', sub: '鬧鬼 −8', fn: () => dream('主人夢見矮矮的身影替他關門，安心多了（鬧鬼-8）', () => addHaunt(-8)) },
+    { label: '「記得拜拜。」', sub: '香火 +6，明天一定有雞腿便當', fn: () => dream('主人夢見有人敲他的碗（香火+6）', () => { addIncense(6); L.offerSure = true; }) },
+    { label: '「小心門戶。」', sub: '明天一整天，小偷、詐騙、仇家少一半', fn: () => dream('主人夢見大門沒鎖，嚇出一身汗', () => { L.guard = 2; }) },
+    { label: '算了', fn: null },
+  ]);
+  return true;
+}
+
+// ====================================================================
+// 節日：每三天一個，改變誰會上門
+// ====================================================================
+const FESTS = [
+  { name: '清明', sub: '祖先回家看子孫，記得行禮', w: { ancestor: 6 } },
+  { name: '端午', sub: '門口掛了艾草，邪祟不敢靠近', w: { evil: 0.2, imp: 0.2, water: 0.2, fake: 0.3 } },
+  { name: '中元', sub: '鬼門開，好兄弟一批一批來，大供品也引來餓鬼', w: { wander: 3, hungry: 4, evil: 1.5, water: 1.5, reaper: 2 }, maxV: 5, spawnK: 0.6, big: true },
+  { name: '中秋', sub: '親友來烤肉，家裡熱鬧　香火 +5', w: { friend: 3, kid: 3, medium: 2 }, big: true, incense: 5 },
+  { name: '除夕', sub: '主人貼了春聯，三天內邪祟少一半；親友來圍爐', w: { friend: 3, kid: 2 }, big: true, couplets: 3 },
+];
+const SPOOKS = ['evil', 'imp', 'fake', 'water'], CROOKS = ['thief', 'scammer', 'charlatan', 'hexer'];
+hooks.weight = type => {
+  let k = 1;
+  const f = L.festival;
+  if (f && f.w[type]) k *= f.w[type];
+  if (L.outward && (type === 'wander' || type === 'hungry')) k *= 2.5;
+  if (L.couplets > 0 && SPOOKS.includes(type)) k *= 0.5;
+  if (L.charm && type === 'evil') k *= 3;
+  if (L.guard > 0 && CROOKS.includes(type)) k *= 0.5;
+  if (L.profile === 'family' && (type === 'friend' || type === 'kid')) k *= 2;
+  return k;
+};
+// 春聯：貼在大門外兩側
+const couplets = [];
+for (const dx of [-1.05, 1.05]) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(0.24, 1.5, 0.02), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+  m.position.set(9 + dx, 1.6, -9.15);
+  m.visible = false;
+  scene.add(m);
+  couplets.push(m);
+}
+
+// 每天清晨（結算視窗跳出來之前）更新當天的狀態
+let morning = [];
+export function loreDawn() {
+  morning = [];
+  L.dreamUsed = false; L.askedMeal = false; L.mealAsk = 0; L.mealT = 45; L.stoveLeft = 3;
+  if (L.guard > 0) L.guard--;
+  if (L.couplets > 0) L.couplets--;
+  const f = state.dayCount % 3 === 0 ? FESTS[(state.dayCount / 3 - 1) % FESTS.length] : null;
+  L.festival = f;
+  L.maxV = f?.maxV || 3;
+  L.spawnK = f?.spawnK || 1;
+  if (f) {
+    if (f.incense) addIncense(f.incense);
+    if (f.couplets) L.couplets = f.couplets;
+    morning.push(() => banner(`今天是${f.name}`, 'holy', f.sub));
+  }
+  for (const m of couplets) m.visible = L.couplets > 0;
+  // 供品：節日是大供品；平常多半是雞腿便當，偶爾主人偷懶
+  const student = L.profile === 'student';
+  L.offered = L.offerSure || !!f || !student || Math.random() < 0.4;
+  if (f?.big) L.offering = { name: '三牲大供品', k: 1.6 };
+  else if (L.offerSure || Math.random() < 0.65) L.offering = { name: '雞腿便當', k: 1 };
+  else L.offering = pick([{ name: '白飯配青菜', k: 0.6 }, { name: '切塊的雞腿', k: 0.5, note: '雞腿不能切塊啊…' }]);
+  L.offerSure = false;
+  state.worshipReady = L.offered;
+  if (!L.offered) morning.push(() => toast('🍱 這位屋主今天沒準備供品'));
+  // 朝門外拜：把外頭的孤魂都請進來了
+  L.outward = !f && L.offered && Math.random() < 0.2;
+  if (L.outward) morning.push(() => toast('🚪 主人今天朝門外拜，外頭的孤魂都被請來了'));
+  if (L.charm) {
+    addHaunt(5); addIncense(-2);
+    morning.push(() => toast('🧧 床底的符包還在，主人整晚沒睡好（鬧鬼+5　香火-2）'));
+  }
+}
+// 結算視窗關掉之後才跳出當天的提示
+export function loreMorning() { for (const fn of morning) fn(); morning = []; }
+
+// ====================================================================
+// 符包：下符的仇家塞在床底，要拿到屋外丟掉
+// ====================================================================
+hooks.charm = pos => {
+  if (L.charm) return;
+  const g = new THREE.Group();
+  g.position.set(pos.x + 0.35, 0.07, pos.z + 0.3);
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.14), new THREE.MeshBasicMaterial({ color: 0xb91c1c })));
+  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
+  knot.position.y = 0.06;
+  g.add(knot);
+  scene.add(g);
+  L.charm = registerProp(g, '🧧 符包', 0.07, 'charm');
+};
+hooks.charmOut = prop => {
+  prop.state = 'gone';
+  removeProp(prop);
+  L.charm = null;
+  addMerit(8);
+  SFX.ward(); flash('rgba(52,211,153,0.4)');
+  toast('🧧 符包丟出屋外，化成一縷黑煙（功德+8）');
+};
+
+// ====================================================================
+// 動工沒先拜：用電燈或電視提醒主人
+// ====================================================================
+hooks.reno = v => {
+  L.remind = { v, done: false };
+  banner('動工沒先拜地基主', 'neutral', '開關別間房的電燈或電視提醒主人，別嚇到工人');
+};
+hooks.remind = () => {
+  const r = L.remind;
+  if (!r || r.done) return false;
+  r.done = true;
+  say(owner, '啊！動工忘了先拜地基主！');
+  ownerGoTo('altar', 14);
+  addIncense(12); addMerit(4);
+  SFX.good();
+  toast('🙏 主人趕緊到矮桌前補拜（香火+12　功德+4）');
+  return true;
+};
+hooks.renoEnd = () => {
+  if (L.remind && !L.remind.done) { addIncense(-4); toast('🔨 沒打招呼就動工完了（香火-4）'); }
+  L.remind = null;
+};
+
+// ====================================================================
+// 身世：每升一階，屋裡出現一件舊物
+// ====================================================================
+const mems = [];
+hooks.rankUp = rank => {
+  const i = rank - 1, m = MEMORIES[i];
+  if (!m || mems[i]) return;
+  const g = new THREE.Group();
+  g.position.set(m.at[0], 0.1, m.at[1]);
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.22), mat(0xfef3c7)));
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.35, depthWrite: false }));
+  g.add(glow);
+  g.add(new THREE.PointLight(0xfde047, 0.8, 4, 1.5));
+  scene.add(g);
+  const entry = { kind: 'memento', obj: g, name: m.name, r: 2.2, mem: i };
+  interactables.push(entry);
+  mems[i] = { g, glow, entry };
+  setTimeout(() => toast(`✨ ${roomName(m.at[0], m.at[1])}有東西在發光，好像是很久以前的舊物`), 2600);
+};
+export function readMemento(e) {
+  const i = e.mem, m = MEMORIES[i];
+  dialog.open(m.name, m.lines, () => {
+    scene.remove(mems[i].g);
+    const k = interactables.indexOf(e);
+    if (k >= 0) interactables.splice(k, 1);
+    L.memories.push(i);
+    addMerit(5);
+    if (i === MEMORIES.length - 1) banner('想起來了', 'holy', '你守的，一直是自己的家');
+    else toast('📖 想起了一點事（功德+5），手札的「身世」更新了');
+  });
+}
+
+// ====================================================================
+// 灶神：貼在瓦斯爐上方，記一家功過，也看得到屋裡有幾位不是人
+// ====================================================================
+{
+  const c = document.createElement('canvas');
+  c.width = 96; c.height = 128;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, 0, 96, 128);
+  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, 86, 118);
+  ctx.fillStyle = '#fde68a'; ctx.font = 'bold 46px serif'; ctx.textAlign = 'center';
+  ctx.fillText('灶', 48, 56); ctx.fillText('君', 48, 108);
+  const paper = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.02), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+  paper.position.set(-2.2, 1.5, 8.85);
+  scene.add(paper);
+  interactables.push({ kind: 'stove', obj: paper, name: '灶神', r: 2.6 });
+}
+export function askStove() {
+  if (L.stoveLeft <= 0) { toast('灶神：今天問夠了，自己看。'); return; }
+  L.stoveLeft--;
+  const d = state.daily;
+  const n = state.visitors.filter(v => v.cls === 'spirit' && !v.gone && insideHouse(v.mesh.position.x, v.mesh.position.z)).length;
+  dialog.open('灶神', [
+    `今日功 ${d.right + d.wishes}、過 ${d.wrong}，我都記著。`,
+    n ? `屋裡現在有 ${n} 位不是人。是誰，你自己看。` : '屋裡現在沒有別的靈體。',
+    L.charm ? '主臥床底有髒東西，快拿到屋外丟掉。' : `今天還能問我 ${L.stoveLeft} 次。`,
+  ]);
+}
+
+// ====================================================================
+// 換屋主：主人搬走後換新住戶，第三任再搬走才結束
+// ====================================================================
+const NEXT = { 2: () => pick(['night', 'family']), 3: () => 'student' };
+const SHIRT = { night: 0x7c3aed, family: 0x16a34a, student: 0xf97316 };
+hooks.moveOut = () => {
+  if (L.ownerNo >= 3) { hooks.gameOver('haunt'); return; }
+  L.ownerNo++;
+  L.profile = NEXT[L.ownerNo]();
+  const pf = PROFILES[L.profile];
+  state.movingOut = false;
+  state.haunt = 20;
+  state.incense = 50;   // 入厝有拜地基主
+  state.tao.pending = null; state.tao.done = { 1: true };
+  L.remind = null; L.askedMeal = true;
+  if (L.oracle) closeOracle();
+  resetOwner(SHIRT[L.profile]);
+  updateHUD();
+  dialog.open('換屋主', [
+    '前屋主搬走了。',
+    '街坊開始說這間屋子不太乾淨。',
+    `新住戶是${pf.name}。${pf.note}`,
+    L.ownerNo === 3 ? '這是第三任。他再搬走，這裡就成了凶宅。' : '入厝那天，他拜了地基主。',
+  ], () => banner(`第 ${L.ownerNo} 任屋主・${pf.name}`, 'neutral', '鬧鬼 20　香火 50　重新開始'));
+};
+
+// ====================================================================
+// 每幀與每秒
+// ====================================================================
+export function loreTick(dt) {
+  const o = L.oracle;
+  if (o) {
+    o.t -= dt;
+    $('oracle-fill').style.width = `${Math.max(0, o.t * 10)}%`;
+    if (o.who && (o.who.gone || o.who.fleeing)) closeOracle();
+    else if (!ownerSees()) closeOracle();
+    else if (o.t <= 0) answer('none');
+  }
+  for (const m of mems) if (m && m.g.parent) m.glow.scale.setScalar(1 + Math.sin(performance.now() / 300) * 0.2);
+}
+export function loreSecond() {
+  if (L.remind && L.remind.v.gone) L.remind = null;
+  // 主人醒著在家一陣子後，會到矮桌前擲筊問你吃飽沒
+  if (L.askedMeal || !L.offered || L.oracle || state.tao.active || state.movingOut || !ownerSees()) return;
+  if (L.mealT > 0) { L.mealT--; return; }
+  if (!L.mealGo) { L.mealGo = ownerGoTo('altar', 18); L.mealWait = 14; return; }
+  if (ownerAt('altar')) { L.mealGo = false; askMeal(); }
+  else if (--L.mealWait <= 0) { L.mealGo = false; L.mealT = 20; }   // 沒走到（被別的事打斷），等一下再試
+}
+L.offered = true; L.mealT = 60; L.mealAsk = 0;
+
+// 測試用
+window.__lore = { dawn: loreDawn, morning: loreMorning, rankUp: r => hooks.rankUp(r), FESTS, askMeal };

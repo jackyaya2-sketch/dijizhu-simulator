@@ -1,6 +1,6 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
-import { state, RANKS, SFX, hooks, clockText, audio } from './core.js';
-import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE } from './people.js';
+import { state, RANKS, SFX, hooks, clockText, audio, PROFILES } from './core.js';
+import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE, LORE_GUIDE, MEMORIES } from './people.js';
 
 const $ = id => document.getElementById(id);
 
@@ -47,10 +47,10 @@ const OWNER_TEXT = {
 };
 function setBar(id, v, max, text) {
   $(id + '-fill').style.width = `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
-  $(id + '-num').textContent = text;
+  $(id + '-num').innerHTML = text;
 }
 export function updateHUD() {
-  setBar('bar-mana', state.mana, state.maxMana, `${Math.round(state.mana)}/${state.maxMana}`);
+  setBar('bar-mana', state.mana, state.maxMana, `${Math.round(state.mana)}<i>/${state.maxMana}</i>`);   // <i> 的部分手機上不顯示
   setBar('bar-incense', state.incense, 100, `${Math.round(state.incense)}`);
   setBar('bar-haunt', state.haunt, 100, `${Math.round(state.haunt)}%`);
   $('bar-haunt').classList.toggle('danger', state.haunt >= 75);
@@ -59,15 +59,15 @@ export function updateHUD() {
   const key = state.movingOut ? 'moving' : (!state.owner.home ? 'away' : state.owner.status);
   const [txt, colr] = OWNER_TEXT[key] || OWNER_TEXT.away;
   const os = $('owner-status');
-  os.textContent = txt; os.style.color = colr;
+  os.textContent = txt + (state.lore.festival ? ` 🏮${state.lore.festival.name}` : ''); os.style.color = colr;
   const cur = RANKS[state.rank], next = RANKS[state.rank + 1];
   $('rank-title').textContent = cur.title;
   if (next) {
     $('rank-fill').style.width = `${Math.min(100, ((state.merit - cur.at) / (next.at - cur.at)) * 100)}%`;
-    $('rank-num').textContent = `功德 ${Math.round(state.merit)}/${next.at}`;
+    $('rank-num').innerHTML = `<i>功德 </i><span class="mini">📿</span>${Math.round(state.merit)}/${next.at}`;
   } else {
     $('rank-fill').style.width = '100%';
-    $('rank-num').textContent = `功德 ${Math.round(state.merit)}`;
+    $('rank-num').innerHTML = `<i>功德 </i><span class="mini">📿</span>${Math.round(state.merit)}`;
   }
   $('btn-sfx').textContent = audio.on ? '🔊' : '🔇';
   $('vignette').classList.toggle('phasing', state.phasing);
@@ -76,6 +76,14 @@ export function updateHUD() {
   pb.textContent = state.phasing ? '👻 穿牆中' : '👻 穿牆 3/秒';
   const sb = $('btn-sprint');
   sb.classList.toggle('on', state.sprinting);
+}
+// 數值列多高會隨螢幕變（手機上會換行），底下的提示都跟著它排
+{
+  const hud = $('hud');
+  const sync = () => document.documentElement.style.setProperty('--hud-b', `${hud.offsetTop + hud.offsetHeight}px`);
+  new ResizeObserver(sync).observe(hud);
+  window.addEventListener('resize', sync);
+  sync();
 }
 export function setRoom(name) { $('room-now').textContent = name; }
 
@@ -197,7 +205,24 @@ function openModal(html, onClose = null) {
   if (btn) btn.onclick = () => { m.className = ''; state.paused = false; if (onClose) onClose(); };
 }
 
-const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗', ancestor: '靈・祖先', reaper: '靈・官差', imp: '靈・惡靈' };
+// 幾個選項挑一個（托夢用）。選完才繼續遊戲
+export function choose(title, note, options) {
+  let html = `<div class="m-title">${title}</div><div class="m-note">${note}</div>`;
+  options.forEach((o, i) => { html += `<button class="m-btn m-opt" data-i="${i}">${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`; });
+  $('modal-body').innerHTML = html;
+  $('modal').className = 'show';
+  state.paused = true;
+  $('modal-body').querySelectorAll('[data-i]').forEach(b => {
+    b.onclick = () => {
+      $('modal').className = ''; state.paused = false;
+      const fn = options[+b.dataset.i].fn;
+      if (fn) fn();
+    };
+  });
+}
+
+const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗', ancestor: '靈・祖先', reaper: '靈・官差', imp: '靈・惡靈',
+  water: '靈・惡靈', hungry: '靈・餓鬼', peer: '靈・同行', fake: '靈・邪祟' };
 export function openCodex() {
   let html = '<div class="m-title">📖 地基主手札</div><div class="m-sec">怎麼分辨</div><ul class="m-list">';
   for (const g of GUIDE) html += `<li>${g}</li>`;
@@ -205,6 +230,12 @@ export function openCodex() {
   for (const [k, v] of STAT_GUIDE) html += `<li><b>${k}</b>：${v}</li>`;
   html += '</ul><div class="m-sec">道士</div><ul class="m-list">';
   for (const g of TAO_GUIDE) html += `<li>${g}</li>`;
+  html += '</ul><div class="m-sec">民俗</div><ul class="m-list">';
+  for (const g of LORE_GUIDE) html += `<li>${g}</li>`;
+  const pf = PROFILES[state.lore.profile];
+  html += `</ul><div class="m-sec">屋主</div><ul class="m-list"><li>第 ${state.lore.ownerNo} 任・<b>${pf.name}</b>：${pf.note}</li></ul>`;
+  html += '<div class="m-sec">身世</div><ul class="m-list">';
+  MEMORIES.forEach((m, i) => { html += `<li>${state.lore.memories.includes(i) ? `<b>${m.name}</b>　${m.gist}` : `？？？（升到「${RANKS[i + 1].title}」後出現）`}</li>`; });
   html += '</ul><div class="m-sec">位階</div><ul class="m-list">';
   RANKS.forEach((r, i) => {
     html += `<li>${i === state.rank ? '<b>▶ ' : ''}${r.title}${i === state.rank ? '</b>' : ''}　功德 ${r.at}${i ? `　神力上限 ${100 + i * 20}、揮拳 ${25 + i * 5}` : ''}</li>`;
@@ -223,15 +254,17 @@ export function openCodex() {
 export function showSummary(onClose) {
   const d = state.daily;
   const grade = d.wrong === 0 && d.right + d.wishes >= 3 ? '明察秋毫' : (d.right + d.wishes > d.wrong ? '盡忠職守' : '有待加強');
+  const word = { 明察秋毫: '這一筆，我會往上呈報。', 盡忠職守: '功比過多，記你一筆好的。', 有待加強: '看清楚再出手，我都記著。' }[grade];
+  const lo = state.lore;
   openModal(
-    `<div class="m-title">🌅 第 ${state.dayCount - 1} 天結算</div>` +
+    `<div class="m-title">📜 灶神的功過簿・第 ${state.dayCount - 1} 天</div>` +
     `<div class="m-grade">${grade}</div>` +
     `<div class="m-grid">` +
     `<div><b>${d.right}</b><span>看對了</span></div>` +
     `<div><b>${d.wrong}</b><span>看走眼</span></div>` +
     `<div><b>${d.wishes}</b><span>完成心願</span></div>` +
     `<div><b>${d.merit >= 0 ? '+' : ''}${Math.round(d.merit)}</b><span>功德</span></div>` +
-    `</div><div class="m-note">供品已重新擺上，香火 ${Math.round(state.incense)}。</div>` +
+    `</div><div class="m-note">灶神：「${word}」<br>${lo.offered ? `今日供品：${lo.offering.name}` : '今天沒有供品'}　香火 ${Math.round(state.incense)}</div>` +
     `<button class="m-btn" data-close>新的一天</button>`, onClose);
 }
 
@@ -239,12 +272,13 @@ export function showGameOver(kind) {
   state.gameOver = true;
   const text = kind === 'incense'
     ? ['🕯️', '香火斷絕', '主人不再相信家裡有地基主，矮桌被收進了儲藏室。']
-    : ['🏚️', '主人搬走了', '鬧鬼的傳聞傳遍街坊，主人提著行李走出大門，再也沒有回來。'];
+    : ['🏚️', '這裡成了凶宅', '三任屋主都被嚇走，再也沒有人敢住進來。'];
   $('modal-body').innerHTML =
     `<div class="m-emoji">${text[0]}</div><div class="m-title bad">${text[1]}</div>` +
     `<div class="m-note">${text[2]}</div>` +
     `<div class="m-grid"><div><b>${state.dayCount}</b><span>守護天數</span></div>` +
     `<div><b>${RANKS[state.rank].title}</b><span>位階</span></div>` +
+    `<div><b>${state.lore.ownerNo}</b><span>歷任屋主</span></div>` +
     `<div><b>${Math.round(state.merit)}</b><span>功德</span></div></div>` +
     `<button class="m-btn bad" onclick="location.reload()">重新開始</button>`;
   $('modal').className = 'show';

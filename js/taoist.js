@@ -200,10 +200,13 @@ function reactSpirits(t) {
     } else if (v.side === 'flag') {
       t.mode = 'bow'; t.holdT = 0.1;
       say(t, '冤有頭債有主，這我管不了。');
-    } else if (v.side === 'wander') {
+    } else if (v.side === 'peer') {
+      say(t, '咦，隔壁的？這裡不是你家，請回。');
+      banish(v, '好啦好啦。');
+    } else if (v.side === 'wander' || v.side === 'hungry') {
       say(t, '塵歸塵，土歸土，去！');
       banish(v, '我走、我走…');
-      toast('🧂 道士把孤魂趕走了，他的心願來不及完成');
+      if (v.side === 'wander') toast('🧂 道士把孤魂趕走了，他的心願來不及完成');
     } else {
       t.mode = 'fight'; t.holdT = 4; t.foe = v;
       say(t, '孽障，看劍！');
@@ -407,7 +410,7 @@ function updateSmoke(dt, time) {
   }
   // 屋裡的孤魂、惡靈、小鬼都會被燻走
   for (const v of state.visitors) {
-    if (!['wander', 'evil', 'imp'].includes(v.side) || v.expelled || v.gone || v.ascend > 0) continue;
+    if (!['wander', 'evil', 'imp', 'water', 'hungry', 'fake'].includes(v.side) || v.expelled || v.gone || v.ascend > 0) continue;
     const q = v.mesh.position;
     if (insideHouse(q.x, q.z) && dist2(q.x, q.z, e.x, e.z) < tao.smokeR) banish(v, '咳、咳…');
   }

@@ -68,7 +68,12 @@ export const SFX = {
 };
 
 // ---------- UI 掛鉤（由 ui.js 填入，避免循環相依） ----------
-export const hooks = { toast() {}, banner() {}, hud() {}, flash() {}, gameOver() {}, noise() {} };
+export const hooks = {
+  toast() {}, banner() {}, hud() {}, flash() {}, gameOver() {}, noise() {},
+  // 以下由 lore.js 填入：升階、補拜提醒、擲筊、主人搬走、出場權重
+  rankUp() {}, remind() { return false; }, oracle() { return false; }, moveOut() { hooks.gameOver('haunt'); }, weight() { return 1; },
+  charm() {}, charmOut() {}, reno() {}, renoEnd() {},
+};
 
 // ---------- 位階：功德累積升階，每階強化能力 ----------
 export const RANKS = [
@@ -106,6 +111,13 @@ export const state = {
   tao: { pending: null, active: 0, done: {}, sealed: false, watched: false, smokeT: 0, smokeR: 0 },
   hiding: null, stunT: 0, moving: false,
 
+  // 民俗內容：節日、春聯、符包、補拜提醒、托夢、身世、歷任屋主、供品、擲筊
+  lore: {
+    festival: null, couplets: 0, charm: null, remind: null, dreamUsed: false, guard: false,
+    memories: [], ownerNo: 1, profile: 'office', offering: { name: '雞腿便當', k: 1 },
+    oracle: null, askedMeal: false, stoveLeft: 3, maxV: 3, spawnK: 1,
+  },
+
   shakeTime: 0, lastBumpAt: 0,
   movingOut: false, gameOver: false, paused: false,
 };
@@ -124,7 +136,15 @@ export function spendMana(n) {
   hooks.hud();
   return true;
 }
+// 各任屋主的作息與膽量
+export const PROFILES = {
+  office: { name: '上班族', hauntK: 1, note: '白天上班，晚上十一點睡。' },
+  night: { name: '夜貓族', hauntK: 1, note: '白天睡覺，整夜醒著。半夜做什麼他都看得到。' },
+  family: { name: '小家庭', hauntK: 1.25, note: '在家時間長、膽子小，親友和小孩常來。' },
+  student: { name: '租屋學生', hauntK: 0.7, note: '不太信邪，但也不太拜拜，香火要自己想辦法。' },
+};
 export function addHaunt(n) {
+  if (n > 0) n *= PROFILES[state.lore.profile].hauntK;
   state.haunt = clamp(state.haunt + n, 0, 100);
   hooks.hud();
 }
@@ -142,6 +162,7 @@ export function addMerit(n) {
     state.mana = state.maxMana;
     SFX.holy();
     hooks.banner(`升階・${RANKS[state.rank].title}`, 'good', '神力上限 +20　揮拳更強');
+    hooks.rankUp(state.rank);
   }
   hooks.hud();
 }
@@ -149,6 +170,7 @@ export const ownerSees = () => state.owner.home && state.owner.status === 'awake
 // 只有主人在家且醒著，靈異現象才會被察覺而增加鬧鬼
 export function hauntIfSeen(n) {
   if (!ownerSees()) return 0;
+  if (hooks.remind()) return 0;   // 動工沒先拜：這次怪事被主人當成地基主的提醒
   addHaunt(n);
   return n;
 }
@@ -160,7 +182,28 @@ export function clockText() {
   return `${WEEKDAYS[state.dayIdx]} ${hh}:${mm}`;
 }
 export function ownerSchedule() {
-  const m = state.minutes;
+  const m = state.minutes, pf = state.lore.profile;
+  if (pf === 'night') {
+    if (m < 5 * 60) return { status: 'awake', spot: 'desk' };
+    if (m < 13 * 60) return { status: 'asleep', spot: 'bed' };
+    if (m < 15 * 60) return { status: 'awake', spot: 'dining' };
+    if (m < 21 * 60) return { status: 'away', spot: null };
+    return { status: 'awake', spot: 'sofa' };
+  }
+  if (pf === 'family') {
+    if (m < 7 * 60) return { status: 'asleep', spot: 'bed' };
+    if (m < 9 * 60) return { status: 'awake', spot: 'dining' };
+    if (m < 15 * 60) return { status: 'away', spot: null };
+    if (m < 22 * 60) return { status: 'awake', spot: 'sofa' };
+    return { status: 'asleep', spot: 'bed' };
+  }
+  if (pf === 'student') {
+    if (m < 2 * 60) return { status: 'awake', spot: 'desk' };
+    if (m < 10 * 60) return { status: 'asleep', spot: 'bed' };
+    if (m < 12 * 60) return { status: 'awake', spot: 'dining' };
+    if (m < 17 * 60) return { status: 'away', spot: null };
+    return { status: 'awake', spot: 'desk' };
+  }
   if (state.dayIdx < 5) {
     if (m < 7 * 60) return { status: 'asleep', spot: 'bed' };
     if (m < 8 * 60 + 30) return { status: 'awake', spot: 'dining' };

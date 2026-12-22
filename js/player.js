@@ -10,6 +10,7 @@ import {
   talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, owner,
   punchShout, onMahjong, onRead, onClean, onPC, onTV,
 } from './visitors.js';
+import { openDream, readMemento, askStove } from './lore.js';
 
 const $ = id => document.getElementById(id);
 const avatar = buildPlayerAvatar();
@@ -34,6 +35,37 @@ joyZone.addEventListener('pointerdown', e => { joyId = e.pointerId; joyZone.setP
 joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
 joyZone.addEventListener('pointerup', e => { if (e.pointerId === joyId) resetJoy(); });
 joyZone.addEventListener('pointercancel', resetJoy);
+
+// 手機：左下這一塊任何地方按下去都能推，搖桿跳到手指底下；沒有拖動的短按照樣算點選
+const pad = $('move-pad');
+let padId = null, padX = 0, padY = 0, padT = 0, padMoved = false;
+function padEnd(e, tapOk) {
+  if (e.pointerId !== padId) return;
+  padId = null;
+  resetJoy();
+  joyZone.style.left = ''; joyZone.style.top = ''; joyZone.style.bottom = '';
+  if (tapOk && !padMoved && performance.now() - padT < 400) tapPick(e.clientX, e.clientY);
+}
+pad.addEventListener('pointerdown', e => {
+  if (dialog.active) { dialog.advance(); return; }
+  if (padId !== null) return;
+  padId = e.pointerId;
+  try { pad.setPointerCapture(e.pointerId); } catch { /* 有些瀏覽器不給抓，手指沒離開這一塊照樣能推 */ }
+  padX = e.clientX; padY = e.clientY; padT = performance.now(); padMoved = false;
+  // 頁面被放大時整個遊戲會反向縮小，所以先換算成版面座標
+  const b = document.body.getBoundingClientRect(), k = b.width / document.body.offsetWidth || 1;
+  const w = joyZone.offsetWidth, h = joyZone.offsetHeight;
+  const x = clamp((e.clientX - b.left) / k, w / 2 + 6, document.body.offsetWidth - w / 2 - 6);
+  const y = clamp((e.clientY - b.top) / k, h / 2 + 6, document.body.offsetHeight - h / 2 - 6);
+  joyZone.style.left = `${x - w / 2}px`; joyZone.style.top = `${y - h / 2}px`; joyZone.style.bottom = 'auto';
+});
+pad.addEventListener('pointermove', e => {
+  if (e.pointerId !== padId) return;
+  if (Math.hypot(e.clientX - padX, e.clientY - padY) > 10) padMoved = true;
+  updateJoy(e.clientX, e.clientY);
+});
+pad.addEventListener('pointerup', e => padEnd(e, true));
+pad.addEventListener('pointercancel', e => padEnd(e, false));
 
 const wrapEl = $('canvas-wrap');
 let lookId = null, lastX = 0, lastY = 0, downX = 0, downY = 0, downT = 0;
@@ -119,7 +151,7 @@ function resolveLanding(p) {
   if (p.hitChecked) return;
   p.hitChecked = true;
   SFX.clatter();
-  propLanded(p.mesh.position, p.infused);
+  propLanded(p.mesh.position, p.infused, p);
   p.infused = false;
 }
 function updateThrown(dt) {
@@ -255,16 +287,19 @@ function renderButtons() {
     else if (t.kind === 'book') { ic = '📖'; tx = `看書 ${state.readLeft}`; hint = '功德 +1、神力 +5；有活人在會看到書自己翻'; }
     else if (t.kind === 'dirt') { ic = '🧹'; tx = '要吸塵器'; cls = ''; hint = '先到後陽台拿吸塵器'; }
     else if (t.kind === 'hide') { ic = '🫥'; tx = '躲進去'; hint = '道士來的時候可以躲在這裡'; }
+    else if (t.kind === 'memento') { ic = '✨'; tx = '查看'; hint = '很久以前的舊物'; }
+    else if (t.kind === 'stove') { ic = '🔥'; tx = `請教 ${state.lore.stoveLeft}`; hint = '今天的功過，還有屋裡有幾位不是人'; }
     else if (t.kind === 'cat') { ic = '🐾'; tx = `摸貓 ${state.catLeft}`; hint = '牠盯著誰看，誰就不是活人'; }
     else if (t.kind === 'altar') {
       if (state.worshipReady) { ic = '🍗'; tx = '享用供品'; }
       else { ic = '💨'; tx = '吸收中'; cls = ''; }
-      hint = `站在旁邊自動吸香火，每秒神力 +${1 + Math.floor(state.incense / 40)}`;
+      hint = `${state.worshipReady ? `今日供品：${state.lore.offering.name}　` : ''}站在旁邊每秒神力 +${1 + Math.floor(state.incense / 40)}`;
       sIc = '🛡️'; sTx = '鎮煞 30';
     } else if (t.kind === 'owner') {
       const dv = dreamTarget();
       if (dv) { ic = '🌙'; tx = '託夢'; hint = owner.lying ? '走進他的夢裡化解舊債' : '要等主人睡著'; }
-      else { ic = '👀'; tx = '主人'; cls = ''; hint = state.owner.status === 'asleep' ? '睡得很熟' : '他看不見你'; }
+      else if (owner.lying) { ic = '🌙'; tx = '托夢 15'; cls = state.lore.dreamUsed ? '' : 'ready'; hint = state.lore.dreamUsed ? '今天已經托過夢了' : '走進他的夢裡說一句話，一天一次'; }
+      else { ic = '👀'; tx = '主人'; cls = ''; hint = '他看不見你'; }
     } else if (t.kind === 'visitor') {
       const v = t.visitor;
       // 不顯示身分，只看得到對方的反應
@@ -346,22 +381,28 @@ function primary() {
     toast('🌀 要拿吸塵器才能打掃，它在後陽台');
   } else if (t.kind === 'hide') {
     toggleHide(t);
+  } else if (t.kind === 'memento') {
+    readMemento(t);
+    target = null;
+  } else if (t.kind === 'stove') {
+    askStove();
   } else if (t.kind === 'cat') {
     petCat();
   } else if (t.kind === 'altar') {
     if (state.worshipReady) {
-      const gain = Math.round(20 + state.incense * 0.5);
+      const of = state.lore.offering;
+      const gain = Math.round((20 + state.incense * 0.5) * of.k);
       state.worshipReady = false;
       gainMana(gain);
       SFX.incense(); flash('rgba(251,191,36,0.35)');
       absorbBurst(14, true, player);
-      toast(`🍗 享用今日供品（神力+${gain}，香火越旺越多）`);
+      toast(`🍗 享用${of.name}（神力+${gain}）${of.note || ''}`);
     } else {
       toast('💨 站在矮桌旁就會自動吸香火');
     }
     updateHUD();
   } else if (t.kind === 'owner') {
-    if (!doDream()) toast(state.owner.status === 'asleep' ? '主人睡得很熟' : '主人看不見你，也聽不見你');
+    if (!doDream() && !openDream()) toast('主人看不見你，也聽不見你');
   } else if (t.kind === 'visitor') {
     talkTo(t.visitor);
   }
