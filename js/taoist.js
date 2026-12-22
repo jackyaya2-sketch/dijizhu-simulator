@@ -72,7 +72,9 @@ function removeTaoist(t) {
 }
 const goNext = t => { const r = t.route[t.ri]; if (r) setDest(t, r.x, r.z); };
 function backToPatrol(t) {
-  t.mode = ev && ev.tier === 2 ? (tao.smokeT > 0 ? 'smoke' : 'chant') : 'patrol';
+  // 淨宅的道士要先走到玄關才開始唸咒；半路被打斷就接著走，不然咒永遠唸不完
+  const arrived = t.ri >= t.route.length;
+  t.mode = ev && ev.tier === 2 && arrived ? (tao.smokeT > 0 ? 'smoke' : 'chant') : 'patrol';
   t.meter = 0; t.lostT = 0; t.waitT = 0;
   if (t.mode === 'patrol') goNext(t);
 }
@@ -473,3 +475,4 @@ hooks.noise = pos => {
 
 // 測試用：__tao(2) 立刻叫第二級道士上門
 window.__tao = tier => { if (!tao.active) startEvent(tier); };
+window.__taoists = taoists;

@@ -1561,12 +1561,12 @@ export function updateBubbles(dt) {
 // 出場導演：依主人狀態決定誰會上門
 // ====================================================================
 const WEIGHTS = {
-  away:   { thief: 3, delivery: 2, repair: 1.5, neighbor: 1.2, friend: 0.8, wander: 2, evil: 1, deity: 0.6, streamer: 1.2, imp: 0.8, ancestor: 0.5, reaper: 2,
+  away:   { thief: 3, delivery: 2, repair: 1.5, neighbor: 1.2, friend: 0.8, wander: 2, evil: 1, deity: 0.6, streamer: 1.2, imp: 0.8, ancestor: 0.5, reaper: 1.2,
             drunk: 0.8, water: 0.6, hungry: 0.8, peer: 0.7, fake: 0.5 },
   awake:  { friend: 2, medium: 1.2, scammer: 2.2, delivery: 1.6, repair: 1.2, neighbor: 1, wander: 1.6, evil: 0.9, deity: 0.8, flagOwner: 0.8,
-            charlatan: 1.2, kid: 1.0, streamer: 1.4, imp: 0.9, ancestor: 0.7, reaper: 2,
+            charlatan: 1.2, kid: 1.0, streamer: 1.4, imp: 0.9, ancestor: 0.7, reaper: 1.2,
             insurance: 1.5, drunk: 0.6, water: 0.8, hungry: 0.9, peer: 0.8, fake: 0.6 },
-  asleep: { thief: 2.4, wander: 2.6, evil: 2.2, deity: 0.9, flagOwner: 1, imp: 1.2, ancestor: 0.6, reaper: 2,
+  asleep: { thief: 2.4, wander: 2.6, evil: 2.2, deity: 0.9, flagOwner: 1, imp: 1.2, ancestor: 0.6, reaper: 1.2,
             hexer: 1.4, drunk: 0.8, water: 0.6, hungry: 0.9, fake: 0.5 },
 };
 export function directorTick() {
@@ -1585,7 +1585,7 @@ export function directorTick() {
   const pool = Object.entries(WEIGHTS[mode]).filter(([type]) => {
     if (type === 'flagOwner') return !hasFlag;
     if (type === 'streamer' && state.haunt < 40) return false;
-    if (type === 'reaper' && (!prey || n >= 2)) return false;
+    if (type === 'reaper' && (!prey || n > 2)) return false;   // 屋裡有還沒被收走的鬼、又還有空位才來
     if (type === 'hexer' && state.lore.charm) return false;
     return !state.visitors.some(v => v.type === type);
   });
