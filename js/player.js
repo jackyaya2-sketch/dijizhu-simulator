@@ -11,7 +11,7 @@ import {
   punchShout, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter,
 } from './visitors.js';
 import { openDream, readMemento, askStove } from './lore.js';
-import { openOffer } from './donate.js';
+import * as donate from './donate.js';   // 整包拿：剛更新時手機可能還留著舊的 donate.js，指名要新功能會讓整個遊戲打不開
 import { T, show } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -345,6 +345,7 @@ function renderButtons() {
     else if (t.kind === 'switch') { ic = '💡'; tx = lightOn(t.room) ? '關燈 5' : '開燈 5'; hint = '燈自己開關，會嚇到房間裡的活人'; }
     else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關掉一下下' : '開電視'; hint = '花 5 神力，5 秒後會自己打開嚇人'; }
     else if (t.kind === 'offer') { ic = '🪙'; tx = '投錢'; hint = '贊助開發者，想說的話會在電視播出'; }
+    else if (t.kind === 'board') { ic = '📋'; tx = '看說明'; hint = '賽錢箱的留言怎麼上電視'; }
     else if (t.kind === 'seat') {
       ic = t.seat.lie ? '🛏️' : t.seat.zen ? '🧘' : '🪑'; tx = t.seat.lie ? '躺下' : t.seat.zen ? '打坐' : '坐下';
       hint = t.seat.rock ? '坐上去椅子會自己搖：活人看到會嚇跑，主人看到算鬧鬼' : '休息時神力回得比較快；坐在醒著的主人旁邊，他會覺得安心';
@@ -444,7 +445,9 @@ function primary() {
     setTV(!state.tvOn);
     if (state.tvOn) onTV(); else state.tvBackT = 5;
   } else if (t.kind === 'offer') {
-    openOffer();
+    donate.openOffer();
+  } else if (t.kind === 'board') {
+    donate.openBoard?.();
   } else if (t.kind === 'seat') {
     sitDown(t);
   } else if (t.kind === 'toilet') {

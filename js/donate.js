@@ -88,6 +88,45 @@ export function openOffer() {
   if (kofi) openKofi(); else if (vocus) openTip(); else openPay();
 }
 
+// 賽錢箱旁邊的留言板：說明留言怎麼上電視。哪條付款的路有開，就照那條路實際的做法寫
+export function openBoard() {
+  // 進遊戲時沒問到伺服器（例如網路不順），再問一次，問到了就把說明補齊
+  if (API && !inTaiwan()) ask().then(() => { if (inTaiwan() && $('board-offer')) openBoard(); });
+  const how = ['走到旁邊的賽錢箱按「投錢」，會打開付款頁。這是真的付款，用來支持遊戲開發者。'];
+  if (vocus) how.push('<b>在台灣</b>：用 LINE Pay 付款，NT$100 起。付完回到遊戲，會跳出格子讓你寫一句話，送出後馬上上電視。');
+  else if (canPay()) how.push('<b>在台灣</b>：先寫好想說的話再去付款，付款成功後馬上上電視。');
+  if (KOFI) {
+    how.push(kofiTv ? '<b>在國外</b>：用 PayPal 從 Ko-fi 贊助。把話寫在 Ko-fi 上並選公開，過幾分鐘會上電視。'
+      : '<b>在國外</b>：可以用 PayPal 從 Ko-fi 贊助，但這條路的留言目前還不會上電視。');
+  }
+  how.push('不想留言也可以，只贊助就好。');
+  const from = vocus && !kofiTv ? 1 : 0;   // vocus 最少 NT$100，拿不到的最低那一級就不列出來
+  const price = i => {
+    const { min } = TIERS[i], next = TIERS[i + 1]?.min;
+    return !next ? T`超過 NT$${min - 1}` : next - min > 1 ? T`NT$${min} 起` : `NT$${min}`;
+  };
+  const looks = TIERS.map((t, i) => (i < from ? '' :
+    `<div><canvas data-tier="${i}" width="${W * 0.4}" height="${H * 0.4}"></canvas><b>${price(i)}</b><span>${T`${t.name}：每次播 ${t.sec} 秒`}</span></div>`));
+  const part = (name, lines) => `<div class="m-sec">${tr(name)}</div><ul class="m-list">${lines.map(s => `<li>${tr(s)}</li>`).join('')}</ul>`;
+  openModal(
+    `<div class="m-title">${tr('📋 留言板')}</div>` +
+    part('怎麼留言', how) +
+    part('怎麼播', [
+      '留言會在所有玩家的客廳電視輪流播 24 小時。金額高的先播，同金額的話新的先播。',
+      '最多 40 字，英文字母兩個算一個字。有網址或難聽的字會請你改掉再送。',
+      '金額只決定電視上的樣式和每次播幾秒，不會換到遊戲裡的好處。',
+    ]) +
+    `<div class="m-sec">${tr('電視樣式')}</div><div class="m-tiers">${looks.join('')}</div>` +
+    `<div class="m-foot"><div class="m-row"><button class="m-btn alt" data-close>${tr('知道了')}</button><button class="m-btn" id="board-offer">${tr('打開賽錢箱')}</button></div></div>`);
+  $('modal-body').scrollTop = 0;
+  for (const c of document.querySelectorAll('[data-tier]')) {
+    const k = c.getContext('2d');
+    k.scale(0.4, 0.4);
+    paint(k, +c.dataset.tier, tr('你的留言'), tr('玩家留言'), true);
+  }
+  $('board-offer').onclick = openOffer;
+}
+
 // 國外：打開 Ko-fi 的頁面，金額和留言都在那邊填。這裡沒辦法知道他付了沒，所以不會跳感謝視窗
 function openKofi() {
   openModal(

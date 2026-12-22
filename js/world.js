@@ -759,6 +759,45 @@ export const pc = { mat: null };
   addSolid(0.4, -8.58, 0.84, 0.52);
   addShadow(scene, 0.4, -8.58, 1.3, 1.0);
   interactables.push({ kind: 'offer', obj: offer, name: '🪙 賽錢箱', r: 2.0 });
+  // 留言板：立在賽錢箱右邊、靠著牆，按了會說明賽錢箱的留言怎麼上電視
+  const board = new THREE.Group();
+  board.position.set(1.34, 0, -8.79);
+  const plank = (w, h, d, mat, x, y, z) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+    m.position.set(x, y, z);
+    board.add(m);
+  };
+  for (const s of [-1, 1]) plank(0.06, 1.62, 0.06, M.darkWood, s * 0.46, 0.81, 0);
+  plank(0.98, 0.76, 0.05, M.darkWood, 0, 1.17, 0);
+  plank(1.12, 0.05, 0.16, M.redWood, 0, 1.63, 0.02);
+  const notes = document.createElement('canvas');
+  notes.width = 384; notes.height = 288;
+  const ng = notes.getContext('2d');
+  ng.fillStyle = '#b98a55'; ng.fillRect(0, 0, 384, 288);
+  ng.fillStyle = 'rgba(90,55,25,0.22)';
+  for (let i = 0; i < 260; i++) ng.fillRect((i * 97) % 384, (i * 61) % 288, 3, 2);
+  ng.fillStyle = '#7f1d1d'; ng.fillRect(0, 0, 384, 84);
+  ng.fillStyle = '#fde68a'; ng.font = '900 62px "Songti TC", "Noto Serif TC", serif';
+  ng.textAlign = 'center'; ng.textBaseline = 'middle'; ng.fillText('留言板', 192, 45);
+  for (const [x, y, turn, paper] of [[72, 150, -0.07, '#fff7d6'], [192, 146, 0.05, '#fecaca'], [312, 152, -0.04, '#fde68a'], [126, 236, 0.05, '#fde68a'], [262, 238, -0.06, '#fff7d6']]) {
+    ng.save();
+    ng.translate(x, y); ng.rotate(turn);
+    ng.fillStyle = 'rgba(0,0,0,0.25)'; ng.fillRect(-45, -30, 94, 68);
+    ng.fillStyle = paper; ng.fillRect(-48, -34, 94, 68);
+    ng.fillStyle = 'rgba(67,20,10,0.55)';
+    for (const [k, w] of [[-12, 66], [2, 74], [16, 46]]) ng.fillRect(-38, k, w, 5);
+    ng.fillStyle = '#dc2626'; ng.beginPath(); ng.arc(0, -27, 6, 0, 7); ng.fill();
+    ng.restore();
+  }
+  const notesTex = new THREE.CanvasTexture(notes);
+  notesTex.colorSpace = THREE.SRGBColorSpace;
+  notesTex.anisotropy = 4;
+  const cork = new THREE.Mesh(new THREE.PlaneGeometry(0.88, 0.66), std({ map: notesTex, roughness: 0.8 }));
+  cork.position.set(0, 1.17, 0.027);
+  board.add(cork);
+  scene.add(board);
+  addShadow(scene, 1.34, -8.75, 1.2, 0.5);
+  interactables.push({ kind: 'board', obj: board, name: '📋 留言板', r: 2.0 });
   // 沙發（面向北邊的電視）
   fb(-1.6, -3.15, 2.6, 0.45, 0.95, M.cloth);
   fb(-1.6, -2.75, 2.6, 0.5, 0.22, M.cloth, { y: 0.45, col: false, shadow: false });
