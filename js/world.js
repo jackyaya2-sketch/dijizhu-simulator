@@ -1360,6 +1360,72 @@ for (const z of [HOUSE.z0 + 0.16, HOUSE.z1 - 0.16]) {
 }
 export function setSeal(on) { for (const m of seals) m.visible = on; }
 
+// 符紙：道士進門後，每個空間靠戶外的牆內側都貼上幾張。只是看得到，擋人的是上面的封門符
+export let papers = null;
+function buildPapers() {
+  const c = document.createElement('canvas');
+  c.width = 128; c.height = 320;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f5c842'; g.fillRect(0, 0, 128, 320);
+  g.strokeStyle = g.fillStyle = '#b91c1c'; g.lineWidth = 5; g.lineCap = 'round';
+  g.strokeRect(9, 9, 110, 302);
+  g.font = '900 58px "Songti TC", "Noto Serif TC", serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText('敕', 64, 54); g.fillText('令', 64, 116);
+  g.beginPath(); g.moveTo(64, 152);
+  for (let i = 0; i < 5; i++) g.quadraticCurveTo(i % 2 ? 18 : 110, 164 + i * 26, 64, 176 + i * 26);
+  g.stroke();
+  const map = new THREE.CanvasTexture(c);
+  map.colorSpace = THREE.SRGBColorSpace;
+
+  // 已經有東西的地方（窗、門、畫、電視、高家具）不貼
+  scene.updateMatrixWorld(true);
+  const taken = [];
+  scene.traverse(o => { if (o.isMesh && o.visible) taken.push(new THREE.Box3().setFromObject(o)); });
+  const spots = [], area = new THREE.Box3(), at = new THREE.Vector3(), size = new THREE.Vector3();
+  const free = (x, y, z, nx, nz) => {
+    at.set(x + nx * 0.104, y, z + nz * 0.104);   // 從牆面往內 0.14 起算，連窗玻璃也碰得到
+    size.set(nx ? 0.2 : 0.4, 0.74, nz ? 0.2 : 0.4);
+    area.setFromCenterAndSize(at, size);
+    return !taken.some(b => b.intersectsBox(area));
+  };
+  const off = HOUSE.t / 2 + 0.012;
+  for (const r of ROOMS) for (const [x0, x1, z0, z1] of [r.rect, ...(r.more || [])]) {
+    const sides = [
+      z0 === HOUSE.z0 && [x0, x1, z0 + off, 0, 1], z1 === HOUSE.z1 && [x0, x1, z1 - off, 0, -1],
+      x0 === HOUSE.x0 && [z0, z1, x0 + off, 1, 0], x1 === HOUSE.x1 && [z0, z1, x1 - off, -1, 0],
+    ];
+    for (const side of sides) {
+      if (!side) continue;
+      const [from, to, wall, nx, nz] = side, n = Math.max(3, Math.round((to - from) / 1.7));
+      for (let i = 0; i < n; i++) {
+        const want = from + (to - from) * (i + 0.5) / n;
+        // 先貼在眼睛高度，被擋住就往旁邊挪，再不行才貼高一點
+        search: for (const y of [1.75, 2.75]) for (const d of [0, 0.35, -0.35, 0.6, -0.6]) {
+          const a = want + d, x = nx ? wall : a, z = nx ? a : wall;
+          if (a < from + 0.4 || a > to - 0.4 || !free(x, y, z, nx, nz)) continue;
+          if (spots.some(s => s.nx === nx && s.nz === nz && Math.hypot(s.x - x, s.z - z) < 0.6)) continue;
+          spots.push({ x, y, z, nx, nz });
+          break search;
+        }
+      }
+    }
+  }
+  papers = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.26, 0.62), new THREE.MeshBasicMaterial({ map }), spots.length);
+  const o = new THREE.Object3D();
+  spots.forEach((s, i) => {
+    o.position.set(s.x, s.y + Math.sin(i * 7) * 0.05, s.z);
+    o.rotation.set(0, Math.atan2(s.nx, s.nz), Math.sin(i * 13) * 0.09);   // 手貼的，有點歪
+    o.updateMatrix();
+    papers.setMatrixAt(i, o.matrix);
+  });
+  papers.userData.spots = spots;
+  papers.visible = false;
+  scene.add(papers);
+}
+buildPapers();
+export function setPapers(on) { papers.visible = on; }
+
 export function flickerRoom(id = null, dur = 0.6) { flickers.push({ id, t: dur }); }
 
 export function setTV(on) {

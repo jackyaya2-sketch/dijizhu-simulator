@@ -538,7 +538,7 @@ function punch() {
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bd = 2.7;
   for (const v of state.visitors) {
-    if (!stillHere(v)) continue;
+    if (!stillHere(v) || v.cls === 'human') continue;   // 拳頭直接穿過活人，打得到他身後的靈體
     const dx = v.mesh.position.x - player.x, dz = v.mesh.position.z - player.z, d = Math.hypot(dx, dz);
     if (d < bd && (dx * fx + dz * fz) / Math.max(0.01, d) > 0.3) { bd = d; best = v; }
   }
@@ -683,7 +683,8 @@ export function updatePlayer(dt, t) {
   }
   updateThrown(dt);
 
-  state.nearAltar = dist2(player.x, player.z, POI.altar.x, POI.altar.z) < 2.6;
+  state.nearAltar = dist2(player.x, player.z, POI.altar.x, POI.altar.z) < 2.6
+    && losClear(player.x, player.z, POI.altar.x, POI.altar.z);   // 隔著牆吸不到
   if (state.nearAltar && Math.random() < dt * 2.2) absorbBurst(1, false, player);
 
   target = findTarget();

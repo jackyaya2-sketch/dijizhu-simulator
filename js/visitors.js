@@ -1032,7 +1032,8 @@ export function hitPlayer(dmg) {
     player.x = dest.x; player.z = dest.z;
     SFX.phase();
     flash('rgba(168,85,247,0.55)');
-    toast('💫 被打散了！療癒 10 秒（仇恨已清除）');
+    addMerit(-5);
+    toast('💫 被打散了！功德 -5，療癒 10 秒（仇恨已清除）');
   }
   hooks.hud();
 }
@@ -1165,24 +1166,7 @@ function ambush(v, sub) {
   v.aggro = 999; v.atkCd = 1.0;
   hitPlayer(15);
 }
-export function punchTarget(v) {
-  if (v.cls === 'human') {
-    if (v.type === 'kid') {
-      if (v.cried) return;
-      v.cried = true;
-      say(v, '嗚哇——！');
-      reveal(v, '你把小孩弄哭了…', 'bad', '香火 -3');
-      addIncense(-3); judged(v, false);
-      spookOwner(8, '😭 主人聽到小孩大哭');
-      resetTasks(v, leave({ speed: 3.6 }));
-      return;
-    }
-    if (v.def.seesYou) { say(v, '欸！別鬧啦'); return; }
-    scare(v, 25);   // 拳頭穿過去，只會打個冷顫
-    return;
-  }
-  damageSpirit(v, punchDamage());
-}
+export function punchTarget(v) { damageSpirit(v, punchDamage()); }
 
 // ====================================================================
 // 搭話與行禮

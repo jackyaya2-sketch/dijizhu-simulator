@@ -517,7 +517,7 @@ export default {
   '拍到了，這支會紅！': "Got it! This one's going viral!",
   '快回去剪片！': 'Time to go edit this!',
   '親戚的小孩': "Relative's Kid",
-  '小孩子看得見你，會跟著你跑、指著你說話。對他行禮逗他笑；千萬別對他揮拳，他會大哭。': "Children can see you. Follows you around, pointing and talking. Bow to make them laugh. Never punch: they'll burst into tears.",
+  '小孩子看得見你，會跟著你跑、指著你說話。對他行禮逗他笑。': "Children can see you. Follows you around, pointing and talking. Bow to make them laugh.",
   '阿伯好～': 'Hello, uncle!',
   '我來玩了': "I'm here to play",
   '那裡有矮矮的爺爺': "There's a tiny grandpa over there",
@@ -607,7 +607,7 @@ export default {
   '<b>靈體</b>沒有影子、沒有聲音，還會轉頭看你。所有靈體都能<b>直接穿過牆壁和關著的門</b>。': '<b>Spirits</b> cast no shadow, make no sound and turn to look at you. All of them can <b>pass straight through walls and closed doors</b>.',
   '家貓橘子看得見靈體：盯著看是有東西，<b>哈氣</b>是惡靈，<b>呼嚕</b>是神明。': 'Tangerine the cat can see spirits. Staring means something is there, <b>hissing</b> means evil, <b>purring</b> means a god.',
   '訪客頭上<b>沒有名字</b>，只能看他做什麼、聽他說什麼。互動、行禮、揮拳都是試探，試錯了有代價。': 'Visitors <b>have no name over their heads</b>. Go by what they do and say. Interacting, bowing and punching are all tests, and a wrong one has a price.',
-  '揮拳和丟東西打得到靈體。惡靈、小鬼、水鬼、冒牌神明<b>該打</b>；孤魂、餓鬼、土地公、黑令旗打走只有功德 +1，好好化解才多；打到祖先或隔壁的地基主會<b>倒扣</b>；鬼差打不走，還會還手。': "Punches and thrown objects can hit spirits. Evil spirits, imps, water ghosts and false gods <b>deserve it</b>. Driving out a wandering ghost, hungry ghost, Earth God or Black Flag ghost gives only Merit +1; settling things peacefully gives more. Hitting an ancestor or the next-door guardian <b>costs you</b>. Underworld officers can't be driven out, and they hit back.",
+  '揮拳和丟東西打得到靈體；<b>拳頭會直接穿過活人</b>，完全沒有作用。惡靈、小鬼、水鬼、冒牌神明<b>該打</b>；孤魂、餓鬼、土地公、黑令旗打走只有功德 +1，好好化解才多；打到祖先或隔壁的地基主會<b>倒扣</b>；鬼差打不走，還會還手。': "Punches and thrown objects can hit spirits. <b>Punches pass straight through the living</b> and do nothing. Evil spirits, imps, water ghosts and false gods <b>deserve it</b>. Driving out a wandering ghost, hungry ghost, Earth God or Black Flag ghost gives only Merit +1; settling things peacefully gives more. Hitting an ancestor or the next-door guardian <b>costs you</b>. Underworld officers can't be driven out, and they hit back.",
   '活人聽不見也看不見你，對他互動<b>不會有任何反應</b>。': "The living can't hear or see you. Interact with them and you get <b>no reaction at all</b>.",
   '家裡的怪事，要主人醒著又在家才會讓<b>鬧鬼</b>上升。但是把人嚇跑、被直播主拍到，會傳出去，他不在也算。': 'Strange events raise <b>Haunt</b> only when the owner is home and awake. But scaring people away or being filmed by the streamer starts rumors, so those count even when the owner is out.',
 
@@ -715,7 +715,7 @@ export default {
   '<b>換屋主</b>：主人搬走後會有新住戶入厝，作息和膽量都不同。第三任屋主也搬走，這裡就成了凶宅。': '<b>New owners</b>: when an owner moves out, someone new moves in, with a different schedule and different nerves. If the third owner leaves too, the house is cursed for good.',
 
   // 手札：道士
-  '鬧鬼值到 <b>20、50、80</b>，主人會打電話請道士，約 30 秒後上門。同一級一天最多來一次。': 'When Haunt reaches <b>20, 50 or 80</b>, the owner calls a Taoist priest, who arrives in about 30 seconds. Each level comes at most once a day.',
+  '鬧鬼值到 <b>20、50、80</b>，主人會打電話請道士，約 30 秒後上門。同一級一天最多來一次。他一進門，每個空間靠戶外的牆上都會貼滿<b>符紙</b>，離開時才撤掉。': 'When Haunt reaches <b>20, 50 or 80</b>, the owner calls a Taoist priest, who arrives in about 30 seconds. Each level comes at most once a day. Once the priest is inside, <b>paper talismans</b> cover the outer walls of every room until they leave.',
   '道士<b>看得見你</b>，會把你當成鬼。地上的扇形是他的視野，牆會擋住；關燈的房間裡他只看得到一半遠。': 'Priests <b>can see you</b> and take you for a ghost. The fan shape on the floor shows what they see. Walls block it, and in a dark room they see only half as far.',
   '被他看到約 1 秒就會被追，被桃木劍打到神力 −20。<b>離開他的視線 4 秒</b>才甩得掉。你打不到他，顯靈也嚇不走他。': "If one sees you for about 1 second, the chase is on. A hit from the peachwood sword costs you: Power −20. <b>Stay out of sight for 4 seconds</b> to get away. You can't hit priests, and appearing won't scare them.",
   '<b>藏身處</b>：衣櫃、鞋櫃、浴缸、冰箱、洗衣機、書櫃、壁櫥、紙箱堆。點一下躲進去，再點一下出來；手上的東西會自動放回原位。他正看著你時躲不了。': "<b>Hiding places</b>: wardrobes, shoe cabinet, bathtub, fridge, washing machine, bookcase, closet, boxes. Tap to hide, tap again to come out. Anything you're holding goes back to its place. You can't hide while a priest is looking at you.",
@@ -728,13 +728,13 @@ export default {
 
   // 手札：數值
   '⚡ 神力': '⚡ Power',
-  '所有法術的消耗。自然回復，站在矮桌旁會自動吸香火，享用供品也能一次補一大口；<b>香火越旺回得越多</b>。': 'Every ability costs power. It recovers over time. Standing by your offering table absorbs incense, and eating the offering restores a lot at once. <b>The stronger your incense, the more you recover</b>.',
+  '所有法術的消耗。自然回復，站在矮桌旁會自動吸香火（隔著牆吸不到），享用供品也能一次補一大口；<b>香火越旺回得越多</b>。': 'Every ability costs power. It recovers over time. Standing by your offering table absorbs incense (not through walls), and eating the offering restores a lot at once. <b>The stronger your incense, the more you recover</b>.',
   '🕯️ 香火': '🕯️ Incense',
   '這個家對你的信仰，歸零就沒人拜你。<b>增加</b>：親友來訪 +4、完成心願 +3、化解黑令旗 +5、打倒惡靈 +5、土地公加持 +6、用吸塵器打掃 +2（吸塵器在後陽台）、主人起床後到矮桌上香 +5（租屋學生只有 +2；鬧鬼低於 40 才有，快轉跳過的清晨不算）。<b>減少</b>：嚇跑好人或路人 −8、小偷得手 −12、詐騙或神棍得逞 −10、餓鬼吃掉供品 −5、拜到冒牌神明 −10、惡靈留在屋裡持續流失。': "This home's faith in you. At zero, no one worships you anymore. <b>Goes up</b>: friends visiting +4, granting a wish +3, settling a Black Flag debt +5, beating an evil spirit +5, the Earth God's blessing +6, vacuuming up a mess +2 (the vacuum is on the balcony), the owner's morning incense +5 (only +2 with the student tenant; only if Haunt is below 40; not if you skip past dawn). <b>Goes down</b>: scaring off good people or bystanders −8, a thief succeeding −12, a scammer or fake priest succeeding −10, a hungry ghost eating the offering −5, bowing to a false god −10, and steadily while an evil spirit is in the house.",
   '👻 鬧鬼': '👻 Haunt',
-  '主人的恐懼和街坊的傳聞，滿 100 他就搬走。<b>主人醒著又在家才會漲</b>：看到你顯靈 +20、看到東西浮在空中 +8、電燈自己開或關 +4、東西摔落 +6、電視或電腦自己開 +6、麻將自己洗牌 +5、書自己翻 +4、吸塵器自己動 +3、小孩大哭 +8、小鬼搗蛋 +4、醉漢被發現 +10、水鬼纏上他 +15、惡靈或黑令旗跟著他。<b>他不在也會漲</b>：嚇跑好人或路人 +10、嚇跑鄰居 +22、被直播主拍到 +12、顯靈嚇到醉漢 +15、符包留在床底每天 +5。<b>降低</b>：矮桌鎮煞 −10（一天三次），平靜時每 30 秒 −1，躲過道士 −10 到 −25。到 20、50、80 主人會請道士。小家庭膽子小漲得快，租屋學生漲得慢。': "The owner's fear and the neighbors' gossip. At 100, the owner moves out. <b>Goes up only when the owner is home and awake</b>: seeing you appear +20, seeing something float +8, a light switching by itself +4, something crashing down +6, the TV or computer turning itself on +6, mahjong tiles shuffling +5, a book turning its own pages +4, the vacuum moving by itself +3, a child crying +8, an imp's prank +4, finding the drunk +10, being grabbed by a water ghost +15, and an evil spirit or Black Flag ghost following them. <b>Goes up even when the owner is out</b>: scaring off good people or bystanders +10, scaring off the neighbor +22, being filmed by the streamer +12, appearing to the drunk +15, a hex bag left under the bed +5 a day. <b>Goes down</b>: warding at your table −10 (three times a day), every 30 seconds of calm −1, avoiding a priest −10 to −25. At 20, 50 and 80 the owner calls a priest. It rises faster with the small family, who scare easily, and slower with the student tenant.",
+  '主人的恐懼和街坊的傳聞，滿 100 他就搬走。<b>主人醒著又在家才會漲</b>：看到你顯靈 +20、看到東西浮在空中 +8、電燈自己開或關 +4、東西摔落 +6、電視或電腦自己開 +6、麻將自己洗牌 +5、書自己翻 +4、吸塵器自己動 +3、小鬼搗蛋 +4、醉漢被發現 +10、水鬼纏上他 +15、惡靈或黑令旗跟著他。<b>他不在也會漲</b>：嚇跑好人或路人 +10、嚇跑鄰居 +22、被直播主拍到 +12、顯靈嚇到醉漢 +15、符包留在床底每天 +5。<b>降低</b>：矮桌鎮煞 −10（一天三次），平靜時每 30 秒 −1，躲過道士 −10 到 −25。到 20、50、80 主人會請道士。小家庭膽子小漲得快，租屋學生漲得慢。': "The owner's fear and the neighbors' gossip. At 100, the owner moves out. <b>Goes up only when the owner is home and awake</b>: seeing you appear +20, seeing something float +8, a light switching by itself +4, something crashing down +6, the TV or computer turning itself on +6, mahjong tiles shuffling +5, a book turning its own pages +4, the vacuum moving by itself +3, an imp's prank +4, finding the drunk +10, being grabbed by a water ghost +15, and an evil spirit or Black Flag ghost following them. <b>Goes up even when the owner is out</b>: scaring off good people or bystanders +10, scaring off the neighbor +22, being filmed by the streamer +12, appearing to the drunk +15, a hex bag left under the bed +5 a day. <b>Goes down</b>: warding at your table −10 (three times a day), every 30 seconds of calm −1, avoiding a priest −10 to −25. At 20, 50 and 80 the owner calls a priest. It rises faster with the small family, who scare easily, and slower with the student tenant.",
   '📿 功德': '📿 Merit',
-  '累積升位階。完成心願 +22、化解黑令旗 +30、趕走壞人 +12、打倒惡靈 +18、向神明行禮 +12、看書 +1、把孤魂、餓鬼、土地公、黑令旗打出家門只有 +1；看走眼會倒扣。': 'Raises your rank. Granting a wish +22, settling a Black Flag debt +30, driving off a bad person +12, beating an evil spirit +18, bowing to a god +12, reading +1. Forcing out a wandering ghost, hungry ghost, Earth God or Black Flag ghost gives only +1. Misjudging someone costs you merit.',
+  '累積升位階。完成心願 +22、化解黑令旗 +30、趕走壞人 +12、打倒惡靈 +18、向神明行禮 +12、看書 +1、把孤魂、餓鬼、土地公、黑令旗打出家門只有 +1；看走眼會倒扣，被打到虛弱也會 −5。': 'Raises your rank. Granting a wish +22, settling a Black Flag debt +30, driving off a bad person +12, beating an evil spirit +18, bowing to a god +12, reading +1. Forcing out a wandering ghost, hungry ghost, Earth God or Black Flag ghost gives only +1. Misjudging someone costs you merit, and so does being beaten until you are weak (−5).',
 
   // 主人與家貓
   '主人・搬家中': 'Owner 📦',
@@ -860,7 +860,7 @@ export default {
   '🖥️ 主人發現電腦自己開了': '🖥️ The owner saw the computer turn itself on',
   '東西怎麼自己飛過來！': 'That thing just flew at me!',
   '💥 主人聽到東西摔落': '💥 The owner heard something crash',
-  '💫 被打散了！療癒 10 秒（仇恨已清除）': '💫 You were scattered! Recovering for 10 s (nobody is after you now)',
+  '💫 被打散了！功德 -5，療癒 10 秒（仇恨已清除）': '💫 You were scattered! Merit -5. Recovering for 10 s (nobody is after you now)',
   '哼，老夫走就是了。': "Hmph. I'll be going, then.",
   '這筆債，我記下了。': "I'll remember this debt.",
   '💨 把{0}趕出去了（功德+{1}，用打的功德很低）': '💨 You drove out the {0} (Merit +{1}: force earns very little)',
@@ -902,11 +902,7 @@ export default {
   '💥 擊退惡靈（功德+18　香火+5）': '💥 You defeated the evil spirit (Merit +18, Incense +5)',
   '是惡靈！': 'An evil spirit!',
   '滾！': 'Get out!',
-  '嗚哇——！': 'Waaah!',
-  '你把小孩弄哭了…': 'You made a child cry…',
   '香火 -3': 'Incense -3',
-  '😭 主人聽到小孩大哭': '😭 The owner heard a child crying',
-  '欸！別鬧啦': 'Hey! Cut it out',
   '小心，穿{0}的那個很兇。': 'Careful, the one in {0} is dangerous.',
   '浴室裡有東西，別讓主人進去。': "There's something in the bathroom. Keep the owner out.",
   '那個老人家怪怪的，別亂拜。': "Something's off about that old man. Don't bow to him.",

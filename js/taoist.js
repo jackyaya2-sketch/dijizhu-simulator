@@ -3,7 +3,7 @@
 //   第二級：在玄關放淨宅煙霧，要到屋外等煙散
 //   第三級：師父帶兩個徒弟分區搜索，藏身處也會被打開檢查
 import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
-import { scene, POI, STREET, HOUSE, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, hideSpots } from './world.js';
+import { scene, POI, STREET, HOUSE, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, setPapers, hideSpots } from './world.js';
 import { buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
 import { toast, banner, flash, Bubble, setStatusBar } from './ui.js';
 import { owner, setDest, stepAgent, faceTo, say, extraBubbles, hitPlayer, banish, stillHere } from './visitors.js';
@@ -133,7 +133,7 @@ function endEvent(kind) {
   } else {
     addHaunt(-25); addMerit(10); banner('道士：查無異狀', 'good', '三個人都沒找到你　鬧鬼 -25　功德 +10');
   }
-  tao.sealed = false; setSeal(false);
+  tao.sealed = false; setSeal(false); setPapers(false);
   tao.smokeT = 0; tao.smokeR = 0; tao.watched = false;
   for (const p of puffs) p.m.visible = false;
   setHaze(0);
@@ -244,6 +244,7 @@ function updateOne(t, dt, time) {
   if (!ev.entered && insideHouse(p.x, p.z)) {
     ev.entered = true;
     SFX.arrive();
+    setPapers(true);
     if (ev.tier !== 2) {
       tao.sealed = true; setSeal(true);
       toast('📜 道士貼上封門符，你出不了屋子');
