@@ -37,6 +37,8 @@ function beep(freq, dur = 0.12, type = 'sine', vol = 0.06, slide = null) {
   osc.start(now); osc.stop(now + dur + 0.02);
 }
 const later = (ms, fn) => setTimeout(fn, ms);
+const PHRASES = [[0, 1, 2, 4], [4, 2, 1, 0], [2, 4, 5, 4], [1, 2, 0, 0]];
+let pianoAt = 0;
 export const SFX = {
   incense: () => { beep(660, 0.15, 'sine', 0.06); later(80, () => beep(880, 0.2, 'sine', 0.05)); },
   phase: () => beep(320, 0.22, 'sine', 0.05, 540),
@@ -66,6 +68,12 @@ export const SFX = {
   hiss: () => beep(2400, 0.22, 'sawtooth', 0.02, 1500),
   vacuum: () => { beep(110, 0.9, 'sawtooth', 0.05, 190); beep(330, 0.9, 'triangle', 0.03, 420); },
   tv: () => beep(900, 0.08, 'square', 0.03, 300),
+  flush: () => { beep(900, 0.9, 'sawtooth', 0.03, 180); later(250, () => beep(300, 1.1, 'triangle', 0.035, 90)); },
+  // 鋼琴：每次彈下一小句，四句輪流
+  piano: () => {
+    const notes = [523, 587, 659, 784, 880, 1047], phrase = PHRASES[pianoAt++ % PHRASES.length];
+    phrase.forEach((n, i) => later(i * 200, () => beep(notes[n], 0.5, 'triangle', 0.07)));
+  },
 };
 
 // ---------- UI 掛鉤（由 ui.js 填入，避免循環相依） ----------
@@ -103,6 +111,8 @@ export const state = {
   hitsTaken: 0, weakTimer: 0, manifestTimer: 0, manifestSeenByOwner: false,
   worshipReady: true, catLeft: 3, nearAltar: false,
   tvOn: false, pcOn: false, readLeft: 3,
+  streak: 0,   // 連續幾次沒看走眼
+  sitting: null, companyLeft: 1, shrineLeft: 1, wardLeft: 3,   // 坐著的那張椅子；今天還能陪主人、向神明請安幾次
 
   visitors: [], nextVid: 1, spawnT: 6, spawnCount: 0,
   quests: [],
@@ -124,7 +134,7 @@ export const state = {
   movingOut: false, gameOver: false, paused: false,
 };
 
-export const player = { x: 3.4, z: 6.6, yaw: 0.7, pitch: -0.05, y: 0.75 };
+export const player = { x: 2.15, z: 12.6, yaw: 0.7, pitch: -0.05, y: 0.75 };
 
 // ---------- 數值規則 ----------
 export function punchDamage() { return 25 + state.rank * 5; }

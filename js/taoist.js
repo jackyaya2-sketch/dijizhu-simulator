@@ -3,7 +3,7 @@
 //   第二級：在玄關放淨宅煙霧，要到屋外等煙散
 //   第三級：師父帶兩個徒弟分區搜索，藏身處也會被打開檢查
 import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
-import { scene, POI, STREET, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, hideSpots } from './world.js';
+import { scene, POI, STREET, HOUSE, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, hideSpots } from './world.js';
 import { buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
 import { toast, banner, flash, Bubble, setStatusBar } from './ui.js';
 import { owner, setDest, stepAgent, faceTo, say, extraBubbles, hitPlayer, banish, stillHere } from './visitors.js';
@@ -22,9 +22,9 @@ const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI *
 const puffs = [];
 {
   const mat = new THREE.MeshBasicMaterial({ color: 0xe7e5e4, transparent: true, opacity: 0.3, depthWrite: false });
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 110; i++) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(0.55 + Math.random() * 0.5, 7, 6), mat);
-    const x = -20.4 + Math.random() * 31.8, z = -8.4 + Math.random() * 16.8;
+    const x = rand(HOUSE.x0, HOUSE.x1), z = rand(HOUSE.z0, HOUSE.z1);
     m.position.set(x, 0.5 + Math.random() * 1.9, z);
     m.visible = false;
     scene.add(m);
@@ -339,7 +339,7 @@ function updateOne(t, dt, time) {
           toast(T`🚪 ${r.spot.name}被打開了！`);
           ev.spotted = true;
           hitPlayer(20);
-          if (state.weakTimer > 0) { if (ev.tier === 3) addIncense(-10); }
+          if (state.weakTimer > 0) { if (ev.tier === 3) { addIncense(-10); toast('💫 被道士打散了（香火-10）'); } }
           else taoists.forEach(chase);
           t.ri++;
           return;
@@ -393,7 +393,7 @@ function updateOne(t, dt, time) {
 
 function updateSmoke(dt, time) {
   tao.smokeT -= dt;
-  tao.smokeR = Math.min(60, tao.smokeR + 2.8 * dt);
+  tao.smokeR = Math.min(60, tao.smokeR + 3.9 * dt);
   const fade = Math.min(1, tao.smokeT / 4);
   for (const p of puffs) {
     p.m.visible = p.d < tao.smokeR;

@@ -163,6 +163,20 @@
     }
     @media (max-width: 720px) { #hint-bar { display: none; } }
 
+    /* ---------- 家裡感應：訪客在哪個方向 ---------- */
+    #sense { position: fixed; inset: 0; pointer-events: none; z-index: 11; overflow: hidden; }
+    .sense {
+      position: absolute; left: 0; top: 0; display: none; width: 24px; height: 24px; margin: -12px 0 0 -12px; border-radius: 50%;
+      background: rgba(20,14,10,0.7); border: 1.5px solid var(--gold); color: #fde68a; font: 800 13px/21px system-ui, sans-serif; text-align: center;
+    }
+    .sense::before {
+      content: ''; position: absolute; left: 50%; top: -10px; margin-left: -5px;
+      border: 5px solid transparent; border-top: 0; border-bottom: 7px solid var(--gold);
+      transform-origin: 50% 20.5px; transform: rotate(var(--a, 0rad));
+    }
+    .sense.tao { border-color: #f87171; color: #fecaca; }
+    .sense.tao::before { border-bottom-color: #f87171; }
+
     /* ---------- 頭頂泡泡（漫畫對白框） ---------- */
     #bubbles { position: fixed; inset: 0; pointer-events: none; z-index: 12; overflow: hidden; }
     .bubble {
@@ -242,6 +256,17 @@
     .m-grid b { display: block; font-size: 17px; color: #fde68a; }
     .m-grid span { font-size: 11px; opacity: 0.75; }
     .m-btn { width: 100%; margin-top: 12px; padding: 11px; border: 1px solid var(--gold); border-radius: 3px; background: #7f1d1d; color: #fde68a; font-family: var(--serif); font-size: 15px; font-weight: 900; letter-spacing: 0.2em; cursor: pointer; }
+    .m-btn.alt { background: rgba(255,255,255,0.07); }
+    .m-btn:disabled { opacity: 0.5; }
+    a.m-btn { display: block; text-decoration: none; }
+    /* 賽錢箱 */
+    .m-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .m-amts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+    .m-amt { height: 44px; padding: 0; border: 1px solid rgba(216,179,106,0.4); border-radius: 3px; background: rgba(255,255,255,0.07); color: #fff7eb; font-size: min(14px, 3.9vw); font-weight: 800; cursor: pointer; }
+    .m-amt.on { background: #fde68a; border-color: #fde68a; color: #43140a; }
+    label.m-sec { display: block; }
+    /* 全頁不能選字，但 Safari 的輸入框一定要能選字才打得進去；字小於 16px 時 iPhone 會自動放大 */
+    #offer-msg { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font: 16px/1.5 system-ui, sans-serif; user-select: text; -webkit-user-select: text; }
     /* 開場選語言 */
     .m-sub { font-size: 13px; letter-spacing: 0.04em; color: var(--gold); margin: 4px 0 8px; }
     .m-lang { height: 64px; padding: 0 8px; vertical-align: top; font-size: 18px; letter-spacing: 0.06em; }
@@ -366,6 +391,7 @@
   <div id="vignette"></div>
   <div id="flash"></div>
   <div id="crosshair"></div>
+  <div id="sense"></div>
   <div id="bubbles"></div>
 
   <div id="hud">

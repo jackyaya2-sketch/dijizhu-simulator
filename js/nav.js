@@ -2,7 +2,7 @@
 // 房屋格局改動後只要重新 buildGrid，人就會自動走門、繞家具。
 // 只有人會用到這裡：找不到路就停在走得到的最近處，絕對不穿牆。靈體不找路，直線穿過去。
 const CELL = 0.4;
-const X0 = -31, Z0 = -22.4, X1 = 21, Z1 = 17.6;
+const X0 = -43.4, Z0 = -22.4, X1 = 22.6, Z1 = 25.2;
 const W = Math.round((X1 - X0) / CELL), H = Math.round((Z1 - Z0) / CELL);
 const N = W * H;
 const blocked = new Uint8Array(N);

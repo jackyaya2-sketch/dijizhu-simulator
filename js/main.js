@@ -7,6 +7,7 @@ import { getLang, setLang } from './i18n.js';
 import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
 import { updatePlayer, updateCamera } from './player.js';
 import { updateTaoists, taoDawn } from './taoist.js';
+import { updateWall } from './donate.js';
 import { loreTick, loreSecond, loreDawn, loreMorning } from './lore.js';
 
 const $ = id => document.getElementById(id);
@@ -15,6 +16,9 @@ function newDay(skipped) {
   state.worshipReady = true;
   state.catLeft = 3;
   state.readLeft = 3;
+  state.companyLeft = 1;
+  state.shrineLeft = 1;
+  state.wardLeft = 3;
   onDawn();
   taoDawn();
   loreDawn(skipped);
@@ -45,6 +49,8 @@ function secondTick() {
   // 神力回復：香火越旺回得越快
   if (tick % 4 === 0) gainMana(state.incense >= 70 ? 2 : 1);
   if (state.nearAltar) gainMana(1 + Math.floor(state.incense / 40));
+  // 坐著休息：椅子每 2 秒 +1，躺著或打坐每秒 +1
+  if (state.sitting && (state.sitting.seat.lie || state.sitting.seat.zen || tick % 2 === 0)) gainMana(1);
   if (state.phasing) {
     state.mana -= 3;
     if (state.mana <= 0) { state.mana = 0; state.phasing = false; SFX.bad(); toast('神力耗盡，穿牆結束'); }
@@ -70,8 +76,12 @@ $('btn-full').onclick = async () => {
     await screen.orientation.lock('landscape');
   } catch { /* 有些瀏覽器不能鎖方向，全螢幕就好 */ }
 };
+let skipAt = -1e9;
 $('btn-skip').onclick = () => {
   if (state.paused || state.gameOver || dialog.active) return;
+  // 連按可以一分鐘內跳過一整天、把每天的次數刷回來，所以每次要隔 8 秒
+  if (performance.now() - skipAt < 8000) { toast('⏭️ 才剛快轉過，等一下再按'); return; }
+  skipAt = performance.now();
   advanceMinutes(120, true);
   SFX.phase();
   toast('⏭️ 快轉 2 小時');
@@ -94,6 +104,7 @@ function frame() {
     updateTaoists(dt, simT);
     loreTick(dt);
     updateWorld(dt, simT);
+    updateWall(dt);
     acc += dt;
     while (acc >= 1) { acc -= 1; secondTick(); }
   } else endFlicker();
@@ -125,7 +136,7 @@ window.__step = (n = 60, dt = 1 / 30) => {
     if (dialog.active) { dialog.update(dt); continue; }
     if (state.paused || state.gameOver) break;
     simT += dt;
-    updatePlayer(dt, simT); updateVisitors(dt, simT); updateTaoists(dt, simT); loreTick(dt); updateWorld(dt, simT);
+    updatePlayer(dt, simT); updateVisitors(dt, simT); updateTaoists(dt, simT); loreTick(dt); updateWorld(dt, simT); updateWall(dt);
     acc += dt;
     while (acc >= 1) { acc -= 1; secondTick(); }
   }

@@ -1,6 +1,6 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
 import { state, RANKS, SFX, hooks, clockText, audio, PROFILES } from './core.js';
-import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE, LORE_GUIDE, MEMORIES } from './people.js';
+import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE, MEMORIES } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -201,7 +201,7 @@ export class Bubble {
 }
 
 // ---------- 視窗：圖鑑、每日結算、遊戲結束 ----------
-function openModal(html, onClose = null) {
+export function openModal(html, onClose = null) {
   if (state.gameOver) return;   // 遊戲結束的畫面不能被蓋掉
   const m = $('modal');
   $('modal-body').innerHTML = html;
@@ -238,6 +238,7 @@ export function openCodex() {
   if (pf.hauntK < 1) owner.push(T`這位屋主的鬧鬼漲得比較慢，是上面數字的 ${pf.hauntK} 倍。`);
   let html = `<div class="m-title">${tr('📖 地基主手札')}</div>` +
     section('怎麼分辨', GUIDE) +
+    section('家裡', HOME_GUIDE) +
     section('數值', STAT_GUIDE.map(([k, v]) => T`<b>${k}</b>：${v}`)) +
     section('道士', TAO_GUIDE) +
     section('民俗', LORE_GUIDE) +

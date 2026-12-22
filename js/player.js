@@ -1,16 +1,17 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
-import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, ownerSees, hooks } from './core.js';
+import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, addMerit, ownerSees, hooks } from './core.js';
 import {
   scene, camera, canStand, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
-  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt,
+  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt, rocker, fishTank,
 } from './world.js';
 import { buildPlayerAvatar } from './people.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
   talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, owner,
-  punchShout, onMahjong, onRead, onClean, onPC, onTV, stillHere,
+  punchShout, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter,
 } from './visitors.js';
 import { openDream, readMemento, askStove } from './lore.js';
+import { openOffer } from './donate.js';
 import { T, show } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -89,6 +90,7 @@ wrapEl.addEventListener('pointerup', e => {
 wrapEl.addEventListener('pointercancel', () => { lookId = null; });
 
 window.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA') return;   // 正在打留言
   if (e.code === 'Space' && !state.paused && !state.gameOver) e.preventDefault();   // 空白鍵只用來互動，不去觸發剛按過的按鈕
   if (e.repeat) return;
   keys[e.code] = true;
@@ -207,6 +209,37 @@ function updateThrown(dt) {
   }
 }
 
+// ---------- 坐下、躺下 ----------
+// 坐著不能走，推搖桿或再按一次就起身，回到坐下前站的地方
+let sitFrom = null, sitT = 0, rockT = 0;
+function sitDown(e) {
+  const s = e.seat;
+  const taken = a => dist2(a.mesh.position.x, a.mesh.position.z, s.x, s.z) < 0.6;
+  if ((owner.visible && taken(owner)) || state.visitors.some(v => stillHere(v) && taken(v))) { toast('這個位子有人了'); return; }
+  sitFrom = { x: player.x, z: player.z };
+  state.sitting = e; state.phasing = false;
+  player.x = s.x; player.z = s.z;
+  // 鏡頭平常在背後；椅子背後就是牆的話，改從正面看自己
+  const bx = Math.sin(s.yaw), bz = Math.cos(s.yaw);
+  let room = 0.4;
+  while (room < 2.6 && !wallAt(s.x + bx * room, s.z + bz * room, 0.2)) room += 0.2;
+  player.yaw = room >= 2.6 ? s.yaw : s.yaw + Math.PI;
+  sitT = 0; rockT = 0;
+  sitStart();
+  SFX.pickup();
+  if (s.say) mutter(s.say);
+  if (s.rock) onRock(s);
+  updateHUD();
+  lastKey = '';
+}
+function standUp(back = true) {
+  if (!state.sitting) return;
+  state.sitting = null;
+  if (back) { player.x = sitFrom.x; player.z = sitFrom.z; }
+  lastKey = '';
+}
+const BOOKS = ['《陽宅風水入門》…寫得不太對。', '《如何與看不見的室友相處》', '一本泛黃的族譜。', '《麻將必勝法》，難怪主人老是輸。', '食譜：三杯雞。看餓了。'];
+
 // ---------- 互動目標 ----------
 let target = null;
 const tmp = new THREE.Vector3();
@@ -238,7 +271,7 @@ function tapPick(cx, cy) {
     while (o && !(e = interactables.find(x => x.obj === o))) o = o.parent;
     if (!e) continue;
     const d = reach(e, 1);   // 用點的可以比對準再遠一公尺
-    if (d === -1) continue;
+    if (d === -1 || (d === -2 && e.kind === 'seat')) continue;   // 椅子太遠就當沒點到，免得擋住後面的東西
     // 手上有東西時點人＝丟向他，離遠一點也丟得到；他要的東西還是得走近遞給他
     const toss = held && e.kind === 'visitor' && !wantsItem(e.visitor, held);
     if (toss && !losClear(player.x, player.z, tmp.x, tmp.z)) continue;   // 隔著牆丟不到
@@ -273,6 +306,7 @@ function sprintBlock() {
 
 function findTarget() {
   if (state.hiding) return state.hiding;
+  if (state.sitting) return state.sitting;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bestScore = 99;
   for (const e of interactables) {
@@ -281,7 +315,8 @@ function findTarget() {
     if (d < 0) continue;
     const dx = tmp.x - player.x, dz = tmp.z - player.z;
     const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
-    const score = d - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0);
+    const score = d - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0) + (e.kind === 'seat' ? 0.45 : 0)   // 椅子到處都是，別的東西稍微優先
+      - (e.kind === 'shrine' && state.shrineLeft > 0 ? 0.6 : 0);   // 還沒請安時，神明桌比前面的蒲團優先
     if (score < bestScore) { bestScore = score; best = e; }
   }
   return best;
@@ -293,6 +328,8 @@ function renderButtons() {
   let ic = '✋', tx = '靠近互動', cls = '', sIc = null, sTx = '', name = '', hint = '';
   if (state.hiding) {
     ic = '🚪'; tx = '出來'; cls = 'ready'; name = T`躲在${state.hiding.name}`; hint = '躲著不會被看到，但不能動';
+  } else if (state.sitting) {
+    ic = '🧍'; tx = '起身'; cls = 'ready';   // 說明放在上方狀態列，免得擋住自己
   } else if (held) {
     cls = 'hold';
     name = T`手持 ${held.label}`;
@@ -307,6 +344,20 @@ function renderButtons() {
     if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = '活人會看到它浮在空中'; }
     else if (t.kind === 'switch') { ic = '💡'; tx = lightOn(t.room) ? '關燈 5' : '開燈 5'; hint = '燈自己開關，會嚇到房間裡的活人'; }
     else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關電視' : '開電視 5'; hint = '客廳裡的活人和醒著的主人都會嚇到'; }
+    else if (t.kind === 'offer') { ic = '🪙'; tx = '投錢'; hint = '贊助開發者，想說的話會在電視播出'; }
+    else if (t.kind === 'seat') {
+      ic = t.seat.lie ? '🛏️' : t.seat.zen ? '🧘' : '🪑'; tx = t.seat.lie ? '躺下' : t.seat.zen ? '打坐' : '坐下';
+      hint = t.seat.rock ? '坐上去椅子會自己搖：活人看到會嚇跑，主人看到算鬧鬼' : '休息時神力回得比較快；坐在醒著的主人旁邊，他會覺得安心';
+    }
+    else if (t.kind === 'toilet') { ic = '🚽'; tx = '沖水 5'; hint = '浴室裡的活人會嚇到，道士聽到聲音會過來看'; }
+    else if (t.kind === 'piano') { ic = '🎹'; tx = '彈琴 5'; hint = '客廳裡的活人會嚇到，道士聽到聲音會過來看'; }
+    else if (t.kind === 'mirror') { ic = '🪞'; tx = '照鏡子'; hint = '活人照得出人影，靈體照不出來'; }
+    else if (t.kind === 'shrine') {
+      ic = '🙏'; tx = state.shrineLeft > 0 ? '請安' : '請過安了'; cls = state.shrineLeft > 0 ? 'ready' : '';
+      hint = '向家裡供的神明請安，一天一次（神力 +10　功德 +1）';
+    }
+    else if (t.kind === 'books') { ic = '📚'; tx = '翻一翻'; hint = '隨手抽一本書看看'; }
+    else if (t.kind === 'fish') { ic = '🐟'; tx = '敲一敲'; hint = '魚好像看得見你'; }
     else if (t.kind === 'pc') { ic = '🖥️'; tx = state.pcOn ? '關電腦' : '開電腦 5'; hint = '螢幕自己亮起來，會嚇到書房裡的活人'; }
     else if (t.kind === 'mahjong') { ic = '🀄'; tx = '洗牌 5'; hint = '嘩啦啦的洗牌聲，會嚇到客廳裡的活人'; }
     else if (t.kind === 'book') { ic = '📖'; tx = T`看書 ${state.readLeft}`; hint = '功德 +1、神力 +5；有活人在會看到書自己翻'; }
@@ -353,6 +404,7 @@ function renderButtons() {
 function primary() {
   if (dialog.active) { dialog.advance(); return; }
   if (state.hiding) { toggleHide(); return; }
+  if (state.sitting) { standUp(); return; }
   if (sprintBlock()) return;
   const t = target;
   if (held) {
@@ -391,6 +443,34 @@ function primary() {
     if (!state.tvOn && !spendMana(5)) return;
     setTV(!state.tvOn);
     if (state.tvOn) onTV();
+  } else if (t.kind === 'offer') {
+    openOffer();
+  } else if (t.kind === 'seat') {
+    sitDown(t);
+  } else if (t.kind === 'toilet') {
+    if (!spendMana(5)) return;
+    SFX.flush();
+    onFlush(t.obj.position);
+  } else if (t.kind === 'piano') {
+    if (!spendMana(5)) return;
+    SFX.piano();
+    onPiano(t.obj.position);
+  } else if (t.kind === 'mirror') {
+    lookMirror(t.obj);
+  } else if (t.kind === 'shrine') {
+    if (state.shrineLeft <= 0) { toast('🙏 今天請過安了，明天再來'); return; }
+    state.shrineLeft--;
+    state.bowAnimT = 1;
+    gainMana(10); addMerit(1);
+    SFX.incense();
+    toast('🙏 向神明請安（神力+10　功德+1）');
+    updateHUD();
+  } else if (t.kind === 'books') {
+    mutter(BOOKS);
+  } else if (t.kind === 'fish') {
+    fishTank.t = 2.2;
+    SFX.pickup();
+    mutter(['魚嚇得亂竄。看來牠們看得見你。', '咕嚕咕嚕。', '牠們吐了個泡泡回禮。']);
   } else if (t.kind === 'pc') {
     if (!state.pcOn && !spendMana(5)) return;
     setPC(!state.pcOn);
@@ -442,10 +522,12 @@ function second() {
   if (!t) return;
   if (t.kind === 'visitor') bowTo(t.visitor);
   else if (t.kind === 'altar') {
+    if (state.wardLeft <= 0) { toast('🛡️ 今天鎮煞三次了，明天再來'); return; }
     if (!spendMana(30)) return;
+    state.wardLeft--;
     addHaunt(-10);
     SFX.ward(); flash('rgba(52,211,153,0.4)');
-    toast('🛡️ 鎮煞淨宅（鬧鬼-10）');
+    toast(T`🛡️ 鎮煞淨宅（鬧鬼-10，今天還能用 ${state.wardLeft} 次）`);
   }
 }
 function punch() {
@@ -522,6 +604,19 @@ export function updatePlayer(dt, t) {
   if (keys.ArrowLeft) player.yaw += 2 * dt;
   if (keys.ArrowRight) player.yaw -= 2 * dt;
   if (state.stunT > 0) state.stunT = Math.max(0, state.stunT - dt);
+  if (state.sitting) {
+    const s = state.sitting.seat;
+    sitT += dt;
+    if (Math.hypot(player.x - s.x, player.z - s.z) > 0.05) standUp(false);            // 被道士或煙霧逼走了
+    else if (state.phasing || (Math.hypot(ix, iy) > 0.4 && sitT > 0.5)) standUp();   // 推搖桿或開穿牆就起身
+    else if (owner.visible && dist2(owner.mesh.position.x, owner.mesh.position.z, s.x, s.z) < 0.7) {
+      standUp(); mutter(['哎呀，讓座讓座。', '主人要坐，你趕緊讓開。']);   // 主人一屁股坐下來
+    } else {
+      sitTick(dt);
+      if (s.rock && (rockT += dt) > 6) { rockT = 0; onRock(s); }
+    }
+    ix = 0; iy = 0;
+  }
   if (state.hiding || state.stunT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
   const mag = Math.hypot(ix, iy);
   state.moving = mag > 0.05;
@@ -531,7 +626,7 @@ export function updatePlayer(dt, t) {
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;
-    const speed = state.weakTimer > 0 ? 1.6 : state.phasing ? 4.6 : fast ? 5.0 : 3.1;
+    const speed = state.weakTimer > 0 ? 1.6 : state.phasing ? 5.6 : fast ? 6.2 : 3.7;
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     const vx = (sin * ny + cos * nx) * speed * dt;
     const vz = (cos * ny - sin * nx) * speed * dt;
@@ -545,7 +640,7 @@ export function updatePlayer(dt, t) {
   }
 
   // 穿牆結束時如果還在牆壁或家具裡，移到最近站得下的地方
-  if (!state.phasing && !canStand(player.x, player.z)) Object.assign(player, standSpot(player.x, player.z, ok));
+  if (!state.phasing && !state.sitting && !canStand(player.x, player.z)) Object.assign(player, standSpot(player.x, player.z, ok));
 
   if (state.weakTimer > 0) state.weakTimer = Math.max(0, state.weakTimer - dt);
   if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - dt);
@@ -559,6 +654,7 @@ export function updatePlayer(dt, t) {
   else if (state.stunT > 0) setStatusBar('📜 被符咒定住了！', 'danger');
   else if (state.manifestTimer > 0) setStatusBar(T`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
   else if (state.hiding) setStatusBar('🫥 躲藏中');
+  else if (state.sitting) setStatusBar(state.sitting.seat.lie || state.sitting.seat.zen ? '😌 休息中：每秒神力 +1，推搖桿起身' : '😌 休息中：每 2 秒神力 +1，推搖桿起身');
   else setStatusBar('');
 
   // 地基主本人：平時半透明，顯靈時變實體
@@ -567,9 +663,11 @@ export function updatePlayer(dt, t) {
   avatar.halo.material.opacity = solidNow ? 0.55 : 0.18;
   const bob = mag > 0.05 ? Math.abs(Math.sin(t * 9.5)) * 0.07 : Math.sin(t * 2.6) * 0.03;
   avatar.group.visible = !state.hiding;
-  avatar.group.position.set(player.x, bob, player.z);
-  avatar.group.rotation.y = player.yaw;
-  avatar.body.rotation.x = -Math.sin(state.bowAnimT * Math.PI) * 0.7;
+  // 坐著：身體縮短一點、落在椅面上；躺著：整個人放平
+  const st = state.sitting?.seat;
+  avatar.group.position.y = st ? (st.lie ? st.y + 0.2 : Math.max(0, st.y - 0.1)) : bob;
+  avatar.body.scale.y = st && !st.lie ? (st.zen ? 0.72 : 0.82) : 1;
+  avatar.body.rotation.x = st?.lie ? -Math.PI / 2 : st?.rock ? rocker.tilt.rotation.x : -Math.sin(state.bowAnimT * Math.PI) * 0.7;
   avatar.body.rotation.z = state.weakTimer > 0 ? Math.sin(t * 4.5) * 0.14 : 0;
   const swing = mag > 0.05 ? Math.sin(t * 9.5) * 0.35 : 0;
   avatar.armL.rotation.x = swing;
@@ -610,8 +708,11 @@ export function updateCamera() {
   if (state.shakeTime > 0) { sx = (Math.random() - 0.5) * 0.12; sy = (Math.random() - 0.5) * 0.12; }
   const maxH = insideHouse(player.x, player.z) ? HOUSE.h - 0.3 : 4.2;
   const camH = clamp(player.y + 1.25 - player.pitch * 1.3, 0.7, maxH);
-  avatar.group.position.x = player.x; avatar.group.position.z = player.z;
-  avatar.group.rotation.y = player.yaw;
+  // 坐著時身體朝椅子的方向，鏡頭照樣可以轉；躺著時腳在床尾
+  const st = state.sitting?.seat, off = st?.lie ? 0.5 : 0;
+  avatar.group.position.x = player.x + (st ? Math.sin(st.yaw) * off : 0);
+  avatar.group.position.z = player.z + (st ? Math.cos(st.yaw) * off : 0);
+  avatar.group.rotation.y = st ? st.yaw : player.yaw;
   camera.position.set(player.x + bx * camDist + sx, camH + sy, player.z + bz * camDist);
   camera.lookAt(player.x - bx * 4.5, Math.max(0.3, player.y + 0.15 + player.pitch * 3), player.z - bz * 4.5);
   // 鏡頭與地基主之間的東西淡出：看頭、腳、左右肩，以及鏡頭高度的正前方

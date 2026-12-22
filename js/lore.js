@@ -125,7 +125,7 @@ export function loreDawn(skipped = false) {
   morning = [];
   L.incenseDue = !skipped;   // 主人起床後才上香；快轉跳過的清晨不算，免得一直按就能刷香火
   if (skipped) morning.push(() => toast('⏭️ 快轉跨過了清晨，今天少一炷香'));
-  L.dreamUsed = false; L.askedMeal = false; L.mealAsk = 0; L.mealT = 45; L.stoveLeft = 3;
+  L.askedMeal = false; L.mealAsk = 0; L.mealT = 45; L.stoveLeft = 3;
   if (L.guard > 0) L.guard--;
   if (L.couplets > 0) L.couplets--;
   const f = state.dayCount % 3 === 0 ? FESTS[(state.dayCount / 3 - 1) % FESTS.length] : null;
@@ -248,7 +248,7 @@ export function readMemento(e) {
   ctx.fillStyle = '#fde68a'; ctx.font = 'bold 46px serif'; ctx.textAlign = 'center';
   ctx.fillText('灶', 48, 56); ctx.fillText('君', 48, 108);
   const paper = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.02), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
-  paper.position.set(-2.2, 1.5, 8.85);
+  paper.position.set(-7.1, 1.5, 16.35);
   scene.add(paper);
   interactables.push({ kind: 'stove', obj: paper, name: '灶神', r: 2.6 });
 }
@@ -279,6 +279,7 @@ hooks.moveOut = () => {
   state.incense = 50;   // 入厝有拜地基主
   state.tao.pending = null; state.tao.done = { 1: true };
   L.remind = null; L.askedMeal = true; L.incenseDue = false; L.going = false;
+  state.companyLeft = 1;
   if (L.oracle) closeOracle();
   for (const v of [...state.visitors]) if (v.side === 'flag' && v.target === 'owner') banish(v);   // 舊屋主欠的債，跟著他走
   resetOwner(SHIRT[L.profile]);
@@ -308,10 +309,11 @@ export function loreTick(dt) {
 export function loreSecond() {
   if (L.remind && L.remind.v.gone) L.remind = null;
   if (state.owner.status === 'away') L.incenseDue = false;   // 沒空上香就出門了
+  if (state.owner.status !== 'asleep') L.dreamUsed = false;   // 托夢一晚一次，他起床後才能再托
   if (L.oracle || state.tao.active || state.movingOut || owner.goal === 'bath' || !ownerSees()) return;
   // 主人要到矮桌前做的事：起床先上香，醒著一陣子後再擲筊問你吃飽沒
   const job = L.incenseDue ? burnIncense : !L.askedMeal && L.offered ? askMeal : null;
-  if (!job) return;
+  if (!job) { L.going = false; return; }
   if (job === askMeal && L.mealT > 0) { L.mealT--; return; }
   if (job === burnIncense && state.haunt >= 40) {
     L.incenseDue = false;
