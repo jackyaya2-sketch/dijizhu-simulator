@@ -1,6 +1,7 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
 import { state, RANKS, SFX, hooks, clockText, audio, PROFILES } from './core.js';
 import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE, LORE_GUIDE, MEMORIES } from './people.js';
+import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 
@@ -9,9 +10,11 @@ export function toast(msg) {
   const box = $('toast-box');
   while (box.children.length >= 3) box.firstChild.remove();
   const d = document.createElement('div');
-  d.className = 'toast'; d.textContent = msg;
+  d.className = 'toast'; show(d, msg);
   box.appendChild(d);
-  setTimeout(() => d.remove(), 3200);
+  const ms = Math.max(3200, d.textContent.length * 55);   // 句子長（英文）就多留一點時間
+  d.style.animationDuration = `${ms}ms`;
+  setTimeout(() => d.remove(), ms);
 }
 export function flash(color = 'rgba(255,230,150,0.45)') {
   const f = $('flash');
@@ -31,11 +34,12 @@ function nextBanner() {
   const el = $('banner');
   if (!b) { bannerBusy = false; return; }
   bannerBusy = true;
-  $('banner-main').textContent = b.text;
-  $('banner-sub').textContent = b.sub;
+  show($('banner-main'), b.text);
+  show($('banner-sub'), b.sub);
   el.className = `show ${b.tone}`;
   if (b.tone === 'bad') SFX.drum(); else SFX.reveal();
-  setTimeout(() => { el.className = ''; setTimeout(nextBanner, 260); }, 2100);
+  const ms = Math.max(2100, el.textContent.length * 48);   // 英文字數多，停久一點才看得完
+  setTimeout(() => { el.className = ''; setTimeout(nextBanner, 260); }, ms);
 }
 
 // ---------- 數值列 ----------
@@ -58,22 +62,22 @@ export function updateHUD() {
   $('clock-now').textContent = clockText();
   const key = state.movingOut ? 'moving' : (!state.owner.home ? 'away' : state.owner.status);
   const [txt, colr] = OWNER_TEXT[key] || OWNER_TEXT.away;
-  const os = $('owner-status');
-  os.textContent = txt + (state.lore.festival ? ` 🏮${state.lore.festival.name}` : ''); os.style.color = colr;
+  const os = $('owner-status'), fest = state.lore.festival;
+  show(os, fest ? T`${txt} 🏮${fest.name}` : txt); os.style.color = colr;
   const cur = RANKS[state.rank], next = RANKS[state.rank + 1];
-  $('rank-title').textContent = cur.title;
+  show($('rank-title'), cur.title);
   if (next) {
-    $('rank-fill').style.width = `${Math.min(100, ((state.merit - cur.at) / (next.at - cur.at)) * 100)}%`;
-    $('rank-num').innerHTML = `<i>功德 </i><span class="mini">📿</span>${Math.round(state.merit)}/${next.at}`;
+    $('rank-fill').style.width = `${Math.max(0, Math.min(100, ((state.merit - cur.at) / (next.at - cur.at)) * 100))}%`;
+    $('rank-num').innerHTML = `<i>${tr('功德')} </i><span class="mini">📿</span>${Math.round(state.merit)}/${next.at}`;
   } else {
     $('rank-fill').style.width = '100%';
-    $('rank-num').innerHTML = `<i>功德 </i><span class="mini">📿</span>${Math.round(state.merit)}`;
+    $('rank-num').innerHTML = `<i>${tr('功德')} </i><span class="mini">📿</span>${Math.round(state.merit)}`;
   }
   $('btn-sfx').textContent = audio.on ? '🔊' : '🔇';
   $('vignette').classList.toggle('phasing', state.phasing);
   const pb = $('btn-phase');
   pb.classList.toggle('on', state.phasing);
-  pb.textContent = state.phasing ? '👻 穿牆中' : '👻 穿牆 3/秒';
+  show(pb, state.phasing ? '👻 穿牆中' : '👻 穿牆 3/秒');
   const sb = $('btn-sprint');
   sb.classList.toggle('on', state.sprinting);
 }
@@ -85,12 +89,12 @@ export function updateHUD() {
   window.addEventListener('resize', sync);
   sync();
 }
-export function setRoom(name) { $('room-now').textContent = name; }
+export function setRoom(name) { show($('room-now'), name); }
 
 export function setStatusBar(text, tone = '') {
   const el = $('status-bar');
   if (!text) { el.className = ''; return; }
-  el.textContent = text;
+  show(el, text);
   el.className = `show ${tone}`;
 }
 
@@ -100,47 +104,47 @@ export function renderQuests() {
   for (const q of state.quests) {
     const d = document.createElement('div');
     d.className = 'quest';
-    d.textContent = q.text;
+    show(d, q.text);
     el.appendChild(d);
   }
 }
 
 // ---------- 對話框：逐字打出、點一下才換句、每句很短 ----------
-const CPS = 20;   // 每秒字數
+const CPS = 20;   // 每秒字數（中文）
 export const dialog = {
   active: false, lines: [], idx: 0, shown: 0, acc: 0, onDone: null, tick: 0,
+  line() { return tr(this.lines[this.idx]); },
+  draw() {
+    const line = this.line(), el = $('dlg-text');
+    el.textContent = line.slice(0, this.shown);
+    el.dataset.rest = line.slice(this.shown);   // 還沒打出來的字先佔位置，框才不會打到一半突然變高
+    $('dialog').classList.toggle('done', this.shown >= line.length);
+  },
+  finish() { this.shown = this.acc = this.line().length; this.draw(); },   // 直接顯示整句
   open(speaker, lines, onDone = null) {
     this.active = true;
     this.lines = lines; this.idx = 0; this.shown = 0; this.acc = 0;
     this.onDone = onDone;
-    $('dlg-name').textContent = speaker;
-    $('dlg-text').textContent = '';
+    show($('dlg-name'), speaker);
     $('dlg-page').textContent = lines.length > 1 ? `1/${lines.length}` : '';
     $('dialog').className = 'show';
+    this.draw();
   },
   update(dt) {
     if (!this.active) return;
-    const line = this.lines[this.idx];
-    if (this.shown < line.length) {
-      this.acc += dt * CPS;
-      const n = Math.min(line.length, Math.floor(this.acc));
-      if (n !== this.shown) {
-        this.shown = n;
-        $('dlg-text').textContent = line.slice(0, n);
-        if (++this.tick % 2 === 0) SFX.type();
-      }
-      $('dialog').classList.toggle('done', this.shown >= line.length);
-    }
+    const len = this.line().length;
+    if (this.shown >= len) return;
+    this.acc += dt * CPS * pace();
+    const n = Math.min(len, Math.floor(this.acc));
+    if (n === this.shown) return;
+    this.shown = n;
+    this.draw();
+    const beat = Math.floor(n / (2 * pace()));   // 打字聲：中文每兩個字一下，英文照比例
+    if (beat !== this.tick) { this.tick = beat; SFX.type(); }
   },
   advance() {
     if (!this.active) return;
-    const line = this.lines[this.idx];
-    if (this.shown < line.length) {          // 還在打字：先整句顯示
-      this.shown = line.length; this.acc = line.length;
-      $('dlg-text').textContent = line;
-      $('dialog').classList.add('done');
-      return;
-    }
+    if (this.shown < this.line().length) { this.finish(); return; }   // 還在打字：先整句顯示
     this.idx++;
     if (this.idx >= this.lines.length) {
       this.active = false;
@@ -150,8 +154,7 @@ export const dialog = {
       return;
     }
     this.shown = 0; this.acc = 0;
-    $('dlg-text').textContent = '';
-    $('dialog').classList.remove('done');
+    this.draw();
     $('dlg-page').textContent = `${this.idx + 1}/${this.lines.length}`;
   },
 };
@@ -163,29 +166,31 @@ export class Bubble {
     this.el = document.createElement('div');
     this.el.className = 'bubble';
     $('bubbles').appendChild(this.el);
-    this.text = ''; this.shown = 0; this.acc = 0; this.hold = 0;
+    this.msg = ''; this.shown = 0; this.acc = 0; this.hold = 0;
   }
-  say(text, hold = null) {
-    this.text = text; this.shown = 0; this.acc = 0;
-    this.hold = hold ?? (1.6 + text.length * 0.16);
+  say(msg, hold = null) {
+    this.msg = msg; this.shown = 0; this.acc = 0;
+    this.hold = hold ?? (1.6 + tr(msg).length * 0.16 / pace());
     this.el.textContent = '';
   }
   // 整句直接出現，不逐字打
-  shout(text, hold) {
-    this.say(text, hold);
-    this.shown = text.length; this.el.textContent = text;
+  shout(msg, hold) {
+    this.say(msg, hold);
+    this.shown = Infinity;
   }
   get busy() { return this.hold > 0; }
   // sx, sy：螢幕座標；visible：是否在鏡頭前且夠近
   update(dt, sx, sy, visible) {
     if (this.hold <= 0) { this.el.style.display = 'none'; return; }
-    if (this.shown < this.text.length) {
-      this.acc += dt * 14;
-      const n = Math.min(this.text.length, Math.floor(this.acc));
-      if (n !== this.shown) { this.shown = n; this.el.textContent = this.text.slice(0, n); }
+    const text = tr(this.msg);   // 每次都照目前的語言拿，切換後說到一半的話也會跟著換
+    if (this.shown < text.length) {
+      this.acc += dt * 14 * pace();
+      this.shown = Math.min(text.length, Math.floor(this.acc));
     } else {
       this.hold -= dt;
     }
+    const part = typed(text, this.shown);
+    if (this.el.textContent !== part) this.el.textContent = part;
     if (!visible) { this.el.style.display = 'none'; return; }
     this.el.style.display = 'block';
     this.el.style.left = `${sx}px`;
@@ -197,6 +202,7 @@ export class Bubble {
 
 // ---------- 視窗：圖鑑、每日結算、遊戲結束 ----------
 function openModal(html, onClose = null) {
+  if (state.gameOver) return;   // 遊戲結束的畫面不能被蓋掉
   const m = $('modal');
   $('modal-body').innerHTML = html;
   m.className = 'show';
@@ -207,8 +213,9 @@ function openModal(html, onClose = null) {
 
 // 幾個選項挑一個（托夢用）。選完才繼續遊戲
 export function choose(title, note, options) {
-  let html = `<div class="m-title">${title}</div><div class="m-note">${note}</div>`;
-  options.forEach((o, i) => { html += `<button class="m-btn m-opt" data-i="${i}">${o.label}${o.sub ? `<small>${o.sub}</small>` : ''}</button>`; });
+  if (state.gameOver) return;
+  let html = `<div class="m-title">${tr(title)}</div><div class="m-note">${tr(note)}</div>`;
+  options.forEach((o, i) => { html += `<button class="m-btn m-opt" data-i="${i}">${tr(o.label)}${o.sub ? `<small>${tr(o.sub)}</small>` : ''}</button>`; });
   $('modal-body').innerHTML = html;
   $('modal').className = 'show';
   state.paused = true;
@@ -223,49 +230,50 @@ export function choose(title, note, options) {
 
 const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗', ancestor: '靈・祖先', reaper: '靈・官差', imp: '靈・惡靈',
   water: '靈・惡靈', hungry: '靈・餓鬼', peer: '靈・同行', fake: '靈・邪祟' };
+const section = (name, items) => `<div class="m-sec">${tr(name)}</div><ul class="m-list">${items.map(x => `<li>${tr(x)}</li>`).join('')}</ul>`;
 export function openCodex() {
-  let html = '<div class="m-title">📖 地基主手札</div><div class="m-sec">怎麼分辨</div><ul class="m-list">';
-  for (const g of GUIDE) html += `<li>${g}</li>`;
-  html += '</ul><div class="m-sec">數值</div><ul class="m-list">';
-  for (const [k, v] of STAT_GUIDE) html += `<li><b>${k}</b>：${v}</li>`;
-  html += '</ul><div class="m-sec">道士</div><ul class="m-list">';
-  for (const g of TAO_GUIDE) html += `<li>${g}</li>`;
-  html += '</ul><div class="m-sec">民俗</div><ul class="m-list">';
-  for (const g of LORE_GUIDE) html += `<li>${g}</li>`;
-  const pf = PROFILES[state.lore.profile];
-  html += `</ul><div class="m-sec">屋主</div><ul class="m-list"><li>第 ${state.lore.ownerNo} 任・<b>${pf.name}</b>：${pf.note}</li></ul>`;
-  html += '<div class="m-sec">身世</div><ul class="m-list">';
-  MEMORIES.forEach((m, i) => { html += `<li>${state.lore.memories.includes(i) ? `<b>${m.name}</b>　${m.gist}` : `？？？（升到「${RANKS[i + 1].title}」後出現）`}</li>`; });
-  html += '</ul><div class="m-sec">位階</div><ul class="m-list">';
-  RANKS.forEach((r, i) => {
-    html += `<li>${i === state.rank ? '<b>▶ ' : ''}${r.title}${i === state.rank ? '</b>' : ''}　功德 ${r.at}${i ? `　神力上限 ${100 + i * 20}、揮拳 ${25 + i * 5}` : ''}</li>`;
-  });
-  html += '</ul><div class="m-sec">見過的訪客</div><div class="codex">';
+  const lo = state.lore, pf = PROFILES[lo.profile];
+  const owner = [T`第 ${lo.ownerNo} 任・<b>${pf.name}</b>：${pf.note}`];
+  if (pf.hauntK > 1) owner.push(T`這位屋主的鬧鬼漲得比較快，是上面數字的 ${pf.hauntK} 倍。`);
+  if (pf.hauntK < 1) owner.push(T`這位屋主的鬧鬼漲得比較慢，是上面數字的 ${pf.hauntK} 倍。`);
+  let html = `<div class="m-title">${tr('📖 地基主手札')}</div>` +
+    section('怎麼分辨', GUIDE) +
+    section('數值', STAT_GUIDE.map(([k, v]) => T`<b>${k}</b>：${v}`)) +
+    section('道士', TAO_GUIDE) +
+    section('民俗', LORE_GUIDE) +
+    section('屋主', owner) +
+    section('身世', MEMORIES.map((m, i) => (lo.memories.includes(i) ? T`<b>${m.name}</b>　${m.gist}` : T`？？？（升到「${RANKS[i + 1].title}」後出現）`))) +
+    section('位階', RANKS.map((r, i) => {
+      const name = i === state.rank ? T`<b>▶ ${r.title}</b>` : r.title;
+      return i ? T`${name}　功德 ${r.at}　神力上限 ${100 + i * 20}、揮拳 ${25 + i * 5}` : T`${name}　功德 ${r.at}`;
+    })) +
+    `<div class="m-sec">${tr('見過的訪客')}</div><div class="codex">`;
   for (const id in IDENT) {
     const d = IDENT[id], seen = !!state.codex[id];
-    html += `<div class="cx ${seen ? '' : 'unk'}"><div class="cx-n">${seen ? `${d.icon} ${d.name}` : '？？？'}</div>` +
-      `<div class="cx-s">${seen ? SIDE_TEXT[d.side] : '尚未識破'}</div>` +
-      `<div class="cx-t">${seen ? d.tells : '——'}</div></div>`;
+    html += `<div class="cx ${seen ? '' : 'unk'}"><div class="cx-n">${seen ? `${d.icon} ${tr(d.name)}` : tr('？？？')}</div>` +
+      `<div class="cx-s">${tr(seen ? SIDE_TEXT[d.side] : '尚未識破')}</div>` +
+      `<div class="cx-t">${seen ? tr(d.tells) : '——'}</div></div>`;
   }
-  html += '</div><button class="m-btn" data-close>闔上手札</button>';
+  html += `</div><button class="m-btn" data-close>${tr('闔上手札')}</button>`;
   openModal(html);
 }
 
+const cell = (n, name) => `<div><b>${n}</b><span>${tr(name)}</span></div>`;   // 結算格子：一個數字配一個名稱
+
 export function showSummary(onClose) {
   const d = state.daily;
-  const grade = d.wrong === 0 && d.right + d.wishes >= 3 ? '明察秋毫' : (d.right + d.wishes > d.wrong ? '盡忠職守' : '有待加強');
-  const word = { 明察秋毫: '這一筆，我會往上呈報。', 盡忠職守: '功比過多，記你一筆好的。', 有待加強: '看清楚再出手，我都記著。' }[grade];
+  const good = d.right + d.wishes;
+  const grade = d.wrong === 0 && good >= 3 ? '明察秋毫' : good > d.wrong ? '盡忠職守' : good === 0 && d.wrong === 0 ? '平安無事' : '有待加強';
+  const word = { 明察秋毫: '這一筆，我會往上呈報。', 盡忠職守: '功比過多，記你一筆好的。', 平安無事: '家裡平平安安，就是好事。', 有待加強: '看清楚再出手，我都記著。' }[grade];
   const lo = state.lore;
   openModal(
-    `<div class="m-title">📜 灶神的功過簿・第 ${state.dayCount - 1} 天</div>` +
-    `<div class="m-grade">${grade}</div>` +
-    `<div class="m-grid">` +
-    `<div><b>${d.right}</b><span>看對了</span></div>` +
-    `<div><b>${d.wrong}</b><span>看走眼</span></div>` +
-    `<div><b>${d.wishes}</b><span>完成心願</span></div>` +
-    `<div><b>${d.merit >= 0 ? '+' : ''}${Math.round(d.merit)}</b><span>功德</span></div>` +
-    `</div><div class="m-note">灶神：「${word}」<br>${lo.offered ? `今日供品：${lo.offering.name}` : '今天沒有供品'}　香火 ${Math.round(state.incense)}</div>` +
-    `<button class="m-btn" data-close>新的一天</button>`, onClose);
+    `<div class="m-title">${T`📜 灶神的功過簿・第 ${state.dayCount - 1} 天`}</div>` +
+    `<div class="m-grade">${tr(grade)}</div>` +
+    `<div class="m-grid">${cell(d.right, '看對了')}${cell(d.wrong, '看走眼')}${cell(d.wishes, '完成心願')}` +
+    `${cell(`${d.merit >= 0 ? '+' : ''}${Math.round(d.merit)}`, '功德')}</div>` +
+    `<div class="m-note">${T`灶神：「${word}」`}<br>` +
+    `${T`${lo.offered ? T`今日供品：${lo.offering.name}` : '今天沒有供品'}　香火 ${Math.round(state.incense)}`}</div>` +
+    `<button class="m-btn" data-close>${tr('新的一天')}</button>`, onClose);
 }
 
 export function showGameOver(kind) {
@@ -274,15 +282,34 @@ export function showGameOver(kind) {
     ? ['🕯️', '香火斷絕', '主人不再相信家裡有地基主，矮桌被收進了儲藏室。']
     : ['🏚️', '這裡成了凶宅', '三任屋主都被嚇走，再也沒有人敢住進來。'];
   $('modal-body').innerHTML =
-    `<div class="m-emoji">${text[0]}</div><div class="m-title bad">${text[1]}</div>` +
-    `<div class="m-note">${text[2]}</div>` +
-    `<div class="m-grid"><div><b>${state.dayCount}</b><span>守護天數</span></div>` +
-    `<div><b>${RANKS[state.rank].title}</b><span>位階</span></div>` +
-    `<div><b>${state.lore.ownerNo}</b><span>歷任屋主</span></div>` +
-    `<div><b>${Math.round(state.merit)}</b><span>功德</span></div></div>` +
-    `<button class="m-btn bad" onclick="location.reload()">重新開始</button>`;
+    `<div class="m-emoji">${text[0]}</div><div class="m-title bad">${tr(text[1])}</div>` +
+    `<div class="m-note">${tr(text[2])}</div>` +
+    `<div class="m-grid">${cell(state.dayCount, '守護天數')}${cell(tr(RANKS[state.rank].title), '位階')}` +
+    `${cell(state.lore.ownerNo, '歷任屋主')}${cell(Math.round(state.merit), '功德')}</div>` +
+    `<button class="m-btn bad" onclick="location.reload()">${tr('重新開始')}</button>`;
   $('modal').className = 'show';
 }
+
+// 開場：選好語言才開始。兩種語言同時列出來，上次選的那個比較亮
+export function showStart(onPick) {
+  $('modal-body').innerHTML =
+    '<div class="m-emoji">🏮</div><div class="m-title">地基主模擬器</div><div class="m-sub">House Guardian Simulator</div>' +
+    Object.entries(LANGS).map(([id, [name, go]]) =>
+      `<button class="m-btn m-lang ${id === getLang() ? '' : 'alt'}" lang="${id}" data-lang="${id}">${name}<small>${go}</small></button>`).join('');
+  $('modal').className = 'show';
+  state.paused = true;
+  $('modal-body').querySelectorAll('[data-lang]').forEach(b => {
+    b.onclick = () => {
+      $('modal').className = ''; state.paused = false;
+      setLang(b.dataset.lang);
+      SFX.incense();   // 第一下點擊就出聲，手機之後才會有聲音
+      onPick();
+    };
+  });
+}
+
+// 切換語言：有 data-t 的字已經自動換好，這裡處理其他的
+onLang(() => { updateHUD(); if (dialog.active) dialog.finish(); });
 
 hooks.toast = toast;
 hooks.banner = banner;

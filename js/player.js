@@ -1,16 +1,17 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
 import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, ownerSees, hooks } from './core.js';
 import {
-  scene, camera, canStand, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
+  scene, camera, canStand, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
   removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt,
 } from './world.js';
 import { buildPlayerAvatar } from './people.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
   talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, owner,
-  punchShout, onMahjong, onRead, onClean, onPC, onTV,
+  punchShout, onMahjong, onRead, onClean, onPC, onTV, stillHere,
 } from './visitors.js';
 import { openDream, readMemento, askStove } from './lore.js';
+import { T, show } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const avatar = buildPlayerAvatar();
@@ -88,6 +89,7 @@ wrapEl.addEventListener('pointerup', e => {
 wrapEl.addEventListener('pointercancel', () => { lookId = null; });
 
 window.addEventListener('keydown', e => {
+  if (e.code === 'Space' && !state.paused && !state.gameOver) e.preventDefault();   // 空白鍵只用來互動，不去觸發剛按過的按鈕
   if (e.repeat) return;
   keys[e.code] = true;
   if (dialog.active) {
@@ -119,7 +121,7 @@ function setHeld(p) {
   btnDrop.classList.toggle('show', !!p);
   btnInfuse.classList.toggle('show', !!p && !isVac(p));
   btnInfuse.classList.remove('on');
-  $('i-tx').textContent = '灌注 20';
+  show($('i-tx'), '灌注 20');
 }
 function sendHome(p) {
   p.state = 'home';
@@ -131,18 +133,26 @@ function dropHeld(silent) {
   const p = held;
   setHeld(null);
   sendHome(p);
-  if (!silent) { SFX.clatter(); toast(`把${p.label}放回原位`); }
+  if (!silent) { SFX.clatter(); toast(T`把${p.label}放回原位`); }
 }
-function throwHeld() {
+const THROW_V = 10.5, GRAV = 14.5, THROW_FAR = 10;
+// 平常丟向畫面中央；點了某個人（aim）就算好拋物線丟向他，他在走動也打得到
+function throwHeld(aim = null) {
   if (!spendMana(10)) return;
   const p = held;
   const infused = p.infused;
   setHeld(null);
   p.infused = infused;
   p.state = 'flying'; p.hitChecked = false; p.landTimer = 0;
-  const dir = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).normalize();
-  p.vel.copy(dir).multiplyScalar(10.5);
-  p.vel.y += 2.6;
+  p.aim = aim;
+  if (aim) {
+    const to = aim.mesh.position, from = p.mesh.position;
+    p.eta = Math.max(0.6, dist2(to.x, to.z, from.x, from.z)) / THROW_V;   // 幾秒後飛到
+    p.vel.set(0, (0.8 - from.y) / p.eta + GRAV * p.eta / 2, 0);           // 水平方向在 updateThrown 裡跟著他修正
+  } else {
+    p.vel.set(0, 0, -1).applyQuaternion(camera.quaternion).multiplyScalar(THROW_V);
+    p.vel.y += 2.6;
+  }
   p.spin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
   if (!thrown.includes(p)) thrown.push(p);
   SFX.throw();
@@ -158,7 +168,12 @@ function updateThrown(dt) {
   for (let i = thrown.length - 1; i >= 0; i--) {
     const p = thrown[i];
     if (p.state === 'flying') {
-      p.vel.y -= 14.5 * dt;
+      p.vel.y -= GRAV * dt;
+      if (p.aim && !p.hitChecked && p.eta > 0) {
+        const to = p.aim.mesh.position, t = Math.max(dt, p.eta);
+        p.vel.x = (to.x - p.mesh.position.x) / t; p.vel.z = (to.z - p.mesh.position.z) / t;
+        p.eta -= dt;
+      }
       p.mesh.position.addScaledVector(p.vel, dt);
       p.mesh.rotation.x += p.spin.x * dt;
       p.mesh.rotation.y += p.spin.y * dt;
@@ -172,7 +187,7 @@ function updateThrown(dt) {
           }
         }
       }
-      if (wallAt(p.mesh.position.x, p.mesh.position.z, 0.05)) { p.vel.x *= -0.4; p.vel.z *= -0.4; p.mesh.position.addScaledVector(p.vel, dt * 2); }
+      if (wallAt(p.mesh.position.x, p.mesh.position.z, 0.05)) { p.aim = null; p.vel.x *= -0.4; p.vel.z *= -0.4; p.mesh.position.addScaledVector(p.vel, dt * 2); }
       if (p.mesh.position.y <= p.groundY) {
         p.mesh.position.y = p.groundY;
         if (Math.abs(p.vel.y) > 2.2) {
@@ -198,10 +213,11 @@ const tmp = new THREE.Vector3();
 // 這個東西現在能不能互動：能的話回傳距離，否則 -1（-2＝只是太遠）
 function reach(e, extra = 0) {
   if (e.kind === 'prop' && (e.prop === held || e.prop.state === 'flying')) return -1;
-  if (e.kind === 'visitor' && (e.visitor.gone || e.visitor.ascend > 0)) return -1;
+  if (e.kind === 'visitor' && !stillHere(e.visitor)) return -1;
   if (e.kind === 'owner' && !owner.visible) return -1;
-  // 手上有東西時只鎖定訪客；拿吸塵器時只鎖定髒亂
-  if (held && e.kind !== (isVac(held) ? 'dirt' : 'visitor')) return -1;
+  // 手上有東西時只鎖定訪客，拿吸塵器時只鎖定髒亂；道士要來或在場時，藏身處照樣能躲
+  const canHide = e.kind === 'hide' && (state.tao.active || state.tao.pending);
+  if (held && !canHide && e.kind !== (isVac(held) ? 'dirt' : 'visitor')) return -1;
   e.obj.getWorldPosition(tmp);
   const d = Math.hypot(tmp.x - player.x, tmp.z - player.z);
   if (d > e.r + extra) return -2;
@@ -223,8 +239,13 @@ function tapPick(cx, cy) {
     if (!e) continue;
     const d = reach(e, 1);   // 用點的可以比對準再遠一公尺
     if (d === -1) continue;
-    if (d === -2) { toast('太遠了，走近一點'); return; }
+    // 手上有東西時點人＝丟向他，離遠一點也丟得到；他要的東西還是得走近遞給他
+    const toss = held && e.kind === 'visitor' && !wantsItem(e.visitor, held);
+    if (toss && !losClear(player.x, player.z, tmp.x, tmp.z)) continue;   // 隔著牆丟不到
+    if (toss ? dist2(tmp.x, tmp.z, player.x, player.z) > THROW_FAR : d === -2) { toast('太遠了，走近一點'); return; }
     if (sprintBlock()) return;
+    if (toss) { throwHeld(e.visitor); return; }
+    if (held && e.kind === 'hide') { toggleHide(e); return; }
     target = e;
     primary();
     return;
@@ -238,10 +259,12 @@ function toggleHide(e) {
   state.phasing = false;
   state.hiding = e;
   SFX.door();
-  toast(`🫥 躲進${e.name}，再按一次出來`);
+  toast(T`🫥 躲進${e.name}，再按一次出來`);
   updateHUD();
   lastKey = '';
 }
+// 道士來了又剛好拿著東西：身邊有藏身處就用第二顆按鈕躲（東西會自動放回原位）
+const hideNear = () => (held ? interactables.find(e => e.kind === 'hide' && reach(e) >= 0) : null);
 function sprintBlock() {
   if (!state.sprinting) return false;
   toast('💨 疾行中不能互動，放開疾行');
@@ -253,6 +276,7 @@ function findTarget() {
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bestScore = 99;
   for (const e of interactables) {
+    if (held && e.kind === 'hide') continue;   // 主按鈕留給丟東西
     const d = reach(e);
     if (d < 0) continue;
     const dx = tmp.x - player.x, dz = tmp.z - player.z;
@@ -268,15 +292,16 @@ function renderButtons() {
   const t = target;
   let ic = '✋', tx = '靠近互動', cls = '', sIc = null, sTx = '', name = '', hint = '';
   if (state.hiding) {
-    ic = '🚪'; tx = '出來'; cls = 'ready'; name = `躲在${state.hiding.name}`; hint = '躲著不會被看到，但不能動';
+    ic = '🚪'; tx = '出來'; cls = 'ready'; name = T`躲在${state.hiding.name}`; hint = '躲著不會被看到，但不能動';
   } else if (held) {
     cls = 'hold';
-    name = `手持 ${held.label}`;
+    name = T`手持 ${held.label}`;
     if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) { ic = '🤲'; tx = '遞給他'; hint = '這是他要的東西'; }
     else if (isVac(held)) {
       ic = '🌀'; tx = t ? '吸乾淨' : '找髒亂'; hint = t ? '香火 +2' : '靠近髒亂就能打掃，小心被活人看到';
     }
-    else { ic = '📤'; tx = '丟出 10'; hint = held.infused ? '已灌注神力，直擊靈體傷害大增' : '嚇活人用砸的，打靈體要直擊'; }
+    else { ic = '📤'; tx = '丟出 10'; hint = held.infused ? '已灌注神力，直擊靈體傷害大增' : '點誰就丟向誰，按鈕丟向正前方'; }
+    if (hideNear()) { sIc = '🫥'; sTx = '躲進去'; }
   } else if (t) {
     name = t.name; cls = 'ready';
     if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = '活人會看到它浮在空中'; }
@@ -284,20 +309,20 @@ function renderButtons() {
     else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關電視' : '開電視 5'; hint = '客廳裡的活人和醒著的主人都會嚇到'; }
     else if (t.kind === 'pc') { ic = '🖥️'; tx = state.pcOn ? '關電腦' : '開電腦 5'; hint = '螢幕自己亮起來，會嚇到書房裡的活人'; }
     else if (t.kind === 'mahjong') { ic = '🀄'; tx = '洗牌 5'; hint = '嘩啦啦的洗牌聲，會嚇到客廳裡的活人'; }
-    else if (t.kind === 'book') { ic = '📖'; tx = `看書 ${state.readLeft}`; hint = '功德 +1、神力 +5；有活人在會看到書自己翻'; }
+    else if (t.kind === 'book') { ic = '📖'; tx = T`看書 ${state.readLeft}`; hint = '功德 +1、神力 +5；有活人在會看到書自己翻'; }
     else if (t.kind === 'dirt') { ic = '🧹'; tx = '要吸塵器'; cls = ''; hint = '先到後陽台拿吸塵器'; }
     else if (t.kind === 'hide') { ic = '🫥'; tx = '躲進去'; hint = '道士來的時候可以躲在這裡'; }
     else if (t.kind === 'memento') { ic = '✨'; tx = '查看'; hint = '很久以前的舊物'; }
-    else if (t.kind === 'stove') { ic = '🔥'; tx = `請教 ${state.lore.stoveLeft}`; hint = '今天的功過，還有屋裡有幾位不是人'; }
-    else if (t.kind === 'cat') { ic = '🐾'; tx = `摸貓 ${state.catLeft}`; hint = '牠盯著誰看，誰就不是活人'; }
+    else if (t.kind === 'stove') { ic = '🔥'; tx = T`請教 ${state.lore.stoveLeft}`; hint = '今天的功過，還有屋裡有幾位不是人'; }
+    else if (t.kind === 'cat') { ic = '🐾'; tx = T`摸貓 ${state.catLeft}`; hint = '牠盯著誰看，誰就不是活人'; }
     else if (t.kind === 'altar') {
       if (state.worshipReady) { ic = '🍗'; tx = '享用供品'; }
       else { ic = '💨'; tx = '吸收中'; cls = ''; }
-      hint = `${state.worshipReady ? `今日供品：${state.lore.offering.name}　` : ''}站在旁邊每秒神力 +${1 + Math.floor(state.incense / 40)}`;
+      hint = T`${state.worshipReady ? T`今日供品：${state.lore.offering.name}　` : ''}站在旁邊每秒神力 +${1 + Math.floor(state.incense / 40)}`;
       sIc = '🛡️'; sTx = '鎮煞 30';
     } else if (t.kind === 'owner') {
       const dv = dreamTarget();
-      if (dv) { ic = '🌙'; tx = '託夢'; hint = owner.lying ? '走進他的夢裡化解舊債' : '要等主人睡著'; }
+      if (dv) { ic = '🌙'; tx = '托夢'; hint = owner.lying ? '走進他的夢裡化解舊債' : '要等主人睡著'; }
       else if (owner.lying) { ic = '🌙'; tx = '托夢 15'; cls = state.lore.dreamUsed ? '' : 'ready'; hint = state.lore.dreamUsed ? '今天已經托過夢了' : '走進他的夢裡說一句話，一天一次'; }
       else { ic = '👀'; tx = '主人'; cls = ''; hint = '他看不見你'; }
     } else if (t.kind === 'visitor') {
@@ -306,7 +331,7 @@ function renderButtons() {
       name = '？？？';
       cls = 'talk'; ic = '✋'; tx = '互動';
       hint = (v.side === 'evil' || v.side === 'flag') && v.revealed && v.hp < v.maxHp
-        ? `剩 ${Math.max(0, Math.round(v.hp / v.maxHp * 100))}%` : '互動、行禮、揮拳都是試探';
+        ? T`剩 ${Math.max(0, Math.round(v.hp / v.maxHp * 100))}%` : '互動、行禮、揮拳都是試探';
       sIc = '🙏'; sTx = '行禮';
     }
   }
@@ -314,13 +339,13 @@ function renderButtons() {
   const key = `${ic}|${tx}|${cls}|${sIc}|${sTx}|${name}|${hint}`;
   if (key === lastKey) return;
   lastKey = key;
-  $('p-ic').textContent = ic; $('p-tx').textContent = tx;
+  $('p-ic').textContent = ic; show($('p-tx'), tx);
   btnPrimary.className = `act ${cls}`;
   btnSecond.classList.toggle('show', !!sIc);
-  if (sIc) { $('s-ic').textContent = sIc; $('s-tx').textContent = sTx; }
+  if (sIc) { $('s-ic').textContent = sIc; show($('s-tx'), sTx); }
   $('aim-pill').classList.toggle('show', !!name);
-  $('aim-name').textContent = name;
-  $('aim-hint').textContent = hint;
+  show($('aim-name'), name);
+  show($('aim-hint'), hint);
   $('crosshair').classList.toggle('locked', !!t);
 }
 
@@ -396,7 +421,7 @@ function primary() {
       gainMana(gain);
       SFX.incense(); flash('rgba(251,191,36,0.35)');
       absorbBurst(14, true, player);
-      toast(`🍗 享用${of.name}（神力+${gain}）${of.note || ''}`);
+      toast(T`🍗 享用${of.name}（神力+${gain}）${of.note || ''}`);
     } else {
       toast('💨 站在矮桌旁就會自動吸香火');
     }
@@ -411,6 +436,8 @@ function primary() {
 function second() {
   if (dialog.active || state.hiding) return;
   if (sprintBlock()) return;
+  const spot = hideNear();
+  if (spot) { toggleHide(spot); return; }
   const t = target;
   if (!t) return;
   if (t.kind === 'visitor') bowTo(t.visitor);
@@ -429,7 +456,7 @@ function punch() {
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bd = 2.7;
   for (const v of state.visitors) {
-    if (v.gone || v.ascend > 0) continue;
+    if (!stillHere(v)) continue;
     const dx = v.mesh.position.x - player.x, dz = v.mesh.position.z - player.z, d = Math.hypot(dx, dz);
     if (d < bd && (dx * fx + dz * fz) / Math.max(0.01, d) > 0.3) { bd = d; best = v; }
   }
@@ -450,7 +477,7 @@ function infuse() {
   if (!spendMana(20)) return;
   held.infused = true;
   btnInfuse.classList.add('on');
-  $('i-tx').textContent = '已灌注';
+  show($('i-tx'), '已灌注');
   SFX.infuse(); flash('rgba(253,224,71,0.4)');
   lastKey = '';
 }
@@ -498,6 +525,9 @@ export function updatePlayer(dt, t) {
   if (state.hiding || state.stunT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
   const mag = Math.hypot(ix, iy);
   state.moving = mag > 0.05;
+  // 封門符貼著的時候，走門或穿牆都出不了屋子
+  const sealed = state.tao.sealed && insideHouse(player.x, player.z);
+  const ok = (x, z) => canStand(x, z, state.phasing) && !(sealed && !insideHouse(x, z));
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;
@@ -506,9 +536,6 @@ export function updatePlayer(dt, t) {
     const vx = (sin * ny + cos * nx) * speed * dt;
     const vz = (cos * ny - sin * nx) * speed * dt;
     let blocked = false;
-    // 封門符貼著的時候，走門或穿牆都出不了屋子
-    const sealed = state.tao.sealed && insideHouse(player.x, player.z);
-    const ok = (x, z) => canStand(x, z, state.phasing) && !(sealed && !insideHouse(x, z));
     if (ok(player.x + vx, player.z)) player.x += vx; else blocked = true;
     if (ok(player.x, player.z + vz)) player.z += vz; else blocked = true;
     if (blocked) {
@@ -517,6 +544,9 @@ export function updatePlayer(dt, t) {
     }
   }
 
+  // 穿牆結束時如果還在牆壁或家具裡，移到最近站得下的地方
+  if (!state.phasing && !canStand(player.x, player.z)) Object.assign(player, standSpot(player.x, player.z, ok));
+
   if (state.weakTimer > 0) state.weakTimer = Math.max(0, state.weakTimer - dt);
   if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - dt);
   if (state.punchCd > 0) state.punchCd -= dt;
@@ -524,10 +554,10 @@ export function updatePlayer(dt, t) {
   if (state.bowAnimT > 0) state.bowAnimT = Math.max(0, state.bowAnimT - dt * 1.4);
 
   const chasing = state.visitors.find(v => v.aggro > 0);
-  if (state.weakTimer > 0) setStatusBar(`💚 療癒中（剩 ${Math.ceil(state.weakTimer)} 秒）`);
+  if (state.weakTimer > 0) setStatusBar(T`💚 療癒中（剩 ${Math.ceil(state.weakTimer)} 秒）`);
   else if (chasing) setStatusBar(chasing.side === 'flag' ? '🏴 黑令旗追擊中！逃到屋外等他冷靜' : '👹 惡靈纏上你了！打倒他', 'danger');
   else if (state.stunT > 0) setStatusBar('📜 被符咒定住了！', 'danger');
-  else if (state.manifestTimer > 0) setStatusBar(`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
+  else if (state.manifestTimer > 0) setStatusBar(T`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
   else if (state.hiding) setStatusBar('🫥 躲藏中');
   else setStatusBar('');
 
@@ -593,4 +623,4 @@ export function updateCamera() {
   fadeOccluders(camera.position, sight, dt);
 }
 
-hooks.dropHeld = () => dropHeld(true);
+hooks.release = p => { if (held === p) dropHeld(true); };

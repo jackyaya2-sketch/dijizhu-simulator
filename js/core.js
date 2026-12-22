@@ -1,5 +1,6 @@
 // 核心：共用狀態、數值規則、時鐘、音效。其他模組都從這裡取用。
 import * as THREE from '../lib/three.module.js';
+import { T, tr } from './i18n.js';
 export { THREE };
 
 // ---------- 小工具 ----------
@@ -73,6 +74,7 @@ export const hooks = {
   // 以下由 lore.js 填入：升階、補拜提醒、擲筊、主人搬走、出場權重
   rankUp() {}, remind() { return false; }, oracle() { return false; }, moveOut() { hooks.gameOver('haunt'); }, weight() { return 1; },
   charm() {}, charmOut() {}, reno() {}, renoEnd() {},
+  release() {},   // player.js 填入：手上拿著的東西要消失時先放開
 };
 
 // ---------- 位階：功德累積升階，每階強化能力 ----------
@@ -131,7 +133,7 @@ export function gainMana(n) {
   state.mana = clamp(state.mana + n, 0, state.maxMana);
 }
 export function spendMana(n) {
-  if (state.mana < n) { SFX.bad(); hooks.toast(`神力不足（需 ${n}）`); return false; }
+  if (state.mana < n) { SFX.bad(); hooks.toast(T`神力不足（需 ${n}）`); return false; }
   state.mana -= n;
   hooks.hud();
   return true;
@@ -143,10 +145,12 @@ export const PROFILES = {
   family: { name: '小家庭', hauntK: 1.25, note: '在家時間長、膽子小，親友和小孩常來。' },
   student: { name: '租屋學生', hauntK: 0.7, note: '不太信邪，但也不太拜拜，香火要自己想辦法。' },
 };
+// 增加時依這一任屋主的膽量調整，取整數；回傳實際加了多少，給畫面上的文字用
 export function addHaunt(n) {
-  if (n > 0) n *= PROFILES[state.lore.profile].hauntK;
+  if (n > 0) n = Math.round(n * PROFILES[state.lore.profile].hauntK);
   state.haunt = clamp(state.haunt + n, 0, 100);
   hooks.hud();
+  return n;
 }
 export function addIncense(n) {
   state.incense = clamp(state.incense + n, 0, 100);
@@ -154,32 +158,28 @@ export function addIncense(n) {
   if (state.incense <= 0 && !state.gameOver) hooks.gameOver('incense');
 }
 export function addMerit(n) {
+  const before = state.merit;
   state.merit = Math.max(0, state.merit + n);
-  state.daily.merit += n;
+  state.daily.merit += state.merit - before;   // 功德不會低於 0，結算只記真的扣掉的
   while (state.rank < RANKS.length - 1 && state.merit >= RANKS[state.rank + 1].at) {
     state.rank++;
     state.maxMana += 20;
     state.mana = state.maxMana;
     SFX.holy();
-    hooks.banner(`升階・${RANKS[state.rank].title}`, 'good', '神力上限 +20　揮拳更強');
+    hooks.banner(T`升階・${RANKS[state.rank].title}`, 'good', '神力上限 +20　揮拳更強');
     hooks.rankUp(state.rank);
   }
   hooks.hud();
 }
 export const ownerSees = () => state.owner.home && state.owner.status === 'awake';
 // 只有主人在家且醒著，靈異現象才會被察覺而增加鬧鬼
-export function hauntIfSeen(n) {
-  if (!ownerSees()) return 0;
-  if (hooks.remind()) return 0;   // 動工沒先拜：這次怪事被主人當成地基主的提醒
-  addHaunt(n);
-  return n;
-}
+export const hauntIfSeen = n => (ownerSees() ? addHaunt(n) : 0);
 
 // ---------- 時鐘與主人作息 ----------
 export function clockText() {
   const hh = String(Math.floor(state.minutes / 60)).padStart(2, '0');
   const mm = String(state.minutes % 60).padStart(2, '0');
-  return `${WEEKDAYS[state.dayIdx]} ${hh}:${mm}`;
+  return `${tr(WEEKDAYS[state.dayIdx])} ${hh}:${mm}`;
 }
 export function ownerSchedule() {
   const m = state.minutes, pf = state.lore.profile;
@@ -236,4 +236,13 @@ export function blobShadow(sx = 1, sz = 1, y = 0.018) {
   m.rotation.x = -Math.PI / 2;
   m.position.y = y;
   return m;
+}
+// 東西從場景移除後，把它佔的顯示卡記憶體還回去（影子材質是大家共用的，不能動）
+export function disposeTree(root, mats = true) {
+  root.traverse(o => {
+    if (o.isMesh) o.geometry.dispose();
+    if (!mats || !o.material || o.material === shadowMat) return;
+    o.material.map?.dispose();
+    o.material.dispose();
+  });
 }

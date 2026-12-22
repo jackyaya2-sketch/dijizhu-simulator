@@ -1,5 +1,6 @@
 // 尋路：把所有碰撞盒烘成格網，用 A* 找路。
-// 房屋格局改動後只要重新 buildGrid，活人就會自動走門、繞家具。
+// 房屋格局改動後只要重新 buildGrid，人就會自動走門、繞家具。
+// 只有人會用到這裡：找不到路就停在走得到的最近處，絕對不穿牆。靈體不找路，直線穿過去。
 const CELL = 0.4;
 const X0 = -31, Z0 = -22.4, X1 = 21, Z1 = 17.6;
 const W = Math.round((X1 - X0) / CELL), H = Math.round((Z1 - Z0) / CELL);
@@ -8,6 +9,7 @@ const blocked = new Uint8Array(N);
 const g = new Float32Array(N), f = new Float32Array(N);
 const came = new Int32Array(N), mark = new Uint32Array(N);
 let stamp = 0;
+let walls = [];
 const AGENT_R = 0.3;
 
 const cx = x => Math.floor((x - X0) / CELL);
@@ -16,7 +18,8 @@ const wx = i => X0 + (i + 0.5) * CELL;
 const wz = j => Z0 + (j + 0.5) * CELL;
 const inb = (i, j) => i >= 0 && j >= 0 && i < W && j < H;
 
-export function buildGrid(boxes) {
+export function buildGrid(boxes, wallBoxes) {
+  walls = wallBoxes;
   blocked.fill(0);
   for (const b of boxes) {
     const i0 = Math.max(0, cx(b.minX - AGENT_R)), i1 = Math.min(W - 1, cx(b.maxX + AGENT_R));
@@ -37,18 +40,41 @@ export function isBlocked(x, z) {
   return !inb(i, j) || blocked[j * W + i] === 1;
 }
 
-function nearestFree(i, j) {
+// 兩點之間有沒有隔著牆
+function wallBetween(ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az;
+  return walls.some(b => {
+    let t0 = 0, t1 = 1;
+    for (const [p, d, lo, hi] of [[ax, dx, b.minX, b.maxX], [az, dz, b.minZ, b.maxZ]]) {
+      if (Math.abs(d) < 1e-9) { if (p < lo || p > hi) return false; continue; }
+      const a = (lo - p) / d, c = (hi - p) / d;
+      t0 = Math.max(t0, Math.min(a, c)); t1 = Math.min(t1, Math.max(a, c));
+      if (t0 > t1) return false;
+    }
+    return true;
+  });
+}
+
+// (x,z) 站不下人時，找最近的空格；優先找牆的同一側，免得路線從牆的另一邊開始
+function nearestFree(x, z) {
+  const i = cx(x), j = cz(z);
   if (inb(i, j) && !blocked[j * W + i]) return [i, j];
+  let any = null;
   for (let r = 1; r < 14; r++) {
+    let best = null, bd = Infinity;
     for (let dj = -r; dj <= r; dj++) {
       for (let di = -r; di <= r; di++) {
         if (Math.max(Math.abs(di), Math.abs(dj)) !== r) continue;
         const a = i + di, b = j + dj;
-        if (inb(a, b) && !blocked[b * W + a]) return [a, b];
+        if (!inb(a, b) || blocked[b * W + a]) continue;
+        any = any || [a, b];
+        const d = Math.hypot(wx(a) - x, wz(b) - z);
+        if (d < bd && !wallBetween(x, z, wx(a), wz(b))) { bd = d; best = [a, b]; }
       }
     }
+    if (best) return best;
   }
-  return null;
+  return any;
 }
 
 // 兩點之間是否可以直線行走（沿線取樣）
@@ -92,20 +118,20 @@ function pop() {
 
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
 
-// 回傳 [{x,z}, ...]（不含起點）。找不到路時退回直線。
+// 回傳 [{x,z}, ...]（不含起點）。到不了目的地時，走到離它最近的地方為止。
 export function findPath(ax, az, bx, bz) {
-  const s = nearestFree(cx(ax), cz(az)), e = nearestFree(cx(bx), cz(bz));
-  if (!s || !e) return [{ x: bx, z: bz }];
+  const s = nearestFree(ax, az), e = nearestFree(bx, bz);
+  if (!s || !e) return [];
   const start = s[1] * W + s[0], goal = e[1] * W + e[0];
-  if (start === goal) return [{ x: bx, z: bz }];
+  const est = (i, j) => { const hx = Math.abs(i - e[0]), hz = Math.abs(j - e[1]); return Math.max(hx, hz) + 0.414 * Math.min(hx, hz); };
+  let best = start, bh = est(s[0], s[1]);
   stamp++;
   heap.length = 0;
   g[start] = 0; f[start] = 0; came[start] = -1; mark[start] = stamp;
   push(start);
-  let found = false;
   while (heap.length) {
     const cur = pop();
-    if (cur === goal) { found = true; break; }
+    if (cur === goal) { best = goal; break; }
     const ci = cur % W, cj = (cur / W) | 0;
     for (const [di, dj, cost] of DIRS) {
       const ni = ci + di, nj = cj + dj;
@@ -118,17 +144,17 @@ export function findPath(ax, az, bx, bz) {
       const ng = Math.fround(g[cur] + cost);
       if (mark[n] === stamp && ng >= g[n]) continue;
       mark[n] = stamp; g[n] = ng; came[n] = cur;
-      const hx = Math.abs(ni - e[0]), hz = Math.abs(nj - e[1]);
-      f[n] = ng + Math.max(hx, hz) + 0.414 * Math.min(hx, hz);
+      const h = est(ni, nj);
+      if (h < bh) { bh = h; best = n; }
+      f[n] = ng + h;
       push(n);
     }
   }
-  if (!found) return [{ x: bx, z: bz }];
   const raw = [];
-  for (let n = goal; n !== -1; n = came[n]) raw.push({ x: wx(n % W), z: wz((n / W) | 0) });
+  for (let n = best; n !== -1; n = came[n]) raw.push({ x: wx(n % W), z: wz((n / W) | 0) });
   raw.reverse();
   // 目的地若可站立就用精確座標
-  if (!isBlocked(bx, bz)) raw[raw.length - 1] = { x: bx, z: bz };
+  if (best === goal && !isBlocked(bx, bz)) raw[raw.length - 1] = { x: bx, z: bz };
   // 拉直路徑：能直走就略過中間點
   const out = [];
   let px = ax, pz = az, i = 0;

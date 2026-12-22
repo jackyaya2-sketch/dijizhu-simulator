@@ -2,11 +2,12 @@
 //   第一級：一個人巡視全屋，要躲好
 //   第二級：在玄關放淨宅煙霧，要到屋外等煙散
 //   第三級：師父帶兩個徒弟分區搜索，藏身處也會被打開檢查
-import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
+import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
 import { scene, POI, STREET, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, hideSpots } from './world.js';
 import { buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
 import { toast, banner, flash, Bubble, setStatusBar } from './ui.js';
-import { owner, setDest, stepAgent, faceTo, say, extraBubbles, hitPlayer, banish } from './visitors.js';
+import { owner, setDest, stepAgent, faceTo, say, extraBubbles, hitPlayer, banish, stillHere } from './visitors.js';
+import { T } from './i18n.js';
 
 const TH = { 1: 20, 2: 50, 3: 80 };
 const TIER_NAME = { 1: '巡視', 2: '淨宅煙霧', 3: '三人搜索' };
@@ -65,6 +66,7 @@ function makeTaoist(role, i) {
 function removeTaoist(t) {
   t.gone = true;
   scene.remove(t.mesh);
+  disposeTree(t.mesh);
   t.bubble.dispose();
   const i = extraBubbles.indexOf(t);
   if (i >= 0) extraBubbles.splice(i, 1);
@@ -121,13 +123,13 @@ function endEvent(kind) {
     addHaunt(-10);
     banner('道士向你行禮', 'holy', '護宅正神，道士認得　鬧鬼 -10');
   } else if (tier === 1) {
-    if (spotted) { addHaunt(8); banner('道士：這屋子果然有東西', 'bad', '主人更害怕了　鬧鬼 +8'); }
+    if (spotted) banner('道士：這屋子果然有東西', 'bad', T`主人更害怕了　鬧鬼 +${addHaunt(8)}`);
     else { addHaunt(-10); banner('道士：沒什麼異狀', 'good', '主人安心了　鬧鬼 -10'); }
   } else if (tier === 2) {
     if (failed) { addHaunt(-10); banner('淨宅完成', 'neutral', '你被煙燻到了　鬧鬼 -10'); }
     else { addHaunt(-20); banner('淨宅完成', 'good', '你全身而退，主人也安心了　鬧鬼 -20'); }
   } else if (spotted) {
-    addHaunt(10); banner('道士：此宅不乾淨', 'bad', '主人嚇壞了　鬧鬼 +10');
+    banner('道士：此宅不乾淨', 'bad', T`主人嚇壞了　鬧鬼 +${addHaunt(10)}`);
   } else {
     addHaunt(-25); addMerit(10); banner('道士：查無異狀', 'good', '三個人都沒找到你　鬧鬼 -25　功德 +10');
   }
@@ -136,6 +138,7 @@ function endEvent(kind) {
   for (const p of puffs) p.m.visible = false;
   setHaze(0);
   for (const t of taoists) {
+    finishFoe(t);
     t.mode = 'leave'; t.meter = 0; t.mark.visible = false; t.coneG.visible = false;
     setDest(t, STREET.x + rand(-0.6, 0.6), STREET.z);
   }
@@ -184,14 +187,23 @@ function spotted(t) {
   SFX.drum();
   toast('❗ 被道士發現了！離開他的視線 4 秒才甩得掉');
   ev.last = { x: player.x, z: player.z };
-  for (const o of taoists) if (o === t || ['patrol', 'search', 'look'].includes(o.mode)) { o.mode = 'chase'; o.lostT = 0; o.reT = 0; }
+  for (const o of taoists) if (o === t || ['patrol', 'search', 'look'].includes(o.mode)) chase(o);
+}
+// 改去追你。手上正在收的靈體先收完，不會放他走
+function chase(t) {
+  finishFoe(t);
+  t.mode = 'chase'; t.lostT = 0; t.reT = 0;
+}
+function finishFoe(t) {
+  if (t.foe && banish(t.foe, '啊啊啊——')) toast('⚔️ 道士把屋裡的髒東西收掉了');
+  t.foe = null;
 }
 
 // 巡視途中遇到靈體：反應各不相同，也是辨識的線索
 function reactSpirits(t) {
   const p = t.mesh.position;
   for (const v of state.visitors) {
-    if (v.cls !== 'spirit' || v.taoSeen || v.gone || v.expelled || v.ascend > 0) continue;
+    if (v.cls !== 'spirit' || v.taoSeen || !stillHere(v)) continue;
     const q = v.mesh.position;
     if (!insideHouse(q.x, q.z) || dist2(p.x, p.z, q.x, q.z) > 5 || !losClear(p.x, p.z, q.x, q.z)) continue;
     v.taoSeen = true;
@@ -223,12 +235,12 @@ function updateOne(t, dt, time) {
   t.moving = false; t.pose = 'idle';
   t.atkCd -= dt;
   let headWant = 0;
+  doorWalkers.push(p);   // 離開時也要走門
   if (t.mode === 'leave') {
     if (stepAgent(t, dt, 2.1)) removeTaoist(t);
     else animateFigure(t.fig, time, t.moving, 'idle', t.phase);
     return;
   }
-  doorWalkers.push(p);
   if (!ev.entered && insideHouse(p.x, p.z)) {
     ev.entered = true;
     SFX.arrive();
@@ -247,7 +259,6 @@ function updateOne(t, dt, time) {
   if (vis) { ev.last = { x: player.x, z: player.z }; tao.watched = true; }
 
   if (t.mode === 'chase') {
-    tao.watched = true;
     t.reT -= dt;
     const goal = vis || !ev.last ? player : ev.last;
     if (t.reT <= 0) { t.reT = 0.4; setDest(t, goal.x, goal.z); }
@@ -290,11 +301,7 @@ function updateOne(t, dt, time) {
     t.holdT -= dt;
     t.pose = t.mode === 'bow' ? 'bow' : 'talk';
     if (t.holdT <= 0) {
-      if (t.mode === 'fight' && t.foe) {
-        banish(t.foe, '啊啊啊——');
-        toast('⚔️ 道士把屋裡的髒東西收掉了');
-        t.foe = null;
-      }
+      finishFoe(t);
       backToPatrol(t);
     }
   } else if (t.mode === 'chant') {
@@ -329,11 +336,11 @@ function updateOne(t, dt, time) {
           state.hiding = null;
           say(t, '躲在這裡！');
           SFX.drum();
-          toast(`🚪 ${r.spot.name}被打開了！`);
+          toast(T`🚪 ${r.spot.name}被打開了！`);
           ev.spotted = true;
           hitPlayer(20);
           if (state.weakTimer > 0) { if (ev.tier === 3) addIncense(-10); }
-          else for (const o of taoists) { o.mode = 'chase'; o.lostT = 0; o.reT = 0; }
+          else taoists.forEach(chase);
           t.ri++;
           return;
         }
@@ -412,12 +419,12 @@ function updateSmoke(dt, time) {
   }
   // 屋裡的孤魂、惡靈、小鬼都會被燻走
   for (const v of state.visitors) {
-    if (!['wander', 'evil', 'imp', 'water', 'hungry', 'fake'].includes(v.side) || v.expelled || v.gone || v.ascend > 0) continue;
+    if (!['wander', 'evil', 'imp', 'water', 'hungry', 'fake'].includes(v.side) || !stillHere(v)) continue;
     const q = v.mesh.position;
     if (insideHouse(q.x, q.z) && dist2(q.x, q.z, e.x, e.z) < tao.smokeR) banish(v, '咳、咳…');
   }
   if (tao.smokeT <= 0) endEvent('done');
-  else setStatusBar(inSmoke ? '🌫️ 你在煙裡！神力一直掉，快到屋外' : `🌫️ 煙霧還剩 ${Math.ceil(tao.smokeT)} 秒，在屋外等`, inSmoke ? 'danger' : '');
+  else setStatusBar(inSmoke ? '🌫️ 你在煙裡！神力一直掉，快到屋外' : T`🌫️ 煙霧還剩 ${Math.ceil(tao.smokeT)} 秒，在屋外等`, inSmoke ? 'danger' : '');
 }
 
 export function updateTaoists(dt, time) {
@@ -429,14 +436,14 @@ export function updateTaoists(dt, time) {
       tao.pending = { tier: k, t: CALL_DELAY };
       say(owner, '喂，師父嗎？我家怪怪的…');
       SFX.bell();
-      toast(`☎️ 主人打電話請道士了（${TIER_NAME[k]}），約 ${CALL_DELAY} 秒後到`);
+      toast(T`☎️ 主人打電話請道士了（${TIER_NAME[k]}），約 ${CALL_DELAY} 秒後到`);
       break;
     }
   }
   if (tao.pending) {
     tao.pending.t -= dt;
     if (tao.pending.t <= 0) startEvent(tao.pending.tier);
-    else if (tao.pending.t < 12) setStatusBar(`☎️ 道士 ${Math.ceil(tao.pending.t)} 秒後到（${TIER_NAME[tao.pending.tier]}）`);
+    else if (tao.pending.t < 12) setStatusBar(T`☎️ 道士 ${Math.ceil(tao.pending.t)} 秒後到（${TIER_NAME[tao.pending.tier]}）`);
   }
   if (!tao.active) return;
   tao.watched = false;
@@ -447,12 +454,12 @@ export function updateTaoists(dt, time) {
   for (const t of [...taoists]) if (!t.gone && ev) updateOne(t, dt, time);
   if (!ev.ended) {
     if (tao.smokeT > 0) updateSmoke(dt, time);
-    else if (ev.tier === 2 && ev.chantT > 0) setStatusBar(`🌫️ 道士唸咒中，${Math.ceil(ev.chantT)} 秒後放煙，快到屋外`, 'danger');
+    else if (ev.tier === 2 && ev.chantT > 0) setStatusBar(T`🌫️ 道士唸咒中，${Math.ceil(ev.chantT)} 秒後放煙，快到屋外`, 'danger');
     else if (taoists.some(t => t.mode === 'chase')) setStatusBar('❗ 道士在追你！離開他的視線', 'danger');
     else if (state.hiding) {
       const near = taoists.some(t => { const r = t.route[t.ri]; return t.mode === 'patrol' && r && r.spot && r.spot.entry === state.hiding && dist2(t.mesh.position.x, t.mesh.position.z, r.x, r.z) < 5; });
       setStatusBar(near ? '👣 腳步聲朝你的藏身處來了！' : '🫥 躲藏中', near ? 'danger' : '');
-    } else if (ev.tier === 3) setStatusBar(`🔦 道士搜屋中，還要 ${Math.max(0, Math.ceil(SEARCH_TIME - ev.t))} 秒`);
+    } else if (ev.tier === 3) setStatusBar(T`🔦 道士搜屋中，還要 ${Math.max(0, Math.ceil(SEARCH_TIME - ev.t))} 秒`);
     else if (ev.tier === 1) setStatusBar('🔦 道士巡視中，別被他看到');
   }
   if (!taoists.length) { tao.active = 0; ev = null; }

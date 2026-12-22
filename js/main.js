@@ -1,8 +1,9 @@
 // 進入點：把各模組接起來，跑主迴圈與每秒結算。
 import './nozoom.js';
-import { THREE, state, player, SFX, audio, gainMana, addHaunt, addIncense } from './core.js';
+import { THREE, state, player, SFX, audio, gainMana, addHaunt } from './core.js';
 import { scene, camera, renderer, updateWorld, setDayNight, endFlicker } from './world.js';
-import { updateHUD, dialog, toast, openCodex, showSummary } from './ui.js';
+import { updateHUD, dialog, toast, openCodex, showSummary, showStart } from './ui.js';
+import { getLang, setLang } from './i18n.js';
 import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
 import { updatePlayer, updateCamera } from './player.js';
 import { updateTaoists, taoDawn } from './taoist.js';
@@ -10,23 +11,19 @@ import { loreTick, loreSecond, loreDawn, loreMorning } from './lore.js';
 
 const $ = id => document.getElementById(id);
 
-function newDay() {
+function newDay(skipped) {
   state.worshipReady = true;
   state.catLeft = 3;
   state.readLeft = 3;
-  const calm = state.haunt < 40;
-  if (calm) addIncense(5);   // 家裡平靜，主人清晨照常上香
   onDawn();
   taoDawn();
-  loreDawn();
-  showSummary(() => {
-    toast(calm ? `🌅 主人清晨上了香（香火+5）${state.lore.offered ? `，今日供品：${state.lore.offering.name}` : ''}` : '🌅 主人心神不寧，今天沒上香');
-    loreMorning();
-  });
+  loreDawn(skipped);
+  if (state.gameOver) return;   // 香火剛好在清晨歸零：留在遊戲結束畫面，不要被結算蓋掉
+  showSummary(loreMorning);
   state.daily = { right: 0, wrong: 0, wishes: 0, merit: 0 };
 }
 
-function advanceMinutes(n) {
+function advanceMinutes(n, skipped = false) {
   const prev = state.minutes;
   state.minutes += n;
   let dawn = prev < 360 && state.minutes >= 360;
@@ -38,7 +35,7 @@ function advanceMinutes(n) {
   }
   const night = state.minutes >= 18 * 60 + 30 || state.minutes < 6 * 60;
   if (night !== state.isNight) { state.isNight = night; setDayNight(night); }
-  if (dawn) newDay();
+  if (dawn) newDay(skipped);
 }
 
 let tick = 0;
@@ -59,8 +56,11 @@ function secondTick() {
   updateHUD();
 }
 
+// 按過的按鈕不留焦點，不然之後按空白鍵互動時會再觸發它一次
+for (const b of document.querySelectorAll('button')) b.addEventListener('click', () => b.blur());
 $('btn-codex').onclick = openCodex;
 $('btn-sfx').onclick = () => { audio.on = !audio.on; updateHUD(); };
+$('btn-lang').onclick = () => setLang(getLang() === 'en' ? 'zh' : 'en');   // 進度不受影響
 // 全螢幕並鎖定橫向；iPhone 的 Safari 不支援，就不顯示這顆按鈕
 if (document.fullscreenEnabled) $('btn-full').classList.add('can');
 $('btn-full').onclick = async () => {
@@ -71,8 +71,8 @@ $('btn-full').onclick = async () => {
   } catch { /* 有些瀏覽器不能鎖方向，全螢幕就好 */ }
 };
 $('btn-skip').onclick = () => {
-  if (state.paused || dialog.active) return;
-  advanceMinutes(120);
+  if (state.paused || state.gameOver || dialog.active) return;
+  advanceMinutes(120, true);
   SFX.phase();
   toast('⏭️ 快轉 2 小時');
   updateHUD();
@@ -103,17 +103,19 @@ function frame() {
 }
 
 setDayNight(false);
-updateHUD();
-if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) toast('📱 手機橫著拿，比較好操作');
-dialog.open('土地公的叮嚀', [
-  '新來的地基主，聽好。',
-  '進這扇門的，不一定是人。',
-  '活人看不見你，靈體會回頭看你。',
-  '別急著動手，先看清楚。',
-  '鬧鬼鬧大了，主人會請道士。',
-  '道士看得見你，記得躲好。',
-  '主人擲筊問你時，要回答。',
-]);
+setLang(getLang());
+showStart(() => {
+  if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) toast('📱 手機橫著拿，比較好操作');
+  dialog.open('土地公的叮嚀', [
+    '新來的地基主，聽好。',
+    '進這扇門的，不一定是人。',
+    '活人看不見你，靈體會回頭看你。',
+    '別急著動手，先看清楚。',
+    '鬧鬼鬧大了，主人會請道士。',
+    '道士看得見你，記得躲好。',
+    '主人擲筊問你時，要回答。',
+  ]);
+});
 window.__state = state;
 window.__player = player;
 window.__skip = advanceMinutes;

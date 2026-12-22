@@ -1,6 +1,7 @@
 // 角色：共用的人形外觀（活人與靈體長得一樣）、身分資料、台詞、心願。
 // 重點：外觀從共用池隨機抽，身分另外指定，所以不能靠衣服認人，只能看行為。
 import { THREE, pick } from './core.js';
+import { T, tr } from './i18n.js';
 
 // ====================================================================
 // 外觀
@@ -172,11 +173,12 @@ export function setFigureOpacity(fig, o) {
   for (const m of fig.mats) { m.transparent = o < 1; m.opacity = o; m.depthWrite = o >= 1; }
 }
 
-// pose：idle / carry / bow / rummage / cower / talk / sneak / shiver / drunk / sleep / wave
+// pose：idle / carry / bow / rummage / cower / talk / sneak / shiver / drunk / sleep / sit / wave
 export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
   const w = t * (pose === 'sneak' ? 5.5 : 8.5) + phase;
   const sw = moving ? Math.sin(w) * 0.55 : 0;
   f.legL.rotation.x = sw; f.legR.rotation.x = -sw;
+  f.legL.rotation.z = 0; f.legR.rotation.z = 0;
   f.armL.rotation.x = -sw * 0.8; f.armR.rotation.x = sw * 0.8;
   f.armL.rotation.z = 0; f.armR.rotation.z = 0;
   f.body.position.y = moving ? Math.abs(Math.sin(w)) * 0.04 : Math.sin(t * 2 + phase) * 0.012;
@@ -202,9 +204,14 @@ export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
     f.body.rotation.z = Math.sin(t * 2.6 + phase) * 0.2;
     f.body.rotation.x = 0.12;
   } else if (pose === 'sleep') {
-    f.body.rotation.x = -1.42;
-    f.body.position.y = 0.62 + Math.sin(t * 1.5) * 0.01;
+    f.body.rotation.x = -1.5;   // 躺在沙發上
+    f.body.position.y = 0.7 + Math.sin(t * 1.5) * 0.01;
     f.armL.rotation.x = 0; f.armR.rotation.x = 0;
+  } else if (pose === 'sit') {   // 盤腿坐在蒲團上
+    f.body.position.y = -0.3 + Math.sin(t * 1.5) * 0.008;
+    f.legL.rotation.x = -1.42; f.legR.rotation.x = -1.42;
+    f.legL.rotation.z = 0.5; f.legR.rotation.z = -0.5;
+    f.armL.rotation.x = -0.75; f.armR.rotation.x = -0.75;
   } else if (pose === 'wave') {
     f.armR.rotation.x = -2.7; f.armR.rotation.z = Math.sin(t * 9) * 0.35;
   } else if (pose === 'shiver') {
@@ -233,7 +240,7 @@ function drawLabel(canvas, text, color) {
 export function makeLabel(text, color = '#e5e7eb') {
   const canvas = document.createElement('canvas');
   canvas.width = 320; canvas.height = 72;
-  drawLabel(canvas, text, color);
+  drawLabel(canvas, tr(text), color);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false }));
@@ -243,6 +250,7 @@ export function makeLabel(text, color = '#e5e7eb') {
   return sprite;
 }
 export function setLabel(sprite, text, color = '#e5e7eb') {
+  text = tr(text);
   if (sprite.userData.text === text + color) return;
   sprite.userData.text = text + color;
   drawLabel(sprite.userData.canvas, text, color);
@@ -369,7 +377,7 @@ export const IDENT = {
     cls: 'human', side: 'pass', name: '靈異直播主', icon: '📱', speed: 1.7, nerve: 999,
     look: () => ({ carry: 'phone', hat: pick(['cap', null]) }),
     tells: '鬧鬼值 40 以上才會來。舉著手機到處拍，對空氣喊話。他在場時什麼怪事都別做，被拍到一次鬧鬼 +12；什麼都沒拍到他就掃興離開。',
-    barks: { enter: ['各位觀眾，這就是傳說中的鬼屋', '有人在嗎～'], work: ['出來打聲招呼嘛', '按讚訂閱開啟小鈴鐺', '聊天室說這裡很陰', '給點反應啊'], leave: ['什麼都沒有，下播'] },
+    barks: { enter: ['各位觀眾，這就是傳說中的鬼屋', '有人在嗎～'], work: ['出來打聲招呼嘛', '按讚訂閱開啟小鈴鐺', '聊天室說這裡很陰', '給點反應啊'], leave: ['什麼都沒有，下播'], caught: ['拍到了，這支會紅！', '快回去剪片！'] },
   },
   kid: {
     cls: 'human', side: 'good', name: '親戚的小孩', icon: '🧒', speed: 2.2, nerve: 90, seesYou: true,
@@ -392,7 +400,7 @@ export const IDENT = {
   hexer: {
     cls: 'human', side: 'bad', name: '下符的仇家', icon: '🧧', speed: 1.7, nerve: 60,
     look: () => pick([{ carry: 'bag' }, { carry: 'bag', hat: 'cap' }]),
-    tells: '半夜溜進來，卻不翻值錢的東西，直接走到主臥床邊蹲下。他在床底塞符包；沒嚇走他，就要把符包拿到屋外丟掉，否則惡靈會一直來。',
+    tells: '趁主人睡著時溜進來，卻不翻值錢的東西，直接走到主臥床邊蹲下。他在床底塞符包；沒嚇走他，就要把符包拿到屋外丟掉，否則惡靈會一直來。',
     barks: { enter: ['…就是這間', '噓…'], work: ['看你還睡不睡得著', '塞深一點', '七七四十九天…'], leave: ['成了。'] },
   },
   deity: {
@@ -416,13 +424,13 @@ export const IDENT = {
   water: {
     cls: 'spirit', side: 'water', name: '水鬼', icon: '💧', speed: 1.2, hp: 70,
     look: () => ({ hairStyle: 'long', shirt: '白衣' }),
-    tells: '只待在浴室，走過的地方留下濕腳印，貓會哈氣。主人醒著在家時，拖太久他會纏上進浴室的主人。別跟他說話，直接揮拳。',
+    tells: '只待在浴室，走過的地方留下濕腳印，貓會哈氣。主人晚上會去洗澡，拖太久就會在浴室被他纏上。別跟他說話，直接揮拳。',
     barks: { idle: ['滴…答…', '好冷…', '下來…陪我…'] },
   },
   hungry: {
     cls: 'spirit', side: 'hungry', name: '搶供品的餓鬼', icon: '🥢', speed: 1.5, hp: 50,
     look: () => ({ scale: 0.9, hairStyle: 'thin' }),
-    tells: '進門就直奔你的矮桌，盯著供品流口水。對他行禮＝分他一口，他會道謝離開；不理他，供品和香火會被吃掉。',
+    tells: '穿過牆就直奔你的矮桌，盯著供品流口水。對他行禮＝分他一口，他會道謝離開；不理他，供品和香火會被吃掉。',
     barks: { idle: ['好餓…', '聞到雞腿了…', '分我一口…'] },
   },
   peer: {
@@ -446,13 +454,13 @@ export const IDENT = {
   ancestor: {
     cls: 'spirit', side: 'ancestor', name: '祖先（公媽）', icon: '🪦', speed: 1.3, hp: 60,
     look: () => ({ old: true, hairStyle: pick(['bun', 'thin', 'short']) }),
-    tells: '這家的祖先回來看子孫。進門就直接走到客廳神桌前坐著，看著家裡笑。對他行禮；打他會大扣香火。',
+    tells: '這家的祖先回來看子孫。穿過牆直接走到客廳神桌前，坐在蒲團上看著家裡。對他行禮；打他會大扣香火。',
     barks: { idle: ['都長這麼大了', '神桌擦得很乾淨', '好、好', '家裡平安就好'] },
   },
   reaper: {
     cls: 'spirit', side: 'reaper', name: '鬼差（七爺八爺）', icon: '⛓️', speed: 1.5, hp: 999,
     look: o => (o.mate ? { shirt: '黑衣', hat: 'tall', hatColor: 0x111111, scale: 0.8 } : { shirt: '白衣', hat: 'tall', hatColor: 0xf8fafc, scale: 1.2 }),
-    tells: '一高一矮一起來，筆直走向屋裡的孤魂或惡靈，要把他帶走。讓路並行禮；孤魂的心願還沒完成時，行禮可以求寬限 60 秒。攔路或揮拳會被重罰。',
+    tells: '一高一矮一起來，隔著牆也筆直走向屋裡的孤魂或惡靈，要把他帶走。對他行禮；孤魂的心願還沒完成時，行禮可以求寬限 60 秒。對他揮拳或拿東西砸他會被重罰。',
     barks: { idle: ['公務在身', '時辰快到了', '……'] },
   },
   imp: {
@@ -465,14 +473,14 @@ export const IDENT = {
 
 export const GUIDE = [
   '所有訪客外表都像普通人，<b>衣服不代表身分</b>，要看行為。',
-  '<b>活人</b>有影子、有腳步聲、門會為他打開，而且看不見你。',
+  '<b>活人</b>有影子、有腳步聲，而且看不見你。他們一定走門，<b>絕對穿不過牆</b>。',
   '活人看不見你，卻<b>看得見東西自己動</b>：拿著東西、開電器、翻書、推吸塵器被看到，好人和路人會當場嚇跑，壞人要嚇到膽子用完才跑。',
-  '<b>靈體</b>沒有影子、沒有聲音、直接穿過關著的門，還會轉頭看你。',
+  '<b>靈體</b>沒有影子、沒有聲音，還會轉頭看你。所有靈體都能<b>直接穿過牆壁和關著的門</b>。',
   '家貓橘子看得見靈體：盯著看是有東西，<b>哈氣</b>是惡靈，<b>呼嚕</b>是神明。',
   '訪客頭上<b>沒有名字</b>，只能看他做什麼、聽他說什麼。互動、行禮、揮拳都是試探，試錯了有代價。',
-  '任何靈體都能用揮拳或丟東西<b>打出家門</b>，但用打的功德很低（+1），好好化解才有大功德。',
+  '揮拳和丟東西打得到靈體。惡靈、小鬼、水鬼、冒牌神明<b>該打</b>；孤魂、餓鬼、土地公、黑令旗打走只有功德 +1，好好化解才多；打到祖先或隔壁的地基主會<b>倒扣</b>；鬼差打不走，還會還手。',
   '活人聽不見也看不見你，對他互動<b>不會有任何反應</b>。',
-  '主人醒著又在家時，靈異現象才會讓<b>鬧鬼</b>上升。',
+  '家裡的怪事，要主人醒著又在家才會讓<b>鬧鬼</b>上升。但是把人嚇跑、被直播主拍到，會傳出去，他不在也算。',
 ];
 
 // ====================================================================
@@ -490,7 +498,7 @@ export const WISHES = {
     hints: ['在哪裡…', '我的錶…'],
     ask: ['我的懷錶掉在這屋裡。', '找不到它，我走不了。'],
     remind: ['我的懷錶……'],
-    task: room => `🕰️ 到${room}找懷錶拿給他`,
+    task: room => T`🕰️ 到${room}找懷錶拿給他`,
     done: ['就是它。', '多謝，後會無期。'],
   },
   home: {
@@ -525,7 +533,7 @@ export const WISHES = {
     hints: ['好髒…', '怎麼沒人掃'],
     ask: ['我以前天天打掃這裡。', '看到這麼亂，我走不開。'],
     remind: ['還沒掃乾淨……'],
-    task: n => `🧹 拿後陽台的吸塵器掃乾淨（剩 ${n} 處）`,
+    task: n => T`🧹 拿後陽台的吸塵器掃乾淨（剩 ${n} 處）`,
     done: ['這樣才像個家。', '交給你了。'],
   },
   pc: {
@@ -558,7 +566,7 @@ export const LORE_GUIDE = [
   '<b>節日</b>：每三天一個，依序是清明（祖先多）、端午（邪祟少）、中元（好兄弟和餓鬼大批上門）、中秋（親友多、香火 +5）、除夕（貼春聯，三天內邪祟減半）。',
   '<b>朝門外拜</b>：拜地基主要朝屋內。主人偶爾拜錯方向，那天孤魂和餓鬼特別多。',
   '<b>動工要先拜</b>：工人來敲牆而主人忘了拜時，開關<b>別間房</b>的電燈或開電視提醒他，那一次不算鬧鬼，主人補拜香火 +12。',
-  '<b>符包</b>：被仇家塞在主臥床邊。拿起來走到屋外丟出去才算清掉；留著的話惡靈變三倍，每天鬧鬼 +5。',
+  '<b>符包</b>：被仇家塞在主臥床邊。拿起來走到屋外丟出去才算清掉；留著的話惡靈變三倍，每天鬧鬼 +5、香火 −2。',
   '<b>灶神</b>：貼在瓦斯爐上方。問祂可以知道今天的功過，和屋裡現在有幾位不是人，一天三次。每天的結算就是祂的功過簿。',
   '<b>換屋主</b>：主人搬走後會有新住戶入厝，作息和膽量都不同。第三任屋主也搬走，這裡就成了凶宅。',
 ];
@@ -568,7 +576,7 @@ export const TAO_GUIDE = [
   '鬧鬼值到 <b>20、50、80</b>，主人會打電話請道士，約 30 秒後上門。同一級一天最多來一次。',
   '道士<b>看得見你</b>，會把你當成鬼。地上的扇形是他的視野，牆會擋住；關燈的房間裡他只看得到一半遠。',
   '被他看到約 1 秒就會被追，被桃木劍打到神力 −20。<b>離開他的視線 4 秒</b>才甩得掉。你打不到他，顯靈也嚇不走他。',
-  '<b>藏身處</b>：衣櫃、鞋櫃、浴缸、冰箱、洗衣機、書櫃、壁櫥、紙箱堆。點一下躲進去，再點一下出來；他正看著你時躲不了。',
+  '<b>藏身處</b>：衣櫃、鞋櫃、浴缸、冰箱、洗衣機、書櫃、壁櫥、紙箱堆。點一下躲進去，再點一下出來；手上的東西會自動放回原位。他正看著你時躲不了。',
   '丟東西的聲音會把他引過去；在他附近疾行會被聽到。',
   '<b>20 巡視</b>：一個道士走遍每個房間，門上貼封門符，你出不了屋子。全程沒被發現鬧鬼 −10，被發現 +8。',
   '<b>50 淨宅煙霧</b>：他在玄關唸咒 10 秒後放煙，持續 40 秒。從後門或穿牆到屋外等；待在煙裡每秒神力 −8，歸零會被逼出屋外、香火 −5。屋裡的孤魂、惡靈、小鬼也會被燻走。順利避開鬧鬼 −20。',
@@ -580,7 +588,7 @@ export const TAO_GUIDE = [
 // 手札裡的數值說明
 export const STAT_GUIDE = [
   ['⚡ 神力', '所有法術的消耗。自然回復，站在矮桌旁會自動吸香火，享用供品也能一次補一大口；<b>香火越旺回得越多</b>。'],
-  ['🕯️ 香火', '這個家對你的信仰，歸零就沒人拜你。<b>增加</b>：親友來訪 +4、完成心願 +3、化解黑令旗 +5、打倒惡靈 +5、土地公加持 +6、用吸塵器打掃 +2（吸塵器在後陽台）、主人清晨上香 +5（鬧鬼低於 40 才有）。<b>減少</b>：嚇跑好人或路人 −8、小偷得手 −12、詐騙或神棍得逞 −10、餓鬼吃掉供品 −5、拜到冒牌神明 −10、惡靈留在屋裡持續流失。'],
-  ['👻 鬧鬼', '主人的恐懼，滿 100 他就搬走。只有<b>主人醒著又在家</b>才會漲：看到你顯靈 +20、看到東西浮在空中 +8、電燈自己開或關 +4、東西摔落 +6、電視或電腦自己開 +6、麻將自己洗牌 +5、書自己翻 +4、惡靈或黑令旗纏著他、嚇跑好人或路人 +10、嚇跑鄰居 +22、小鬼搗蛋 +4、被直播主拍到 +12（不管主人在不在）、醉漢被主人發現 +10、水鬼纏上主人 +15、符包留在床底每天 +5。<b>降低</b>：矮桌鎮煞 −10，平靜時每 30 秒 −1，躲過道士 −10 到 −25。到 20、50、80 主人會請道士。'],
-  ['📿 功德', '累積升位階。完成心願 +22、化解黑令旗 +30、趕走壞人 +12、打倒惡靈 +18、向神明行禮 +12、看書 +1、把靈體打出家門只有 +1；看走眼會倒扣。'],
+  ['🕯️ 香火', '這個家對你的信仰，歸零就沒人拜你。<b>增加</b>：親友來訪 +4、完成心願 +3、化解黑令旗 +5、打倒惡靈 +5、土地公加持 +6、用吸塵器打掃 +2（吸塵器在後陽台）、主人起床後到矮桌上香 +5（租屋學生只有 +2；鬧鬼低於 40 才有，快轉跳過的清晨不算）。<b>減少</b>：嚇跑好人或路人 −8、小偷得手 −12、詐騙或神棍得逞 −10、餓鬼吃掉供品 −5、拜到冒牌神明 −10、惡靈留在屋裡持續流失。'],
+  ['👻 鬧鬼', '主人的恐懼和街坊的傳聞，滿 100 他就搬走。<b>主人醒著又在家才會漲</b>：看到你顯靈 +20、看到東西浮在空中 +8、電燈自己開或關 +4、東西摔落 +6、電視或電腦自己開 +6、麻將自己洗牌 +5、書自己翻 +4、吸塵器自己動 +3、小孩大哭 +8、小鬼搗蛋 +4、醉漢被發現 +10、水鬼纏上他 +15、惡靈或黑令旗跟著他。<b>他不在也會漲</b>：嚇跑好人或路人 +10、嚇跑鄰居 +22、被直播主拍到 +12、顯靈嚇到醉漢 +15、符包留在床底每天 +5。<b>降低</b>：矮桌鎮煞 −10，平靜時每 30 秒 −1，躲過道士 −10 到 −25。到 20、50、80 主人會請道士。小家庭膽子小漲得快，租屋學生漲得慢。'],
+  ['📿 功德', '累積升位階。完成心願 +22、化解黑令旗 +30、趕走壞人 +12、打倒惡靈 +18、向神明行禮 +12、看書 +1、把孤魂、餓鬼、土地公、黑令旗打出家門只有 +1；看走眼會倒扣。'],
 ];

@@ -1,6 +1,7 @@
 // 世界：場景、資料驅動的房屋格局、門、家具、可互動物件。
 // 要改隔間只需調整下方 ROOMS 與 WALLS 兩張表，牆、門、碰撞與尋路都會自動重建。
-import { THREE, state, player, SFX, clamp, blobShadow, pick } from './core.js';
+import { THREE, state, player, SFX, clamp, blobShadow, pick, disposeTree } from './core.js';
+import { T } from './i18n.js';
 import { buildGrid } from './nav.js';
 
 // ====================================================================
@@ -23,7 +24,7 @@ export const ROOMS = [
 ];
 
 // a:'z' = 牆在固定 Z、沿 X 延伸；a:'x' = 牆在固定 X、沿 Z 延伸。
-// gaps：c=開口中心、w=寬度、door=有門扇（活人會開門，靈體直接穿過）。
+// gaps：c=開口中心、w=寬度、door=有門扇（人要等門開了才過得去；靈體不管牆還是門都直接穿過）。
 const WALLS = [
   { a: 'z', at: -9, from: -21, to: 12, ext: true, gaps: [{ c: 9, w: 1.6, door: 'front' }], windows: [-17, -10.3, -1.5] },
   { a: 'z', at: 9,  from: -21, to: 12, ext: true, gaps: [{ c: 9, w: 1.4, door: 'back' }], windows: [-14.5, -10, 1] },
@@ -48,12 +49,18 @@ export const POI = {
   entryDrop: { x: 10.4, z: -8.0 },
   livingPeek: { x: 3.8, z: -3.2 },
   sofaSeat: { x: 1.5, z: -5.68 },
-  shrineFront: { x: -3.4, z: -7.3 },
+  sofaSide: { x: 0.5, z: -5.68 },      // 主人常站在 sofaSeat，其他人和靈體用這一格
+  sofaLie: { x: 0.9, z: -4.64 },       // 醉漢躺在沙發上
+  shrineFront: { x: -2.7, z: -7.3 },
+  shrineSide: { x: -2.9, z: -6.4 },
+  shrineSeat: { x: -3.6, z: -7.3 },    // 神桌前的蒲團
   altar: { x: 5.4, z: 7.6 },
-  altarFront: { x: 4.3, z: 7.5 },
+  altarFront: { x: 4.3, z: 7.5 },      // 主人站的位置
+  altarSide: { x: 4.4, z: 6.6 },       // 訪客站的位置，不會和主人疊在一起
   dining: { x: 2.0, z: 4.6 },
   kitchenWork: { x: -1.5, z: 7.6 },
   bathWork: { x: 8.0, z: -3.4 },
+  tubSide: { x: 10.4, z: -3.3 },
   bedSide: { x: -9.1, z: 6.2 },
   bedLie: { x: -9.95, z: 6.2 },
   valuables: [
@@ -75,12 +82,8 @@ export const POI = {
   lostSpots: [
     { x: -6.2, z: -7.9 }, { x: -4.9, z: 7.9 }, { x: 11.2, z: 7.8 }, { x: 6.7, z: -8.4 }, { x: -11.2, z: -0.25 }, { x: 11.3, z: -1.95 }, { x: -20.3, z: -2.2 }, { x: -16.4, z: 2.0 }, { x: -18.6, z: 1.8 },
   ],
-  wallEntries: [
-    { from: { x: -26, z: -5 }, to: { x: -16.5, z: -5 } },
-    { from: { x: 16.5, z: 4 }, to: { x: 9, z: 4 } },
-    { from: { x: -26, z: 3.4 }, to: { x: -14.5, z: 3.2 } },
-    { from: { x: -2.5, z: -14.5 }, to: { x: -2.5, z: -3.4 } },
-  ],
+  // 靈體不一定從大門來：也會從屋子四周的院子直接穿牆進來
+  wallEntries: [{ x: -26, z: -5 }, { x: 16.5, z: 4 }, { x: -26, z: 3.4 }, { x: -2.5, z: -14.5 }],
   catSpot: { x: -0.9, z: -5.7 },
   mahjong: { x: -2.8, z: -5.0 },
   mahjongSeat: { x: -2.8, z: -3.8 },
@@ -193,7 +196,7 @@ export function fadeOccluders(from, targets, dt) {
     }
   }
 }
-export const doorWalkers = [];  // 每幀由 visitors.js 填入活人位置，門會為他們打開
+export const doorWalkers = [];  // 每幀由 visitors.js、taoist.js 填入所有人的位置，門會為他們打開
 
 const mkBox = (x, z, w, d) => ({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d / 2, maxZ: z + d / 2 });
 function addSolid(x, z, w, d) { const b = mkBox(x, z, w, d); solid.push(b); return b; }
@@ -204,6 +207,17 @@ export function canStand(x, z, phasing = false, r = 0.36) {
   for (const b of outerBoxes) if (hits(x, z, r, b)) return false;
   if (!phasing) for (const b of solid) if (hits(x, z, r, b)) return false;
   return true;
+}
+// 從 (x,z) 往外一圈一圈找，最近一個站得下的位置（停在牆或家具裡時用）
+export function standSpot(x, z, ok = canStand) {
+  for (let r = 0; r < 5; r += 0.1) {
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (ok(px, pz)) return { x: px, z: pz };
+      if (!r) break;
+    }
+  }
+  return { x, z };
 }
 export function wallAt(x, z, r = 0.12) {
   for (const b of wallBoxes) if (hits(x, z, r, b)) return true;
@@ -470,7 +484,7 @@ for (const r of ROOMS) {
   rocker.position.y = -0.04;
   plate.add(dot, rocker);
   scene.add(plate);
-  interactables.push({ kind: 'switch', obj: plate, room: r.id, name: `${r.name}電燈`, r: 2.2 });
+  interactables.push({ kind: 'switch', obj: plate, room: r.id, name: T`${r.name}電燈`, r: 2.2 });
   Object.assign(roomLights[r.id], { rocker, dot });
   rocker.rotation.x = 0.2;
 }
@@ -514,7 +528,7 @@ function buildDoor(w, g) {
     scene.add(jamb);
     addOccluder(jamb);
   }
-  doors.push({ x: along ? g.c : w.at, z: along ? w.at : g.c, pivot, base, open: 0, wasOpen: false });
+  doors.push({ x: along ? g.c : w.at, z: along ? w.at : g.c, along, half: g.w / 2, pivot, base, open: 0, wasOpen: false });
 }
 
 // 窗戶可以只給中心位置，或給 { c, w, h, y } 指定大小與高度（例如浴室的小氣窗）
@@ -566,23 +580,24 @@ for (const w of WALLS) {
   for (const c of w.windows || []) addWindow(w, c);
 }
 
-// 大門裝飾：春聯、遮雨棚、門燈
+// 大門裝飾：遮雨棚、門燈（春聯只有過年才貼，見 lore.js）
 {
-  const red = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
-  for (const dx of [-1.05, 1.05]) {
-    const cp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.5, 0.03), red);
-    cp.position.set(9 + dx, 1.5, -9.15);
-    scene.add(cp);
-  }
-  const cpTop = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 0.03), red);
-  cpTop.position.set(9, 2.5, -9.15);
   const awning = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.14, 1.5), M.roof);
   awning.position.set(9, 2.85, -9.85); awning.rotation.x = 0.14;
   const porch = new THREE.PointLight(0xffd27f, 1.0, 9, 1.4);
   porch.position.set(9, 2.5, -9.8);
-  scene.add(cpTop, awning, porch);
+  scene.add(awning, porch);
 }
 
+// 從 a 走到 b 會不會撞上還沒打開的門。人要等門開了才能過，靈體不用
+export function doorShut(ax, az, bx, bz) {
+  return doors.some(d => {
+    if (d.open > 0.6) return false;
+    const from = d.along ? az - d.z : ax - d.x, to = d.along ? bz - d.z : bx - d.x;
+    if (Math.abs(d.along ? bx - d.x : bz - d.z) > d.half + 0.2) return false;
+    return from * to <= 0 || (Math.abs(to) < 0.25 && Math.abs(to) < Math.abs(from));
+  });
+}
 export function updateDoors(dt) {
   for (const d of doors) {
     let want = false;
@@ -672,7 +687,9 @@ export function registerProp(mesh, label, groundY = 0.06, tag = null) {
   return prop;
 }
 export function removeProp(prop) {
+  prop.state = 'gone';
   scene.remove(prop.mesh);
+  disposeTree(prop.mesh);
   const i = interactables.indexOf(prop.entry);
   if (i >= 0) interactables.splice(i, 1);
   const j = grabbables.indexOf(prop);
@@ -713,6 +730,7 @@ export const pc = { mat: null };
   shrineGlow.position.set(-4.0, 1.5, -7.3);
   scene.add(shrineGlow);
   frame(-4.86, 2.25, -7.3, 1.2, 0.5, Math.PI / 2, 0xb91c1c);
+  deco(new THREE.CylinderGeometry(0.33, 0.36, 0.1, 18), col(0xb45309, { roughness: 0.95 }), POI.shrineSeat.x, 0.05, POI.shrineSeat.z);   // 蒲團
   plant(5.4, -2.1, 1.1);
   // 落地燈
   deco(new THREE.CylinderGeometry(0.03, 0.03, 1.5, 6), M.dark, 3.35, 0.75, -4.35);
@@ -1069,6 +1087,7 @@ export function spawnDirt(n = 1) {
 }
 export function cleanDirt(d) {
   scene.remove(d.mesh);
+  disposeTree(d.mesh, false);   // 紙屑的材質和別的東西共用
   const i = interactables.indexOf(d.entry);
   if (i >= 0) interactables.splice(i, 1);
   const j = dirts.indexOf(d);
@@ -1211,4 +1230,4 @@ export function updateWorld(dt, t) {
 }
 
 // 所有碰撞盒建好之後，烘出尋路格網（門洞自然就是通路）
-buildGrid([...solid, ...outerBoxes]);
+buildGrid([...solid, ...outerBoxes], [...wallBoxes, ...outerBoxes]);
