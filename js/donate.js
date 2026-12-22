@@ -1,8 +1,10 @@
 // 賽錢箱：贊助開發者、留一句話，收到錢之後在客廳電視播出。
 //
-// 有兩條付款的路，哪條開了就顯示哪條，都沒開遊戲會說「還沒開放」：
-//   國內：藍新金流（LINE Pay、Apple Pay、信用卡…），走 SERVER 那台收款伺服器（程式在 donate-server 資料夾）。
-//         開了沒是伺服器說了算：金鑰還沒填 = 沒開；測試站 = 只有網址加上 ?paytest 的人看得到；正式收款 = 所有人都看得到
+// 有幾條付款的路，哪條開了就顯示哪條，都沒開遊戲會說「還沒開放」：
+//   國內：vocus 方格子（LINE Pay）。去 vocus 付款，SERVER 那台伺服器收到 vocus 的通知信後，這裡跳出格子讓他留言。
+//         開了沒是伺服器說了算：伺服器填了 vocus 的贊助連結 = 開
+//         藍新金流（LINE Pay、Apple Pay、信用卡…），vocus 沒開時才會用到，也是走 SERVER（程式在 donate-server 資料夾）。
+//         金鑰還沒填 = 沒開；測試站 = 只有網址加上 ?paytest 的人看得到；正式收款 = 所有人都看得到
 //   國外：Ko-fi（PayPal），把自己的 Ko-fi 頁面網址填進 KOFI_PAGE 就開了
 // 中文玩家預設走國內，英文玩家預設走國外，視窗下面有一行字可以換。
 // 網頁自己沒辦法確認有沒有收到錢，要靠收款伺服器。金流的金鑰只能放在那裡，絕對不要寫進這個檔案。
@@ -15,7 +17,7 @@ const CUSTOM = [1001, 20000];            // 自填金額的最低和最高，要
 
 import { THREE, state, player, SFX, dist2 } from './core.js';
 import { tv, POI, losClear } from './world.js';
-import { openModal, toast } from './ui.js';
+import { openModal, toast, dialog } from './ui.js';
 import { T, tr, onLang, getLang } from './i18n.js';
 import { W, H, LIMIT, TIERS, tierOf, units, cut, paint, rays, dust } from './tvstyles.js';
 
@@ -35,12 +37,15 @@ const $ = id => document.getElementById(id);
 const TOP = TIERS.length - 1;   // 最高級：神明賜福，自填金額都是這一級
 // 國內這條路開了沒：live 正式收款、test 藍新測試站、空的是還沒開。測試站只給自己人試，一般玩家看不到
 let mode = '';
+let vocus = '';       // vocus 的贊助連結，空的是還沒開
 let kofiTv = false;   // Ko-fi 的留言會不會上電視：伺服器填了 Ko-fi 驗證碼才會，沒填就不要跟玩家說會播
 const tryTest = local || new URLSearchParams(location.search).has('paytest');
 const canPay = () => demo || mode === 'live' || (mode === 'test' && tryTest);
+const inTaiwan = () => !!vocus || canPay();
 async function ask() {
   try {
     const s = await call('/');
+    vocus = /^https:\/\/vocus\.cc\/pay\/donate\/[\w@.-]+(\?[\w=&]*)?$/.test(s.vocus) ? s.vocus : '';
     mode = s.newebpay || '';
     kofiTv = !!s.kofi;
   } catch (e) { console.warn('問不到收款伺服器：', e); }
@@ -65,7 +70,7 @@ let byHand = false, custom = '';   // 是不是選了自填，和自己填的金
 let way = '';   // 玩家自己換過付款的路，就照他選的
 const SWAP = 'border:0;background:none;color:#fde68a;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer';
 // 兩條路都有開，才在視窗最下面放一行可以換的字
-const swap = (text, inline) => (canPay() && KOFI
+const swap = (text, inline) => (inTaiwan() && KOFI
   ? `<button id="offer-swap" style="${SWAP};${inline ? 'display:inline;padding:0 6px' : 'display:block;margin:8px auto 0;padding:4px 6px'}">${tr(text)}</button>` : '');
 function onSwap(to) {
   const b = $('offer-swap');
@@ -73,14 +78,14 @@ function onSwap(to) {
 }
 
 export function openOffer() {
-  if (API && !canPay()) ask();   // 也許剛開放，問一下，下次按就有了
-  if (!canPay() && !KOFI) {
+  if (API && !inTaiwan()) ask();   // 也許剛開放，問一下，下次按就有了
+  if (!inTaiwan() && !KOFI) {
     openModal(`<div class="m-emoji">🪙</div><div class="m-title">${tr('賽錢箱')}</div>` +
       `<div class="m-note">${tr('贊助還沒開放，謝謝你的心意。')}</div><button class="m-btn" data-close>${tr('回到遊戲')}</button>`);
     return;
   }
-  const kofi = KOFI && (!canPay() || (way || (getLang() === 'en' ? 'kofi' : 'tw')) === 'kofi');
-  if (kofi) openKofi(); else openPay();
+  const kofi = KOFI && (!inTaiwan() || (way || (getLang() === 'en' ? 'kofi' : 'tw')) === 'kofi');
+  if (kofi) openKofi(); else if (vocus) openTip(); else openPay();
 }
 
 // 國外：打開 Ko-fi 的頁面，金額和留言都在那邊填。這裡沒辦法知道他付了沒，所以不會跳感謝視窗
@@ -92,9 +97,138 @@ function openKofi() {
       ? 'Ko-fi 會開在新分頁，可以用 PayPal 或信用卡付款。想說的話請寫在 Ko-fi 上並選公開，過幾分鐘會在客廳電視輪流播 24 小時，金額高的先播。最多 40 字（英文字母兩個算一個字），超過會截斷。'
       : 'Ko-fi 會開在新分頁，可以用 PayPal 或信用卡付款。')}</div>` +
     `<a class="m-btn" id="offer-kofi" target="_blank" rel="noopener" href="${KOFI}">${tr('打開 Ko-fi')}</a>` +
-    `<button class="m-btn alt" data-close>${tr('回到遊戲')}</button>` + swap('人在台灣？改用新台幣付款'));
+    `<button class="m-btn alt" data-close>${tr('回到遊戲')}</button>` + swap(vocus ? '人在台灣？改用 LINE Pay 贊助' : '人在台灣？改用新台幣付款'));
   $('offer-kofi').onclick = () => { fast = Date.now() + 15 * 60000; };   // 接下來十五分鐘勤一點去拿新留言
   onSwap('tw');
+}
+
+// 國內：到 vocus 用 LINE Pay 付款，付完回來在這裡留言
+function openTip() {
+  openModal(
+    `<div class="m-title">${tr('🪙 賽錢箱')}</div>` +
+    `<div class="m-note">${tr('這是贊助遊戲開發者的真實付款，不會換到遊戲裡的好處。')}</div>` +
+    `<div class="m-note" id="offer-note">${tr('用 LINE Pay 付款，NT$100 起，金額在贊助頁選。姓名和 Email 是開發票用的。')}<br><b>${tr('付完回到這裡，會跳出格子讓你留一句話，在客廳電視播 24 小時。')}</b></div>` +
+    `<a class="m-btn" id="offer-tip" target="_blank" rel="noopener" href="${vocus}">${tr('打開贊助頁')}</a>` +
+    `<button class="m-btn alt" data-close>${tr('回到遊戲')}</button>` + swap('人在國外？改用 PayPal 贊助'));
+  $('offer-tip').onclick = () => {
+    startTip();
+    $('offer-note').textContent = tr('贊助頁開在新分頁了。付完款回到這裡，幾秒後就會跳出留言格。請不要關掉遊戲。');
+  };
+  onSwap('kofi');
+}
+
+// 編號在這裡隨機取，並且先存起來：有些手機打開付款頁時會把遊戲頁整個換掉，回來才接得上
+const TIP_KEY = 'tip';
+let tip = null, tipAsk = false, saying = false;
+try { tip = JSON.parse(localStorage.getItem(TIP_KEY)); } catch { /* 有些瀏覽器不給存 */ }
+if (!tip || !/^vc[0-9a-f]{18}$/.test(tip.id) || !(Date.now() - tip.at < 86400000)) tip = null;
+function keepTip(t) {
+  tip = t;
+  try { if (t) localStorage.setItem(TIP_KEY, JSON.stringify({ id: t.id, at: t.at })); else localStorage.removeItem(TIP_KEY); } catch { /* 有些瀏覽器不給存 */ }
+}
+function startTip() {
+  // 上一次按了還沒付款，就沿用同一個編號
+  const id = tip && !tip.sum ? tip.id : `vc${[...crypto.getRandomValues(new Uint8Array(9))].map(b => b.toString(16).padStart(2, '0')).join('')}`;
+  keepTip({ id, at: Date.now() });
+  tellTip();
+}
+// keepalive：畫面馬上會切到付款頁，也要把這一筆送完
+const tellTip = () => fetch(`${API}/tips`, { method: 'POST', keepalive: true, body: JSON.stringify({ id: tip.id, lang: getLang() }) })
+  .catch(e => console.warn('贊助還沒登記到，等一下會再試：', e));
+
+// 問伺服器收到錢了沒。按下贊助後一小時內一直問；更久以前按的，打開遊戲時問一次就好
+async function checkTip() {
+  if (!tip || tip.sum || tipAsk) return;
+  tipAsk = true;
+  const me = tip;
+  try {
+    const s = await call(`/tips/${me.id}`);
+    if (tip !== me) { /* 問到一半又重新按了贊助 */ }
+    else if (s.said) keepTip(null);
+    else if (s.paid === true && s.amount > 0) me.sum = s.amount;
+  } catch (e) {
+    if (e.code === 'not_found' && tip === me && Date.now() - me.at < 3600000) tellTip();
+  }
+  tipAsk = false;
+  offerSay();
+}
+// 收到錢了就跳出留言格。玩家正在看別的視窗或對話時不去蓋掉，等他看完
+function offerSay() {
+  if (!tip?.sum || saying || state.gameOver || dialog.active || (state.paused && !$('offer-tip')?.isConnected)) return;
+  openSay();
+}
+if (API) {
+  checkTip();
+  setInterval(() => { if (tip?.sum) offerSay(); else if (tip && !document.hidden && Date.now() - tip.at < 3600000) checkTip(); }, 3000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) checkTip(); });
+}
+
+const LOOK = `<div><canvas id="offer-look" width="${W}" height="${H}"></canvas><div class="m-note" id="offer-air"></div></div>`;
+const say = (label, rows) => `<label class="m-sec" for="offer-msg">${tr(label)}<span id="offer-count"></span></label><textarea id="offer-msg" rows="${rows}" maxlength="${LIMIT * 2}"></textarea>`;
+// 留言框：邊打邊檢查長度。changed 是每次改完要做的事
+function wireMessage(changed) {
+  const box = $('offer-msg');
+  // 用注音、拼音選字的途中不能去動輸入框，等字選好了才檢查有沒有超過
+  const typed = e => {
+    if (!e.isComposing) {
+      const s = cut(box.value);
+      if (s !== box.value) box.value = s;
+    }
+    draft = box.value;
+    changed();
+  };
+  box.value = draft;
+  box.oninput = typed;
+  box.addEventListener('compositionend', typed);
+  box.onblur = () => window.scrollTo(0, 0);   // iPhone 收起鍵盤後，畫面有時會停在被推上去的位置
+}
+let wait = 0;
+function preview(tier) {
+  const look = $('offer-look').getContext('2d');
+  $('offer-air').textContent = T`${TIERS[tier].name}：每次播 ${TIERS[tier].sec} 秒`;
+  $('offer-count').textContent = `${units(clean(draft))}/${LIMIT}`;
+  cancelAnimationFrame(wait);
+  wait = requestAnimationFrame(() => paint(look, tier, cut(clean(draft)) || tr('你的留言'), tr('玩家留言'), true));
+}
+
+function openSay() {
+  const { id, sum } = tip, tier = tierOf(sum);
+  saying = true;
+  draft = '';
+  SFX.good();
+  openModal(
+    `<div class="m-title">${tr('🙏 謝謝你的贊助')}</div><div class="m-note"><b>NT$${sum}</b>　${tr('想在電視上說什麼？')}</div>` +
+    `<div class="m-offer">${LOOK}<div>${say('最多 40 字（英文字母兩個算一個字）', innerHeight < 460 ? 2 : 3)}</div></div>` +
+    `<div class="m-note" id="offer-note">${tr('會在所有玩家的客廳電視輪流播 24 小時，金額高的先播。')}</div>` +
+    `<div class="m-foot"><div class="m-row"><button class="m-btn alt" data-close>${tr('不留言')}</button><button class="m-btn" id="offer-go">${tr('送上電視')}</button></div></div>`,
+    () => { saying = false; draft = ''; keepTip(null); });
+  const go = $('offer-go');
+  let busy = false;
+  const show = () => { preview(tier); go.disabled = busy || !clean(draft); };
+  wireMessage(show);
+  show();
+  const done = text => {
+    $('modal').className = ''; state.paused = false;
+    saying = false; draft = '';
+    keepTip(null);
+    toast(text);
+  };
+  go.onclick = async () => {
+    const message = cut(clean(draft));
+    if (busy || !message) return;
+    busy = true; go.disabled = true;
+    try {
+      await call(`/tips/${id}`, { message });
+      if (go.isConnected && saying) { airMine(message, tier); done('📺 收到了，謝謝你！你的留言正在電視上播'); }
+    } catch (e) {
+      console.warn('留言送不出去：', e);
+      if (!go.isConnected || !saying) return;
+      if (e.code === 'cannot_say') { done('這筆贊助已經留過言了，謝謝你！'); return; }
+      $('offer-note').textContent = tr(e.code === 'message_blocked' ? '留言裡有不能播出的字或網址，請改一下再送。' : '現在送不出去，請再按一次「送上電視」。');
+    }
+    busy = false;
+    if (go.isConnected) show();
+  };
 }
 
 function openPay() {
@@ -102,20 +236,19 @@ function openPay() {
   openModal(
     `<div class="m-title">${tr('🪙 賽錢箱')}</div>` +
     `<div class="m-note">${tr(mode === 'test' ? '測試模式：不會真的付款。' : '這是贊助遊戲開發者的真實付款，不會換到遊戲裡的好處。')}</div>` +
-    `<div class="m-offer"><div><canvas id="offer-look" width="${W}" height="${H}"></canvas><div class="m-note" id="offer-air"></div></div><div>` +
+    `<div class="m-offer">${LOOK}<div>` +
     `<div class="m-amts">${AMOUNTS.map(n => `<button class="m-amt" data-n="${n}">NT$${n}</button>`).join('')}<button class="m-amt" data-n="0">${tr('自填')}</button></div>` +
     `<input id="offer-num" type="text" inputmode="numeric" maxlength="8" autocomplete="off" placeholder="NT$ ${CUSTOM[0]} – ${CUSTOM[1]}" aria-label="${tr('自填金額')}">` +
-    `<label class="m-sec" for="offer-msg">${tr('想說的話（不想留言就空著）')}<span id="offer-count"></span></label>` +
-    `<textarea id="offer-msg" rows="${short ? 2 : 3}" maxlength="${LIMIT * 2}"></textarea></div></div>` +
+    `${say('想說的話（不想留言就空著）', short ? 2 : 3)}</div></div>` +
     `<div class="m-note"><span id="offer-note">${tr('付款成功後，留言會在所有玩家的客廳電視輪流播 24 小時，金額高的先播。')}</span>${short ? ` ${swap('人在國外？改用 PayPal 贊助', true)}` : ''}</div>` +
     `<div class="m-foot"><div class="m-row"><button class="m-btn alt" data-close>${tr('先不要')}</button><button class="m-btn" id="offer-go">${tr('去付款')}</button></div>` +
     `${short ? '' : swap('人在國外？改用 PayPal 贊助')}</div>`);
   onSwap('kofi');
-  const box = $('offer-msg'), go = $('offer-go'), num = $('offer-num'), look = $('offer-look').getContext('2d');
+  const go = $('offer-go'), num = $('offer-num');
   const amts = [...document.querySelectorAll('.m-amt')];
   const price = () => (byHand ? Number(custom) : amount);
   const okPrice = () => !byHand || (price() >= CUSTOM[0] && price() <= CUSTOM[1]);
-  let wait = 0, busy = false;
+  let busy = false;
   const show = () => {
     amts.forEach(b => {
       const on = byHand ? b.dataset.n === '0' : +b.dataset.n === amount;
@@ -124,25 +257,10 @@ function openPay() {
     });
     num.style.display = byHand ? '' : 'none';
     num.classList.toggle('bad', custom !== '' && !okPrice());
-    const tier = byHand ? TOP : tierOf(amount);
-    $('offer-air').textContent = T`${TIERS[tier].name}：每次播 ${TIERS[tier].sec} 秒`;
-    $('offer-count').textContent = `${units(clean(draft))}/${LIMIT}`;
+    preview(byHand ? TOP : tierOf(amount));
     go.disabled = busy || !okPrice();
-    cancelAnimationFrame(wait);
-    wait = requestAnimationFrame(() => paint(look, tier, cut(clean(draft)) || tr('你的留言'), tr('玩家留言'), true));
   };
-  // 用注音、拼音選字的途中不能去動輸入框，等字選好了才檢查有沒有超過
-  const typed = e => {
-    if (!e.isComposing) {
-      const s = cut(box.value);
-      if (s !== box.value) box.value = s;
-    }
-    draft = box.value;
-    show();
-  };
-  box.value = draft;
-  box.oninput = typed;
-  box.addEventListener('compositionend', typed);
+  wireMessage(show);
   num.value = custom;
   num.oninput = () => {
     // 只認第一段數字：打「1,500」是 1500，打「1500.5」也是 1500，不能變成 15005
@@ -151,7 +269,7 @@ function openPay() {
     custom = s;
     show();
   };
-  box.onblur = num.onblur = () => window.scrollTo(0, 0);   // iPhone 收起鍵盤後，畫面有時會停在被推上去的位置
+  num.onblur = () => window.scrollTo(0, 0);
   amts.forEach(b => {
     b.onclick = () => {
       byHand = b.dataset.n === '0';
@@ -207,15 +325,16 @@ function waitPay(order, message, sum) {
   }, 3000);
 }
 
+// 自己的留言先播 30 秒
+function airMine(text, tier) {
+  list = [{ text, tier }, ...list.filter(m => m.text !== text)];
+  own = 30;
+  turn(0);
+}
 function received(message, sum, pay) {
   draft = ''; custom = ''; byHand = false;
   SFX.good();
-  if (message) {
-    const mine = { text: message, tier: tierOf(sum) };
-    list = [mine, ...list.filter(m => m.text !== message)];
-    own = 30;
-    turn(0);
-  }
+  if (message) airMine(message, tierOf(sum));
   const text = message ? '📺 收到了，謝謝你！你的留言正在電視上播' : '🪙 收到了，謝謝你的贊助！';
   if (!pay.isConnected || !state.paused) { toast(text); return; }   // 已經回去玩了，不打斷他
   openModal(`<div class="m-emoji">🙏</div><div class="m-title">${tr('謝謝你的贊助')}</div>` +
