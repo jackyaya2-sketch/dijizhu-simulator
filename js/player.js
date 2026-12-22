@@ -16,7 +16,6 @@ import { T, show } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const avatar = buildPlayerAvatar();
-avatar.group.scale.set(0.62, 0.5, 0.62);   // 地基主個子矮，只有常人一半高
 scene.add(avatar.group);
 
 // ---------- 輸入 ----------
@@ -668,19 +667,25 @@ export function updatePlayer(dt, t) {
 
   // 地基主本人：平時半透明，顯靈時變實體
   const solidNow = state.manifestTimer > 0;
-  avatar.mats.forEach((m, i) => { m.opacity = solidNow ? 1 : avatar.base[i]; });
-  avatar.halo.material.opacity = solidNow ? 0.55 : 0.18;
+  const au = avatar.mat.uniforms;
+  au.uGhost.value += ((solidNow ? 0.35 : 1) - au.uGhost.value) * Math.min(1, dt * 5); au.uSolid.value = solidNow ? 1 : 0.84;
+  avatar.halo.material.opacity += ((solidNow ? 0.9 : 0.42) - avatar.halo.material.opacity) * Math.min(1, dt * 5);
   const bob = mag > 0.05 ? Math.abs(Math.sin(t * 9.5)) * 0.07 : Math.sin(t * 2.6) * 0.03;
   avatar.group.visible = !state.hiding;
   // 坐著：身體縮短一點、落在椅面上；躺著：整個人放平
   const st = state.sitting?.seat;
-  avatar.group.position.y = st ? (st.lie ? st.y + 0.2 : Math.max(0, st.y - 0.1)) : bob;
-  avatar.body.scale.y = st && !st.lie ? (st.zen ? 0.72 : 0.82) : 1;
-  avatar.body.rotation.x = st?.lie ? -Math.PI / 2 : st?.rock ? rocker.tilt.rotation.x : -Math.sin(state.bowAnimT * Math.PI) * 0.7;
+  avatar.group.position.y = st ? (st.lie ? st.y + 0.16 : Math.max(0, st.y - 0.1)) : bob;
+  avatar.body.scale.y = st && !st.lie ? (st.zen ? 0.78 : 0.86) : 1;
+  avatar.body.rotation.x = st?.lie ? -Math.PI / 2 : st?.rock ? -rocker.tilt.rotation.x : Math.sin(state.bowAnimT * Math.PI) * 0.42;   // 模型面向前方：正值是往前彎
+  avatar.spin.rotation.y = st?.lie ? 0 : Math.PI;   // 躺著時臉朝上、頭朝床頭
+  avatar.halo.visible = !st; avatar.cane.visible = !st && !held;
   avatar.body.rotation.z = state.weakTimer > 0 ? Math.sin(t * 4.5) * 0.14 : 0;
   const swing = mag > 0.05 ? Math.sin(t * 9.5) * 0.35 : 0;
-  avatar.armL.rotation.x = swing;
-  avatar.armR.rotation.x = state.punchAnimT > 0 ? -Math.sin(state.punchAnimT * Math.PI) * 1.5 : held ? -1.1 : -swing;
+  avatar.armL.rotation.x = held ? -1.05 : st ? -0.7 : -0.22 + swing * 0.7; avatar.cane.rotation.x = -avatar.armL.rotation.x;   // 木杖保持直直的
+  avatar.armR.rotation.x = state.punchAnimT > 0 ? -Math.sin(state.punchAnimT * Math.PI) * 1.75 : held ? -1.15 : st ? -0.7 : -swing;
+  avatar.footL.rotation.x = -swing * 1.1; avatar.footR.rotation.x = swing * 1.1;
+  const br = Math.sin(t * 2.6); avatar.torso.scale.y = avatar.base.torso * (1 + br * 0.008); avatar.head.position.y = avatar.base.head + br * 0.008; avatar.head.rotation.z = mag > 0.05 ? Math.sin(t * 9.5) * 0.04 : Math.sin(t * 0.9) * 0.03;
+  avatar.head.rotation.x = st?.lie ? 0 : clamp(-player.pitch * 0.35, -0.2, 0.2) + Math.sin(state.bowAnimT * Math.PI) * 0.45;
 
   if (held) {
     const off = new THREE.Vector3(0.3, 0.62 + Math.sin(t * 4.5) * 0.03, -0.55).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
@@ -723,6 +728,7 @@ export function updateCamera() {
   avatar.group.position.x = player.x + (st ? Math.sin(st.yaw) * off : 0);
   avatar.group.position.z = player.z + (st ? Math.cos(st.yaw) * off : 0);
   avatar.group.rotation.y = st ? st.yaw : player.yaw;
+  avatar.mat.uniforms.uAlpha.value = clamp((camDist - 0.45) / 0.75, 0.1, 1);   // 鏡頭貼近時自己變淡，不擋視線
   camera.position.set(player.x + bx * camDist + sx, camH + sy, player.z + bz * camDist);
   camera.lookAt(player.x - bx * 4.5, Math.max(0.3, player.y + 0.15 + player.pitch * 3), player.z - bz * 4.5);
   // 鏡頭與地基主之間的東西淡出：看頭、腳、左右肩，以及鏡頭高度的正前方

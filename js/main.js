@@ -1,7 +1,7 @@
 // 進入點：把各模組接起來，跑主迴圈與每秒結算。
 import './nozoom.js';
 import { THREE, state, player, SFX, audio, gainMana, addHaunt } from './core.js';
-import { scene, camera, renderer, updateWorld, setDayNight, endFlicker } from './world.js';
+import { scene, camera, renderer, updateWorld, setDayNight, endFlicker, easeLoad } from './world.js';
 import { updateHUD, dialog, toast, openCodex, showSummary, showStart } from './ui.js';
 import { getLang, setLang } from './i18n.js';
 import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
@@ -92,7 +92,8 @@ const clock = new THREE.Clock();
 let simT = 0, acc = 0;
 function frame() {
   requestAnimationFrame(frame);
-  const dt = Math.min(clock.getDelta(), 0.08);
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.08);
+  easeLoad(raw * 1000);
   dialog.update(dt);
   // 對話、視窗開著時整個世界暫停，可以慢慢讀
   const frozen = dialog.active || state.paused || state.gameOver;

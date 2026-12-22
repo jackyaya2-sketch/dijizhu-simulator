@@ -294,10 +294,10 @@ export function showGameOver(kind) {
 // 開場：選好語言才開始。兩種語言同時列出來，上次選的那個比較亮
 export function showStart(onPick) {
   $('modal-body').innerHTML =
-    '<div class="m-emoji">🏮</div><div class="m-title">地基主模擬器</div><div class="m-sub">House Guardian Simulator</div>' +
+    '<div class="s-title">地基主模擬器</div><div class="s-sub">House Guardian Simulator</div><div class="s-pick">' +
     Object.entries(LANGS).map(([id, [name, go]]) =>
-      `<button class="m-btn m-lang ${id === getLang() ? '' : 'alt'}" lang="${id}" data-lang="${id}">${name}<small>${go}</small></button>`).join('');
-  $('modal').className = 'show';
+      `<button class="m-btn m-lang ${id === getLang() ? '' : 'alt'}" lang="${id}" data-lang="${id}">${name}<small>${go}</small></button>`).join('') + '</div>';
+  $('modal').className = 'show start';
   state.paused = true;
   $('modal-body').querySelectorAll('[data-lang]').forEach(b => {
     b.onclick = () => {

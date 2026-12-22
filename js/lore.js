@@ -6,10 +6,14 @@ import { toast, banner, dialog, flash, choose, updateHUD } from './ui.js';
 import { owner, say, ownerGoTo, ownerAt, resetOwner, spawnVisitor, banish } from './visitors.js';
 import { MEMORIES } from './people.js';
 import { T, show } from './i18n.js';
+import { Kit } from './kit.js';
+import { SIGN } from './art.js';
+import { liveArt } from './stage.js';
+import { live } from './shade.js';
+import { charmPacket, memento } from './figures.js';
 
 const $ = id => document.getElementById(id);
 const L = state.lore;
-const mat = c => new THREE.MeshToonMaterial({ color: c });
 
 // ====================================================================
 // 擲筊：主人問、你答。聖筊＝可以，陰筊＝不行，10 秒不答＝笑筊
@@ -113,10 +117,10 @@ const couplets = new THREE.Group();
 couplets.position.set(9, 0, -9.15);
 couplets.visible = false;
 scene.add(couplets);
-for (const [w, h, x, y] of [[0.24, 1.5, -1.05, 1.6], [0.24, 1.5, 1.05, 1.6], [1.4, 0.24, 0, 2.5]]) {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
-  m.position.set(x, y, 0);
-  couplets.add(m);
+{
+  const k = new Kit(), o = { rx: 0, r: 0.6 };   // 面向院子（-Z）：站在門外看，上聯在右手邊
+  k.pic(0.3, 1.5, SIGN.coupletR, -1.06, 1.55, -0.012, Math.PI, o); k.pic(0.3, 1.5, SIGN.coupletL, 1.06, 1.55, -0.012, Math.PI, o); k.pic(1.35, 0.27, SIGN.coupletT, 0, 2.52, -0.012, Math.PI, o);
+  couplets.add(new THREE.Mesh(k.geometry(), liveArt));
 }
 
 // 每天清晨（結算視窗跳出來之前）更新當天的狀態
@@ -166,10 +170,7 @@ hooks.charm = pos => {
   if (L.charm) return;
   const g = new THREE.Group();
   g.position.set(pos.x + 0.35, 0.07, pos.z + 0.3);
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.08, 0.14), new THREE.MeshBasicMaterial({ color: 0xb91c1c })));
-  const knot = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfacc15 }));
-  knot.position.y = 0.06;
-  g.add(knot);
+  g.add(new THREE.Mesh(charmPacket().geometry(), live));
   scene.add(g);
   L.charm = registerProp(g, '🧧 符包', 0.07, 'charm');
 };
@@ -208,15 +209,21 @@ hooks.renoEnd = () => {
 // 身世：每升一階，屋裡出現一件舊物
 // ====================================================================
 const mems = [];
+const memGlow = (() => {   // 一團柔和的金光
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 0, 64, 64, 64);
+  g.addColorStop(0, 'rgba(255,226,140,0.95)'); g.addColorStop(0.3, 'rgba(255,205,100,0.42)'); g.addColorStop(1, 'rgba(255,190,80,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
+})();
+const memPool = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), memFlat = new THREE.MeshBasicMaterial({ map: memGlow.map, color: 0xb08a50, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 hooks.rankUp = rank => {
   const i = rank - 1, m = MEMORIES[i];
   if (!m || mems[i]) return;
   const g = new THREE.Group();
   g.position.set(m.at[0], 0.1, m.at[1]);
-  g.add(new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.05, 0.22), mat(0xfef3c7)));
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.35, depthWrite: false }));
-  g.add(glow);
-  g.add(new THREE.PointLight(0xfde047, 0.8, 4, 1.5));
+  g.add(new THREE.Mesh(memento(i).geometry(), live));
+  const pool = new THREE.Mesh(memPool, memFlat), glow = new THREE.Sprite(memGlow);   // 地上一圈光，加上面一小團
+  pool.position.y = -0.085; glow.position.y = 0.2; glow.scale.setScalar(0.62);
+  g.add(pool, glow);
   scene.add(g);
   const entry = { kind: 'memento', obj: g, name: m.name, r: 2.2, mem: i };
   interactables.push(entry);
@@ -240,14 +247,7 @@ export function readMemento(e) {
 // 灶神：貼在瓦斯爐上方，記一家功過，也看得到屋裡有幾位不是人
 // ====================================================================
 {
-  const c = document.createElement('canvas');
-  c.width = 96; c.height = 128;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#b91c1c'; ctx.fillRect(0, 0, 96, 128);
-  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 6; ctx.strokeRect(5, 5, 86, 118);
-  ctx.fillStyle = '#fde68a'; ctx.font = 'bold 46px serif'; ctx.textAlign = 'center';
-  ctx.fillText('灶', 48, 56); ctx.fillText('君', 48, 108);
-  const paper = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.4, 0.02), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
+  const paper = new THREE.Mesh(new Kit().box(0.36, 0.48, 0.02, { c: 0x6d4a2c, r: 0.6, m: 0, d: 1, e: 0 }, 0, 0, 0.008).pic(0.32, 0.43, SIGN.stove, 0, 0, -0.0045, Math.PI, { r: 0.5, e: 0.1 }).geometry(), liveArt);
   paper.position.set(-7.1, 1.5, 16.35);
   scene.add(paper);
   interactables.push({ kind: 'stove', obj: paper, name: '灶神', r: 2.6 });
@@ -268,7 +268,11 @@ export function askStove() {
 // 換屋主：主人搬走後換新住戶，第三任再搬走才結束
 // ====================================================================
 const NEXT = { 2: () => pick(['night', 'family']), 3: () => 'student' };
-const SHIRT = { night: 0x7c3aed, family: 0x16a34a, student: 0xf97316 };
+const LOOK = {   // 每一任屋主的長相
+  night: { shirt: 0x836aa8, shirtName: '紫衣', top: 'tee', prop: 2, pants: 0x33363c, legs: 'long', hair: 0x1c1b1d, hairStyle: 'side', glasses: true, skin: 0xf6d9ba },
+  family: { shirt: 0x5f9468, shirtName: '綠衣', top: 'polo', prop: 0, pants: 0x3f4a5a, legs: 'long', hair: 0x3a2a20, hairStyle: 'short', glasses: false, skin: 0xeabf94, girth: 1.1 },
+  student: { shirt: 0xdb8343, shirtName: '橘衣', top: 'tee', prop: 1, pants: 0x2d4a78, legs: 'short', hair: 0x26221f, hairStyle: 'short', glasses: true, skin: 0xf4cfa8, girth: 0.95 },
+};
 hooks.moveOut = () => {
   if (L.ownerNo >= 3) { hooks.gameOver('haunt'); return; }
   L.ownerNo++;
@@ -282,7 +286,7 @@ hooks.moveOut = () => {
   state.companyLeft = 1;
   if (L.oracle) closeOracle();
   for (const v of [...state.visitors]) if (v.side === 'flag' && v.target === 'owner') banish(v);   // 舊屋主欠的債，跟著他走
-  resetOwner(SHIRT[L.profile]);
+  resetOwner(LOOK[L.profile]);
   updateHUD();
   dialog.open('換屋主', [
     '前屋主搬走了。',
@@ -304,7 +308,7 @@ export function loreTick(dt) {
     else if (!ownerSees()) closeOracle();
     else if (o.t <= 0) answer('none');
   }
-  for (const m of mems) if (m && m.g.parent) m.glow.scale.setScalar(1 + Math.sin(performance.now() / 300) * 0.2);
+  for (const m of mems) if (m && m.g.parent) m.glow.scale.setScalar(0.66 + Math.sin(performance.now() / 300) * 0.1);
 }
 export function loreSecond() {
   if (L.remind && L.remind.v.gone) L.remind = null;

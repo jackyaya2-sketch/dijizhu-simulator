@@ -252,9 +252,9 @@ export function blobShadow(sx = 1, sz = 1, y = 0.018) {
 // 東西從場景移除後，把它佔的顯示卡記憶體還回去（影子材質是大家共用的，不能動）
 export function disposeTree(root, mats = true) {
   root.traverse(o => {
-    if (o.isMesh) o.geometry.dispose();
-    if (!mats || !o.material || o.material === shadowMat) return;
-    o.material.map?.dispose();
+    if (o.isMesh && !o.geometry.userData.shared) o.geometry.dispose();
+    if (!mats || !o.material || o.material === shadowMat || ((o.material.userData.mode || o.material.userData.shared) && !o.material.userData.own)) return;   // 全屋共用的材質不能丟，每個人自己的（own）才丟
+    if (!o.material.userData.keepMap) (o.material.map || o.material.userData.o?.map)?.dispose();
     o.material.dispose();
   });
 }

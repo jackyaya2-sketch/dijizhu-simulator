@@ -7,6 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>地基主模擬器 3D</title>
+  <link rel="preload" as="image" href="./assets/title-wide.jpg" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="./assets/title-tall.jpg" media="(orientation: portrait)" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     #modal-body, #modal-body * { touch-action: pan-y; }
@@ -279,7 +281,31 @@
     #offer-num { margin-top: 6px; }
     #offer-num.bad { outline: 3px solid #dc2626; }
     #offer-num, #offer-msg { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
-    /* 開場選語言 */
+    /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
+    #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
+    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
+    #modal.start::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16,9,5,0.86), rgba(16,9,5,0.62) 30%, rgba(16,9,5,0) 62%), linear-gradient(0deg, rgba(16,9,5,0.5), transparent 34%); }
+    @keyframes drift { to { transform: scale(1.05) translate(-0.9%, -0.7%); } }
+    #modal.start #modal-body {
+      position: relative; z-index: 1; width: min(46vw, 460px); max-width: none; max-height: none; margin-left: calc(6vw + var(--sl)); padding: 0; overflow: visible; text-align: left;
+      background: none; border: 0; box-shadow: none;
+    }
+    .s-title { font-family: "Songti TC", "Noto Serif TC", "PMingLiU", "STSong", serif; font-size: clamp(32px, 5.6vw, 66px); line-height: 1.15; font-weight: 900; letter-spacing: 0.08em; white-space: nowrap; color: #ffe9b0; text-shadow: 0 2px 0 #6d1f14, 0 4px 18px rgba(0,0,0,0.85), 0 0 34px rgba(255,186,84,0.45); }
+    .s-sub { margin: 6px 0 22px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(13px, 1.5vw, 18px); letter-spacing: 0.12em; color: #e9c98a; text-shadow: 0 1px 8px rgba(0,0,0,0.9); }
+    .s-load { height: 64px; line-height: 64px; font-size: 14px; letter-spacing: 0.1em; color: #ffe9b0; text-shadow: 0 1px 8px rgba(0,0,0,0.9); animation: pulse 1.6s ease infinite; }
+    .s-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 400px; }
+    #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
+    #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
+    @media (orientation: portrait) {
+      #modal.start::before { background-image: url(./assets/title-tall.jpg); background-position: 42% 50%; }
+      #modal.start::after { background: linear-gradient(0deg, rgba(16,9,5,0.92), rgba(16,9,5,0.5) 13%, transparent 26%), radial-gradient(ellipse 90% 15% at 50% 27%, rgba(16,9,5,0.72), transparent); }
+      #modal.start #modal-body { width: 100%; height: 100%; margin: 0; text-align: center; }
+      .s-title { position: absolute; left: 0; right: 0; top: 22%; font-size: min(12.4vw, 76px); }
+      .s-sub { position: absolute; left: 0; right: 0; top: calc(22% + min(15.4vw, 96px)); margin: 0; font-size: min(3.9vw, 22px); }
+      .s-pick, .s-load { position: absolute; left: 20px; right: 20px; bottom: calc(22px + var(--sb)); margin: 0 auto; }
+    }
+    @media (prefers-reduced-motion: reduce) { #modal.start::before { animation: none; } }
+    /* 選語言的按鈕 */
     .m-sub { font-size: 13px; letter-spacing: 0.04em; color: var(--gold); margin: 4px 0 8px; }
     .m-lang { height: 64px; padding: 0 8px; vertical-align: top; font-size: 18px; letter-spacing: 0.06em; }
     .m-lang small { display: block; font-family: system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: 0; opacity: 0.8; margin-top: 2px; }
@@ -369,8 +395,7 @@
       #dlg-text { font-size: 17px; }
       #oracle { top: 22%; padding: 8px 12px; }
       .m-opt { padding: 5px; margin-top: 6px; font-size: 13px; }
-      .m-lang { width: calc(50% - 5px); }   /* 開場選語言：左右並排，矮螢幕也不用捲 */
-      .m-lang + .m-lang { margin-left: 10px; }
+      .s-sub { margin-bottom: 14px; }
       #modal { padding: 10px; }
       #modal-body { max-width: 640px; max-height: 94vh; padding: 14px 18px; }
       /* 賽錢箱：左邊預覽、右邊填寫；按鈕固定在視窗底下，不用往下捲 */
@@ -468,8 +493,35 @@
     </div>
   </div>
   <div id="toast-box"></div>
-  <div id="modal"><div id="modal-body"></div></div>
+  <div id="modal" class="show start"><div id="modal-body"><div class="s-title">地基主模擬器</div><div class="s-sub">House Guardian Simulator</div><div class="s-load">🏮 …</div></div></div>
 
-  <script type="module" src="./js/main.js"></script>
+  <script type="importmap">
+  { "imports": {
+    "./js/art.js": "./js/art.js?v=a689f1fa",
+    "./js/build.js": "./js/build.js?v=a689f1fa",
+    "./js/core.js": "./js/core.js?v=a689f1fa",
+    "./js/decor.js": "./js/decor.js?v=a689f1fa",
+    "./js/donate.js": "./js/donate.js?v=a689f1fa",
+    "./js/en.js": "./js/en.js?v=a689f1fa",
+    "./js/figures.js": "./js/figures.js?v=a689f1fa",
+    "./js/fx.js": "./js/fx.js?v=a689f1fa",
+    "./js/i18n.js": "./js/i18n.js?v=a689f1fa",
+    "./js/kit.js": "./js/kit.js?v=a689f1fa",
+    "./js/lore.js": "./js/lore.js?v=a689f1fa",
+    "./js/models.js": "./js/models.js?v=a689f1fa",
+    "./js/nav.js": "./js/nav.js?v=a689f1fa",
+    "./js/nozoom.js": "./js/nozoom.js?v=a689f1fa",
+    "./js/people.js": "./js/people.js?v=a689f1fa",
+    "./js/player.js": "./js/player.js?v=a689f1fa",
+    "./js/shade.js": "./js/shade.js?v=a689f1fa",
+    "./js/stage.js": "./js/stage.js?v=a689f1fa",
+    "./js/taoist.js": "./js/taoist.js?v=a689f1fa",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=a689f1fa",
+    "./js/ui.js": "./js/ui.js?v=a689f1fa",
+    "./js/visitors.js": "./js/visitors.js?v=a689f1fa",
+    "./js/world.js": "./js/world.js?v=a689f1fa"
+  } }
+  </script>
+  <script type="module" src="./js/main.js?v=a689f1fa"></script>
 </body>
 </html>

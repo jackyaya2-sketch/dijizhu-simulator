@@ -8,6 +8,7 @@ import { buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './p
 import { toast, banner, flash, Bubble, setStatusBar } from './ui.js';
 import { owner, setDest, stepAgent, faceTo, say, extraBubbles, hitPlayer, banish, stillHere } from './visitors.js';
 import { T } from './i18n.js';
+import { Puffs } from './fx.js';
 
 const TH = { 1: 20, 2: 50, 3: 80 };
 const TIER_NAME = { 1: '巡視', 2: '淨宅煙霧', 3: '三人搜索' };
@@ -19,18 +20,19 @@ let ev = null;
 const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
 // ---------- 煙霧粒子 ----------
-const puffs = [];
-{
-  const mat = new THREE.MeshBasicMaterial({ color: 0xe7e5e4, transparent: true, opacity: 0.3, depthWrite: false });
-  for (let i = 0; i < 110; i++) {
-    const m = new THREE.Mesh(new THREE.SphereGeometry(0.55 + Math.random() * 0.5, 7, 6), mat);
-    const x = rand(HOUSE.x0, HOUSE.x1), z = rand(HOUSE.z0, HOUSE.z1);
-    m.position.set(x, 0.5 + Math.random() * 1.9, z);
-    m.visible = false;
-    scene.add(m);
-    puffs.push({ m, x, y: m.position.y, d: dist2(x, z, POI.entryIn.x, POI.entryIn.z), ph: Math.random() * 6 });
-  }
+const SMOKES = 260, smoke = new Puffs(SMOKES, 0xe9e5dc), puffs = [];
+smoke.mesh.visible = false;
+scene.add(smoke.mesh);
+for (let i = 0; i < SMOKES; i++) {   // 四成低低地貼著地面，其餘飄在半空
+  const x = rand(HOUSE.x0, HOUSE.x1), z = rand(HOUSE.z0, HOUSE.z1), low = i % 5 < 2;
+  puffs.push({ x, z, y: low ? rand(0.15, 0.6) : rand(0.7, 2.6), size: rand(2.2, 3.6), k: low ? 0.34 : 0.24, d: dist2(x, z, POI.entryIn.x, POI.entryIn.z), ph: Math.random() * 6, turn: rand(-0.12, 0.12) });
 }
+// 地上的視野扇形：邊緣一條清楚的線，裡面淡淡的
+const coneMap = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), g = x.createRadialGradient(128, 128, 0, 128, 128, 128);
+  for (const [t, a] of [[0, 0.85], [0.25, 0.5], [0.8, 0.42], [0.955, 0.55], [0.965, 1], [1, 1]]) g.addColorStop(t, `rgba(255,255,255,${a})`);
+  x.fillStyle = g; x.fillRect(0, 0, 256, 256); return new THREE.CanvasTexture(c);
+})();
 
 // ---------- 建立一個道士 ----------
 function makeTaoist(role, i) {
@@ -41,15 +43,16 @@ function makeTaoist(role, i) {
   // 視野扇形：畫在地上，讓玩家看得懂他看得到哪裡
   const cone = new THREE.Mesh(
     new THREE.CircleGeometry(range, 28, -Math.PI / 2 - half, half * 2),
-    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })
+    new THREE.MeshBasicMaterial({ map: coneMap, color: 0xfde047, transparent: true, opacity: 0.34, depthWrite: false, side: THREE.DoubleSide })
   );
+  cone.material.userData.keepMap = true;
   cone.rotation.x = -Math.PI / 2;
   const coneG = new THREE.Group();
   coneG.position.y = 0.04;
   coneG.add(cone);
   mesh.add(coneG);
   const mark = makeLabel('？', '#fde047');
-  mark.position.y = 2.25; mark.scale.set(0.9, 0.2, 1); mark.visible = false;
+  mark.position.y = 2.4; mark.scale.set(0.9, 0.2, 1); mark.visible = false;
   mesh.add(mark);
   mesh.position.set(STREET.x + (i - 1) * 0.9, 0, STREET.z - i * 0.4);
   scene.add(mesh);
@@ -135,7 +138,7 @@ function endEvent(kind) {
   }
   tao.sealed = false; setSeal(false); setPapers(false);
   tao.smokeT = 0; tao.smokeR = 0; tao.watched = false;
-  for (const p of puffs) p.m.visible = false;
+  smoke.mesh.visible = false;
   setHaze(0);
   for (const t of taoists) {
     finishFoe(t);
@@ -386,7 +389,7 @@ function updateOne(t, dt, time) {
   t.mark.visible = hot || t.meter > 0.05;
   setLabel(t.mark, hot ? '！' : '？', hot ? '#f87171' : '#fde047');
   t.cone.material.color.setHex(hot ? 0xef4444 : t.meter > 0.05 ? 0xfb923c : 0xfde047);
-  t.cone.material.opacity = hot ? 0.24 : 0.16;
+  t.cone.material.opacity = hot ? 0.46 : 0.34;
   t.fig.head.rotation.y += (headWant - t.fig.head.rotation.y) * Math.min(1, dt * 5);
   t.coneG.rotation.y = t.fig.head.rotation.y;
   animateFigure(t.fig, time, t.moving, t.pose, t.phase);
@@ -396,12 +399,12 @@ function updateSmoke(dt, time) {
   tao.smokeT -= dt;
   tao.smokeR = Math.min(60, tao.smokeR + 3.9 * dt);
   const fade = Math.min(1, tao.smokeT / 4);
-  for (const p of puffs) {
-    p.m.visible = p.d < tao.smokeR;
-    p.m.position.y = p.y + Math.sin(time * 0.8 + p.ph) * 0.18;
-    p.m.position.x = p.x + Math.sin(time * 0.5 + p.ph) * 0.25;
-  }
-  puffs[0].m.material.opacity = 0.3 * fade;
+  smoke.mesh.visible = true;
+  puffs.forEach((p, i) => {   // 從玄關往外漫開：剛飄到的地方先淡後濃
+    const come = Math.max(0, Math.min(1, (tao.smokeR - p.d) / 5));
+    smoke.set(i, p.x + Math.sin(time * 0.35 + p.ph) * 0.5, p.y + Math.sin(time * 0.6 + p.ph * 2) * 0.16, p.z + Math.cos(time * 0.3 + p.ph) * 0.4, p.size * (0.55 + 0.45 * come), p.k * come * fade, p.ph + time * p.turn);
+  });
+  smoke.flush();
   const e = POI.entryIn;
   const inSmoke = insideHouse(player.x, player.z) && dist2(player.x, player.z, e.x, e.z) < tao.smokeR;
   setHaze(inSmoke ? fade : 0);

@@ -8,7 +8,9 @@ import {
   flickerRoom, spawnLostItem, removeProp, spawnDirt, dirts, view
 } from './world.js';
 import { findPath } from './nav.js';
-import { IDENT, WISHES, buildFigure, animateFigure, randomLook, makeLabel, setLabel, setFigureOpacity, buildCat } from './people.js';
+import { IDENT, WISHES, buildFigure, animateFigure, randomLook, makeLabel, setLabel, setFigureOpacity, restyle, buildCat } from './people.js';
+import { parcel, suitcase as suitcaseKit, buildFlag, footprint, jossSticks, JOSS_AT } from './figures.js';
+import { live } from './shade.js';
 import { toast, banner, flash, dialog, Bubble, renderQuests } from './ui.js';
 import { T, onLang } from './i18n.js';
 
@@ -64,20 +66,24 @@ function tickLines(a) {
 // ====================================================================
 // 主人：照作息在屋內走動，頭上固定顯示「主人」
 // ====================================================================
-const ownerFig = buildFigure({ shirt: 0x3b82f6, shirtName: '藍衣', pants: 0x1e293b, skin: 0xf6d5b0, hair: 0x1f2937, hairStyle: 'short', scale: 1.04 });
+const ownerFig = buildFigure({ shirt: 0x5179b0, shirtName: '藍衣', pants: 0xa08a68, skin: 0xf4cfa8, hair: 0x26221f, hairStyle: 'short', top: 'open', legs: 'long', shoes: 'slipper', eyes: 'dot', scale: 1.04 });
 export const owner = {
   mesh: new THREE.Group(), fig: ownerFig, path: null, pi: 0, moving: false,
   visible: true, lying: false, goal: null, arrived: true, awakeSpot: null, wanderT: 30, bathT: rand(40, 70),
   bubble: new Bubble(), seeT: 0, stepT: 0, barkT: 12,
 };
 {
-  owner.mesh.add(ownerFig.group, blobShadow(1.05, 1.05));
+  owner.shadow = blobShadow(1.05, 1.05);
+  owner.mesh.add(ownerFig.group, owner.shadow);
   owner.label = makeLabel('主人', '#fde047');
   owner.mesh.add(owner.label);
-  const suitcase = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.34), new THREE.MeshToonMaterial({ color: 0x7c2d12 }));
-  suitcase.position.y = -0.64; suitcase.visible = false;
+  const suitcase = new THREE.Mesh(suitcaseKit().geometry(), live);
+  suitcase.position.set(0.084, -0.43, 0.036); suitcase.visible = false;
   ownerFig.armR.add(suitcase);
   owner.suitcase = suitcase;
+  owner.joss = new THREE.Mesh(jossSticks().geometry(), live);   // 拜拜時手上的香
+  owner.joss.position.set(...JOSS_AT); owner.joss.visible = false;
+  ownerFig.body.add(owner.joss);
   owner.mesh.position.set(POI.dining.x, 0, POI.dining.z);
   scene.add(owner.mesh);
   interactables.push({ kind: 'owner', obj: owner.mesh, name: '主人', r: 2.4 });
@@ -88,6 +94,24 @@ const OWNER_GOALS = {
   bath: POI.tubSide, away: STREET, moveout: STREET,
 };
 const OWNER_FACE = { sofa: Math.PI, dining: -Math.PI / 2, shrine: -Math.PI / 2, desk: -Math.PI / 2, altar: Math.PI / 2, bath: Math.PI / 2 };
+// 坐下來只是樣子：規則用的位置（owner.mesh）還是站著的那一格，只把身體、影子、名牌移到椅子上
+const OWNER_SEAT = {
+  sofa: { x: -1.75, z: -3.2, ry: Math.PI }, dining: { x: -2.75, z: 10.5, ry: Math.PI }, desk: { x: -19.12, z: -4.8, ry: -Math.PI / 2 },
+};
+let sitK = 0, sitAt = null;
+function seatOwner(dt) {
+  const want = owner.arrived && owner.visible && !owner.lying && !state.movingOut && !(owner.goal === 'sofa' && state.visitors.some(v => v.asleep)) ? OWNER_SEAT[owner.goal] : null;
+  if (want) sitAt = want;
+  sitK = clamp(sitK + (want ? dt : -dt) * 2.6, 0, 1);
+  const g = ownerFig.group, m = owner.mesh, k = sitK * sitK * (3 - 2 * sitK), on = sitK > 0 && !owner.lying;
+  const dx = on ? (sitAt.x - m.position.x) * k : 0, dz = on ? (sitAt.z - m.position.z) * k : 0, c = Math.cos(m.rotation.y), s = Math.sin(m.rotation.y);
+  const lx = dx * c - dz * s, lz = dx * s + dz * c;
+  g.position.set(lx, on ? Math.sin(k * Math.PI) * 0.12 : 0, lz);
+  g.rotation.y = on ? wrap(sitAt.ry - m.rotation.y) * k : 0;
+  owner.shadow.position.x = lx; owner.shadow.position.z = lz; owner.label.position.x = lx; owner.label.position.z = lz;
+  owner.off = on ? { x: dx, z: dz } : null;
+  return on && k > 0.5;
+}
 const drawOwnerLabel = () => setLabel(owner.label, state.movingOut ? '主人・搬家中' : owner.lying ? '主人 💤' : '主人', '#fde047');
 onLang(drawOwnerLabel);
 // 叫醒著的主人走到某個地方待一下（上香、擲筊、補拜、洗澡用）
@@ -104,11 +128,11 @@ function ownerBath() {
   return true;
 }
 // 換一任屋主：舊主人消失，新主人換件衣服從街上走進來
-export function resetOwner(color) {
+export function resetOwner(look) {
   owner.visible = false; owner.mesh.visible = false;
   owner.lying = false; ownerFig.group.rotation.x = 0;
   owner.goal = null; owner.arrived = true; owner.awakeSpot = null; owner.wanderT = 30;
-  ownerFig.torso.material.color.setHex(color);
+  restyle(ownerFig, look);
 }
 
 function updateOwner(dt, t) {
@@ -199,7 +223,9 @@ function updateOwner(dt, t) {
       if (!owner.bubble.busy && state.owner.home) say(owner, ['晚餐吃什麼好', '來泡個茶', '今天好累', '記得拜拜']);
     }
   }
-  animateFigure(ownerFig, t, owner.moving, 'idle', 1.3);
+  const seated = seatOwner(dt), pray = owner.arrived && !owner.lying && (owner.goal === 'altar' || owner.goal === 'shrine');
+  animateFigure(ownerFig, t, owner.moving, seated ? 'chair' : pray ? 'pray' : 'idle', 1.3);
+  owner.joss.visible = pray && !seated;
   if (owner.lying) ownerFig.body.position.y = 0;
 }
 
@@ -218,13 +244,14 @@ const cat = buildCat();
 cat.bubble = new Bubble();
 cat.sayT = 3;
 cat.mesh = cat.group;
-cat.group.position.set(POI.catSpot.x, 0, POI.catSpot.z);
-cat.group.add(blobShadow(0.7, 0.7));
+cat.group.position.set(POI.catSpot.x, 0.13, POI.catSpot.z);   // 坐在墊子上
+cat.group.add(blobShadow(0.52, 0.52));
 scene.add(cat.group);
 interactables.push({ kind: 'cat', obj: cat.group, name: '橘子', r: 2.2 });
 
+let catBest = null;
 function updateCat(dt, t) {
-  cat.tail.rotation.z = Math.sin(t * 4) * 0.35;
+  cat.tail.rotation.y = Math.sin(t * (catBest ? 7 : 2.4)) * (catBest ? 0.32 : 0.2);
   const cp = cat.group.position;
   let best = null, bd = 17;   // 貓的第六感隔著牆也有用；房子大，範圍要夠到玄關和整間浴室
   for (const v of state.visitors) {
@@ -232,6 +259,7 @@ function updateCat(dt, t) {
     const d = dist2(cp.x, cp.z, v.mesh.position.x, v.mesh.position.z);
     if (d < bd) { bd = d; best = v; }
   }
+  catBest = best;
   let squash = 1, look = null;
   if (best) {
     look = best.mesh.position;
@@ -246,8 +274,8 @@ function updateCat(dt, t) {
   } else if (dist2(cp.x, cp.z, player.x, player.z) < 4) {
     look = player;
   }
-  cat.body.scale.y += (0.8 * squash - cat.body.scale.y) * Math.min(1, dt * 5);
-  cat.head.position.y += ((best && best.side === 'deity' ? 0.26 : 0.36) - cat.head.position.y) * Math.min(1, dt * 5);
+  cat.body.scale.y += (squash - cat.body.scale.y) * Math.min(1, dt * 5);
+  cat.head.position.y += ((best && best.side === 'deity' ? 0.29 : 0.42) - cat.head.position.y) * Math.min(1, dt * 5);
   if (look) {
     const want = Math.atan2(look.x - cp.x, look.z - cp.z);
     cat.group.rotation.y = lerpAngle(cat.group.rotation.y, want, Math.min(1, dt * 4));
@@ -346,7 +374,7 @@ function reveal(v, text = null, tone = 'neutral', sub = '') {
     v.known = v.cls === 'human' ? 'human' : 'spirit';
     state.codex[v.type] = true;
     refreshLabel(v);
-    if (v.cls === 'spirit') setFigureOpacity(v.fig, 0.62);   // 識破後，才看得出他是半透明的
+    if (v.cls === 'spirit') setFigureOpacity(v.fig, 0.62, v.side === 'deity' ? 0xffc765 : 0x9fd2ff);   // 識破後，才看得出他是半透明的
   }
   if (text) banner(text, tone, sub);
 }
@@ -371,10 +399,8 @@ function dropParcel(v) {
   if (!v.fig.carry) return;
   v.fig.carry.visible = false;
   const gift = v.fig.look.carry === 'gift';
-  const m = new THREE.Mesh(
-    new THREE.BoxGeometry(gift ? 0.22 : 0.36, gift ? 0.22 : 0.28, gift ? 0.22 : 0.3),
-    new THREE.MeshToonMaterial({ color: gift ? 0xdc2626 : 0xc8a06a })
-  );
+  const m = new THREE.Mesh(parcel(gift).geometry(), live);
+  m.rotation.y = rand(-0.5, 0.5);
   m.position.set(POI.entryDrop.x + rand(-0.3, 0.3), gift ? 0.11 : 0.14, POI.entryDrop.z + rand(-0.2, 0.2));
   scene.add(m);
   parcels.push(m);
@@ -543,18 +569,19 @@ function waterLoop(v) {
   }));
 }
 const prints = [];
-function wetPrint(pos) {
+function wetPrint(pos, yaw = 0, left = false) {
   let p = prints.find(x => x.life <= 0);
   if (!p) {
     if (prints.length >= 18) return;
-    p = { m: new THREE.Mesh(new THREE.CircleGeometry(0.12, 10), new THREE.MeshBasicMaterial({ color: 0x1e3a5f, transparent: true, depthWrite: false })), life: 0 };
-    p.m.rotation.x = -Math.PI / 2;
+    p = { m: footprint(), life: 0 };
     scene.add(p.m);
     prints.push(p);
   }
   p.life = 14;
   p.m.visible = true;
-  p.m.position.set(pos.x + rand(-0.1, 0.1), 0.02, pos.z + rand(-0.1, 0.1));
+  const s = left ? 0.11 : -0.11;   // 左腳右腳輪流
+  p.m.position.set(pos.x + Math.cos(yaw) * s, 0.02, pos.z - Math.sin(yaw) * s);
+  p.m.rotation.z = yaw + Math.PI; p.m.scale.x = left ? -1 : 1;
 }
 
 // 醉漢從沙發上爬起來
@@ -755,27 +782,6 @@ const SCRIPTS = {
     }
   },
 };
-
-function buildFlag() {
-  const g = new THREE.Group();
-  g.position.set(0.3, 0.95, -0.12);
-  const gold = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.7, 8), gold);
-  pole.position.y = 0.6;
-  const c = document.createElement('canvas');
-  c.width = 256; c.height = 176;
-  const ctx = c.getContext('2d');
-  ctx.fillStyle = '#09090b'; ctx.fillRect(0, 0, 256, 176);
-  ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 14; ctx.strokeRect(7, 7, 242, 162);
-  ctx.fillStyle = '#ef4444'; ctx.font = 'bold 116px sans-serif';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('令', 128, 94);
-  const banner3d = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.5, 0.03), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) }));
-  banner3d.position.set(0.38, 1.18, 0);
-  g.add(pole, banner3d);
-  g.visible = false;
-  return g;
-}
 
 export function spawnVisitor(type, opts = {}) {
   const def = IDENT[type];
@@ -1491,7 +1497,7 @@ function passive(v, dt, dP) {
     say(v, '來抓我呀');
     resetTasks(v); impLoop(v);
   }
-  if (v.side === 'water' && v.moving && (v.printT = (v.printT || 0) - dt) <= 0) { v.printT = 0.45; wetPrint(pos); }
+  if (v.side === 'water' && v.moving && (v.printT = (v.printT || 0) - dt) <= 0) { v.printT = 0.3; v.printL = !v.printL; wetPrint(pos, v.mesh.rotation.y, v.printL); }
   if (v.cls === 'human') {
     if (v.catchCd > 0) v.catchCd -= dt;
     // 顯靈：看得到你、看滿 1 秒才會嚇到
@@ -1642,8 +1648,8 @@ export function updateVisitors(dt, t) {
 const tmp = new THREE.Vector3();
 function placeBubble(a, dt, height) {
   if (!a.bubble.busy) { a.bubble.update(dt, 0, 0, false); return; }
-  const p = a.mesh.position;
-  tmp.set(p.x, p.y + height, p.z).project(camera);
+  const p = a.mesh.position, o = a.off;   // off：坐在椅子上時，身體離原本位置多遠
+  tmp.set(p.x + (o ? o.x : 0), p.y + height, p.z + (o ? o.z : 0)).project(camera);
   const vis = tmp.z > -1 && tmp.z < 1 && dist2(p.x, p.z, player.x, player.z) < 12 && a.mesh.visible !== false;
   a.bubble.update(dt, (tmp.x * 0.5 + 0.5) * view.w, (-tmp.y * 0.5 + 0.5) * view.h, vis);
 }
