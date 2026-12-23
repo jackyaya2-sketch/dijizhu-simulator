@@ -26,10 +26,10 @@ export const HOUSE = { x0: -33.5, x1: 13.25, z0: -9, z1: 16.5, h: 3.3, t: 0.24 }
 export const ROOMS = [
   { id: 'guest',   name: '客房',     rect: [-33.5, -20.75, -9, 1.6],    floor: 'wood',  sw: [-25.9, 1.44], lamps: [[-30.3, -5.8], [-24, -5.8], [-30.3, -1.2], [-24, -1.2]] },
   { id: 'study',   name: '書房',     rect: [-20.75, -10.75, -9, 1.6],   floor: 'wood',  sw: [-15.4, 1.44], lamps: [[-18.2, -6], [-13.3, -6], [-18.2, -1.3], [-13.3, -1.3]] },
-  { id: 'living',  name: '客廳',     rect: [-10.75, 4.75, -9, 5.15], more: [[4.75, 13.25, 1.6, 5.15]], floor: 'wood', sw: [3.9, -8.84], lamps: [[-7, -5.6], [-1.6, -5.6], [2.9, -5.6], [-7, 1.9], [-1.6, 1.9], [2.9, 1.9], [9, 3.4]] },
+  { id: 'living',  name: '客廳',     rect: [-10.75, 4.75, -9, 5.15], more: [[4.75, 13.25, 1.6, 5.15]], floor: 'tile', sw: [3.9, -8.84], lamps: [[-7, -5.6], [-1.6, -5.6], [2.9, -5.6], [-7, 1.9], [-1.6, 1.9], [2.9, 1.9], [9, 3.4]] },
   { id: 'entry',   name: '玄關',     rect: [4.75, 13.25, -9, -3.25],    floor: 'tile',  sw: [6.6, -3.41], lamps: [[7, -6.1], [11, -6.1]] },
   { id: 'bath',    name: '浴室',     rect: [4.75, 13.25, -3.25, 1.6],   floor: 'bath',  sw: [10.3, 1.44], lamps: [[7.2, -0.8], [10.9, -0.8]] },
-  { id: 'hall',    name: '走廊',     rect: [-33.5, -10.75, 1.6, 5.15],  floor: 'wood',  sw: [-12, 4.99], lamps: [[-30.5, 3.4], [-25, 3.4], [-19.5, 3.4], [-14, 3.4]] },
+  { id: 'hall',    name: '走廊',     rect: [-33.5, -10.75, 1.6, 5.15],  floor: 'tile',  sw: [-12, 4.99], lamps: [[-30.5, 3.4], [-25, 3.4], [-19.5, 3.4], [-14, 3.4]] },
   { id: 'storage', name: '儲藏室',   rect: [-33.5, -27.75, 5.15, 16.5], floor: 'stone', sw: [-29.5, 5.31], lamps: [[-30.6, 8], [-30.6, 13.4]] },
   { id: 'tea',     name: '和室',     rect: [-27.75, -20.75, 5.15, 16.5], floor: 'tatami', sw: [-23.1, 5.31], lamps: [[-24.2, 8], [-24.2, 13.4]] },
   { id: 'bedroom', name: '主臥室',   rect: [-20.75, -9.25, 5.15, 16.5], floor: 'wood',  sw: [-13.8, 5.31], lamps: [[-17.6, 8], [-12.4, 8], [-17.6, 13.6], [-12.4, 13.6]] },
@@ -176,13 +176,14 @@ ROOMS.forEach((r, i) => {
   ROOMS.forEach((r, i) => { for (const [x0, x1, z0, z1] of [r.rect, ...(r.more || [])]) { G.uRects.value[n].set(x0, x1, z0, z1); G.uRectRoom.value[n++] = i; } });
 }
 // 白天和晚上的光：day 天光、sun 陽光（月光）、amb 四周的微光、lamp 燈的亮度
-const DAY = { day: [0.9, 0.88, 0.82], sun: [1.7, 1.42, 0.98], amb: [0.15, 0.145, 0.14], fog: [0.81, 0.89, 0.93], lamp: 0.46, out: 0.12 };
-const NIGHT = { day: [0.085, 0.12, 0.24], sun: [0.15, 0.22, 0.42], amb: [0.07, 0.085, 0.14], fog: [0.085, 0.115, 0.2], lamp: 0.72, out: 1 };
+const DAY = { day: [0.72, 0.73, 0.72], sun: [0.8, 0.72, 0.56], amb: [0.235, 0.232, 0.225], fog: [0.81, 0.9, 0.95], lamp: 0.3, out: 0.12 };
+const NIGHT = { day: [0.1, 0.1, 0.32], sun: [0.2, 0.22, 0.6], amb: [0.08, 0.075, 0.17], fog: [0.09, 0.09, 0.24], lamp: 0.6, out: 1 };
+const LAMP_DAY = [1, 0.95, 0.86], LAMP_NIGHT = [1, 0.85, 0.58];   // 燈光的顏色：白天淡、晚上暖
 let nightK = 0, nightTo = 0, haze = 0;
 const mixTo = (c, a, b, k) => c.setRGB(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
 function applySky() {
   const k = nightK, dusk = Math.sin(k * Math.PI) * 0.5;
-  mixTo(G.uDayCol.value, DAY.day, NIGHT.day, k); mixTo(G.uSunCol.value, DAY.sun, NIGHT.sun, k); mixTo(G.uAmbCol.value, DAY.amb, NIGHT.amb, k); mixTo(G.uFogCol.value, DAY.fog, NIGHT.fog, k);
+  mixTo(G.uDayCol.value, DAY.day, NIGHT.day, k); mixTo(G.uSunCol.value, DAY.sun, NIGHT.sun, k); mixTo(G.uAmbCol.value, DAY.amb, NIGHT.amb, k); mixTo(G.uLampCol.value, LAMP_DAY, LAMP_NIGHT, k); mixTo(G.uFogCol.value, DAY.fog, NIGHT.fog, k);
   G.uDayCol.value.r *= 1 + dusk * 0.5; G.uDayCol.value.b *= 1 - dusk * 0.5; G.uSunCol.value.b *= 1 - dusk;   // 天黑前後有一點夕陽色
   G.uFogCol.value.lerp(HAZE, haze); G.uFogDen.value = 0.006 + haze * 0.2;
   scene.fog.color.copy(G.uFogCol.value); scene.fog.density = G.uFogDen.value;
@@ -232,10 +233,11 @@ const mkBox = (x, z, w, d) => ({ minX: x - w / 2, maxX: x + w / 2, minZ: z - d /
 function addSolid(x, z, w, d) { const b = mkBox(x, z, w, d); solid.push(b); return b; }
 const hits = (x, z, r, b) => x + r > b.minX && x - r < b.maxX && z + r > b.minZ && z - r < b.maxZ;
 
-export function canStand(x, z, phasing = false, r = 0.36) {
+// boxes：會擋住的東西。人和訪客用 solid（牆＋家具），地基主用 wallBoxes（家具直接穿過去），穿牆時傳 null
+export function canStand(x, z, boxes = solid, r = 0.36) {
   if (x < -40.1 || x > 19.85 || z < -21.6 || z > 23.1) return false;
   for (const b of outerBoxes) if (hits(x, z, r, b)) return false;
-  if (!phasing) for (const b of solid) if (hits(x, z, r, b)) return false;
+  if (boxes) for (const b of boxes) if (hits(x, z, r, b)) return false;
   return true;
 }
 // 從 (x,z) 往外一圈一圈找，最近一個站得下的位置（停在牆或家具裡時用）
@@ -286,7 +288,7 @@ const sided = material('live', { sided: true });
 const wallBox = w => { const e = w.ext ? T0 / 2 : 0, along = w.a === 'z', a = w.from - e, b = w.to + e; return along ? { x0: a, x1: b, z0: w.at - T0 / 2, z1: w.at + T0 / 2 } : { x0: w.at - T0 / 2, x1: w.at + T0 / 2, z0: a, z1: b }; };
 const WB = WALLS.map(wallBox), E9 = 1e-4;
 const within = (b, x, z) => x > b.x0 + E9 && x < b.x1 - E9 && z > b.z0 + E9 && z < b.z1 - E9;
-const curtainOf = { living: 0xeadfc6, guest: 0xd9c08c, study: 0x7d9a82, bedroom: 0xe3b9a6, hall: 0xeadfc6, entry: 0xeadfc6 };
+const curtainOf = { living: 0x8fd6d0, guest: 0xf7d67a, study: 0xb9c4cc, bedroom: 0xf9c2b2, hall: 0xf3efe6, entry: 0xf3efe6 };
 
 function buildDoor(w, g) {
   const along = w.a === 'z', start = g.c - g.w / 2;
@@ -409,8 +411,7 @@ ROOMS.forEach((r, i) => {
     fk.use(fc).quad([x0, 0, z0], [1, 0, 0], UPV, w, d, [0, 1, 0], B.floorMat[r.floor], x0, z0, us);
     const cc = B.chart([x0, H, z0], [1, 0, 0], UPV, w, d, 0.085, i, 'ceil');
     cc.n = [0, -1, 0];
-    ck.use(cc).quad([x0, H, z0], [1, 0, 0], UPV, w, d, [0, -1, 0], r.id === 'tea' ? mt(0xb98d5c, 0.7, { d: 7 }) : mt(0xeee3cc, 0.95, { d: PIC }), x0, z0, r.id === 'tea' ? 1 : 1 / 2.4);
-    place(B.beams(q, H), 0, 0, 0, { room: i, zoneKey: 'beam' + i, tall: false, free: true });
+    ck.use(cc).quad([x0, H, z0], [1, 0, 0], UPV, w, d, [0, -1, 0], r.id === 'tea' ? mt(0xb98d5c, 0.7, { d: 7 }) : mt(0xf8f6f0, 0.95, { d: PIC }), x0, z0, r.id === 'tea' ? 1 : 1 / 2.4);
   }
   addFlat(fk, floorMats[r.floor], cls); addFlat(ck, ceilMat, cls, 'ceil');
   // 燈籠：放在兩根樑中間
@@ -418,12 +419,12 @@ ROOMS.forEach((r, i) => {
     const q = rects.find(p => inRect(lx, lz, p)), g = beamGap(q), s = g.alongX ? lx : lz, m = g.s0 + (Math.floor((s - g.s0) / g.step) + 0.5) * g.step;
     const x = g.alongX ? m : lx, z = g.alongX ? lz : m;
     lanterns.push([x, z]);
-    LAMPS.push({ x, y: H - 0.21, z, r: 0.17, k: 1, room: i, group: OPEN.includes(r.id) ? r.id : 'main' });
-    glow(x, H - 0.21, z, 1.15, 0xffc27a, 0.2, { room: i });
+    LAMPS.push({ x, y: H - 0.21, z, r: 0.28, k: 1, room: i, group: OPEN.includes(r.id) ? r.id : 'main' });
+    glow(x, H - 0.12, z, 1.3, 0xfff0d2, 0.2, { room: i });
   }
 });
 // 沒有牆的交界處，天花板上有一道粗樑
-place(B.beams([0, 0.01, 0, 0.01], H, [[4.75, -8.88, 4.75, -3.37], [-10.75, 1.72, -10.75, 5.03], [-9.13, 5.15, 4.63, 5.15], [4.75, 1.72, 4.75, 5.03]]), 0, 0, 0, { room: idxOf.living, zoneKey: 'beam-open', tall: false, free: true });
+place(B.beams(H, [[4.75, -8.88, 4.75, -3.37], [-10.75, 1.72, -10.75, 5.03], [-9.13, 5.15, 4.63, 5.15], [4.75, 1.72, 4.75, 5.03]]), 0, 0, 0, { room: idxOf.living, zoneKey: 'beam-open', tall: false, free: true });
 {
   for (const x of [-6.35, -4.45]) { pendants.push([x, 13.1]); LAMPS.push({ x, y: H - 1.02, z: 13.1, r: 0.1, k: 0.5, room: idxOf.kitchen, group: 'kitchen', down: true }); glow(x, H - 1.03, 13.1, 0.7, 0xffc27a, 0.22, { room: idxOf.kitchen }); }
   const make = (kit, list) => { const m = new THREE.InstancedMesh(kit.geometry(), live, list.length), o = new THREE.Object3D(); list.forEach(([x, z], i) => { o.position.set(x, H, z); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.frustumCulled = false; scene.add(m); return m; };
@@ -520,7 +521,7 @@ const { x0: X0, x1: X1, z0: Z0, z1: Z1 } = HOUSE;
   }
   // 對街的房子、電線桿、遠處的樹
   const HOUSES = [[-46, 9, 3.4, 0xe3d2b0], [-34, 8, 6.2, 0xcfd8c8], [-23, 10, 3.4, 0xead9b8], [-11, 8, 6.2, 0xe2c7ae], [0.5, 9, 3.4, 0xd5ddd4], [12, 9, 6.2, 0xe9dcc0], [24, 9, 3.4, 0xd9c6a8], [36, 9, 6.2, 0xdfe3d6]];
-  HOUSES.forEach(([x, w, h, c], i) => put(B.farHouse(w, 7, h, c, i + 1, [0x96553f, 0x7f4b3c, 0x5f6f73][i % 3]), x, -29.4 - (i % 3), 0, 0, 'street'));
+  HOUSES.forEach(([x, w, h, c], i) => put(B.farHouse(w, 7, h, c, i + 1, [0x5f7482, 0x7d8f98, 0x4f8f8a][i % 3]), x, -29.4 - (i % 3), 0, 0, 'street'));
   for (const x of [-31, -6, 19]) put(B.utilityPole(7.4), x, -24.9, 0, 0, 'street');
   { const k = new Kit(); for (const [a, b] of [[-31, -6], [-6, 19], [19, 44], [-56, -31]]) for (const s of [-0.7, -0.25, 0.25, 0.7]) k.add(tube([[a + s, 6.98, -24.78], [(a + b) / 2, 6.2, -24.78], [b + s, 6.98, -24.78]], 0.012, 3, { curve: true, steps: 8, caps: false }), P.dark); put(k, 0, 0, 0, 0, 'street'); }
   const far = []; for (let i = 0; i < 70; i++) { const a = i / 70 * Math.PI * 2 + r() * 0.05, R = 1 + r() * 0.35, x = -10 + Math.sin(a) * 47 * R, z = 2 + Math.cos(a) * 41 * R; if (z < -18 && z > -34) continue; far.push([x, z, 1.5 + r() * 1.1, r()]); }
@@ -585,6 +586,7 @@ export const pc = { mat: null };
   put(F.tvCabinet(), -1.6, -8.6, SO, 3.0, 0.5);
   tv.mat = screenMat(0);
   tv.mat.emissiveIntensity = state.tvOn ? 1.2 : 0;
+  place(D.slatWall(4.3, 2.75), -1.6, -8.875, SO, { tall: false, free: true });   // 電視牆的木格柵
   place(F.tvFrame(3.4, 1.9), -1.6, -8.72, SO, { y: 1.58, tall: false });
   const face = new THREE.PlaneGeometry(3.41, 1.91);   // 和外框切齊，四邊才不會露出後面的牆
   face.translate(0, 0, 0.036);
@@ -613,14 +615,14 @@ export const pc = { mat: null };
   place(F.zafu(), POI.shrineSeat.x, POI.shrineSeat.z, 0, { tall: false });
   plant(B.monstera, 4.15, 1, 1.15);
   put(F.floorLamp(), 0.25, -2.95, 0, 0.3, 0.3, { tall: false });
-  glow(0.25, 1.55, -2.95, 1.5, 0xffb765, 0.4, { room: idxOf.living }); LAMPS.push({ x: 0.25, y: 1.52, z: -2.95, r: 0.16, k: 0.4, room: idxOf.living, group: 'living' });
+  glow(0.25, 1.55, -2.95, 1.5, 0xffcf90, 0.4, { room: idxOf.living }); LAMPS.push({ x: 0.25, y: 1.52, z: -2.95, r: 0.16, k: 0.4, room: idxOf.living, group: 'living' });
   art(2, 0.7, 0.9, 2.4, 2.0, -8.88, SO);
-  put(F.armchair({ cloth: P.rust }), 1.1, -5.0, WE, 0.9, 1.0);   // 單人沙發，面向茶几
+  put(F.armchair(), 1.1, -5.0, WE, 0.9, 1.0);   // 單人沙發，面向茶几
   put(F.cabinet(2.4, 0.85, 0.5, { cols: 4 }), 4.35, -1.9, WE, 0.5, 2.4);   // 東牆邊櫃
   on(B.photoStand(P.brass, paint(3, 0.115, 0.155)), 4.38, 0.85, -2.7, WE - 0.2); on(B.photoStand(P.wood, paint(6, 0.115, 0.155)), 4.4, 0.85, -2.46, WE + 0.15); on(B.radio(), 4.36, 0.85, -1.75, WE); vase(4.36, 0.85, -1.0, 0xf1ead9, 0xd84a4a, 1);
   art(4, 1.5, 0.8, 4.63, 2.0, -1.9, WE);
   put(F.consoleTable(2.4, 0.72, 0.36), -1.6, -2.25, SO, 2.4, 0.36);   // 沙發背後的長几：沒有牆，就靠它把客廳和走道分開
-  vase(-1.35, 0.72, -2.25, 0xf4ead2, 0xd4332c, 0.9); on(B.telephone(), -0.75, 0.72, -2.24, SO + 0.15);
+  vase(-1.35, 0.72, -2.25, 0xf4ead2, 0xd4332c, 0.9); on(B.router(), -0.7, 0.72, -2.24, SO + 0.15);
   put(F.piano(), -10.33, -3.6, EA, 0.6, 1.5);   // 直立式鋼琴（西牆），琴鍵朝東
   place(F.pianoBench(), -9.33, -3.6, EA, { tall: false });
   act('piano', '🎹 鋼琴', 2.2, hit(-10.2, 0.62, -3.6, 0.85, 1.25, 1.5));
@@ -658,7 +660,7 @@ export const pc = { mat: null };
   act('mahjong', '🀄 麻將桌', 2.3, hit(mx, 0.45, mz, 1.6, 0.9, 1.6));
   // 聊天角（客廳東南）：兩張單人沙發對坐，中間一張小圓几
   rug(1.7, 2.6, 3.9, 2.6, 1);
-  put(F.armchair(), 0.5, 2.6, EA, 0.9, 1.0); put(F.armchair(), 2.9, 2.6, WE, 0.9, 1.0);
+  put(F.armchair({ cloth: P.teal }), 0.5, 2.6, EA, 0.9, 1.0); put(F.armchair({ cloth: P.teal }), 2.9, 2.6, WE, 0.9, 1.0);
   put(F.sideTable(0.55, 0.42), 1.7, 2.6, 0, 0.55, 0.55); vase(1.7, 0.42, 2.6, 0xf5f0e2, 0xf08a9a, 0.8);
   // 浴室門外靠窗的角落
   rug(11.6, 3.4, 2.5, 2.2, 3);
@@ -667,7 +669,7 @@ export const pc = { mat: null };
   // 貓咪的坐墊、電視旁的盆景、留言板右邊的矮櫃、沙發旁的小几
   place(D.catCushion(), POI.catSpot.x, POI.catSpot.z, 0.35, { tall: false });
   put(D.flowerStand(0.78), -3.65, -8.62, 0, 0.36, 0.36, { tall: false }); on(D.bonsai(1), -3.65, 0.78, -8.62, 0.4);
-  put(F.drawers(1.3, 0.82, 0.42, { mat: P.wood, rows: 2, cols: 2 }), 2.75, -8.66, SO, 1.3, 0.42, { tall: false }); on(F.tableLamp(0.4), 3.16, 0.82, -8.68); glow(3.16, 1.12, -8.68, 0.95, 0xffb765, 0.42, { room: idxOf.living }); on(B.photoStand(P.gold, paint(1, 0.115, 0.155)), 2.62, 0.82, -8.66, 0.15); vase(2.3, 0.82, -8.68, 0x9cc2a5, 0xf5c84a, 0.7, 1);
+  put(F.drawers(1.3, 0.82, 0.42, { mat: P.wood, rows: 2, cols: 2 }), 2.75, -8.66, SO, 1.3, 0.42, { tall: false }); on(F.tableLamp(0.4), 3.16, 0.82, -8.68); glow(3.16, 1.12, -8.68, 0.95, 0xffcf90, 0.42, { room: idxOf.living }); on(B.photoStand(P.gold, paint(1, 0.115, 0.155)), 2.62, 0.82, -8.66, 0.15); vase(2.3, 0.82, -8.68, 0x9cc2a5, 0xf5c84a, 0.7, 1);
   put(F.sideTable(0.48, 0.5), -3.3, -3.1, 0, 0.48, 0.48, { tall: false }); on(F.hardback(0x9c2f2a), -3.34, 0.5, -3.05, 0.5); on(new Kit().put(F.cupProp(), 0, 0.027), -3.18, 0.5, -3.22);
   art(5, 0.55, 0.55, -10.63, 1.9, -2.15, EA);
   plant(B.fern, -10.2, -8.45, 1.15);
@@ -722,7 +724,7 @@ export const pc = { mat: null };
   put(F.clubChair(), -12.0, -5.0, WE, 0.9, 1.0);   // 看書的單人沙發，面向書桌
   place(F.sideTable(0.42, 0.5), -11.95, -6.0, 0, { tall: false }); on(F.hardback(0x24507e), -11.95, 0.5, -6.0, 0.7); on(F.hardback(0xc98a2b), -11.95, 0.55, -6.0, 0.35);
   prop(F.hardback(), '📕 精裝書', -20.25, 1.01, -0.35, 0.03, null, 0.3);
-  on(F.deskLamp(), -20.3, 0.76, -3.95, EA); glow(-20.18, 1.12, -3.95, 0.8, 0xffb765, 0.4, { room: idxOf.study });
+  on(F.deskLamp(), -20.3, 0.76, -3.95, EA); glow(-20.18, 1.12, -3.95, 0.8, 0xffcf90, 0.4, { room: idxOf.study });
   art(0, 0.8, 0.6, -20.63, 2.0, -0.6, EA); hang(B.wallShelf(1.1, 8), -20.63, 1.7, -4.8, EA); art(5, 0.6, 0.6, -10.87, 1.9, -4.6, WE);
   plant(B.monstera, -20.2, -8.45, 1.0);
   put(F.bookcase(1.6, 1.15, 0.36, 7, P.wood), -11.07, -7.6, WE, 0.36, 1.6, { tall: false }); on(D.globe(), -11.06, 1.15, -7.15, 0.8); on(D.bonsai(0.68), -11.06, 1.15, -8.05, EA);
@@ -743,7 +745,7 @@ export const pc = { mat: null };
   put(F.bed(1.7, 2.1), -19.52, 11.2, EA, 2.1, 1.7);
   put(F.nightstand(), -20.35, 9.95, EA, 0.5, 0.5); put(F.nightstand(), -20.35, 12.45, EA, 0.5, 0.5);
   prop(F.alarmClock(), '⏰ 鬧鐘', -20.35, 0.55, 9.95, 0.05, null, EA);
-  on(F.tableLamp(), -20.38, 0.5, 12.45); glow(-20.38, 0.82, 12.45, 0.95, 0xffb765, 0.42, { room: idxOf.bedroom });
+  on(F.tableLamp(), -20.38, 0.5, 12.45); glow(-20.38, 0.82, 12.45, 0.95, 0xffcf90, 0.42, { room: idxOf.bedroom });
   put(F.wardrobe(2.4, 2.2, 0.6), -11.45, 16.1, NO, 2.4, 0.6); hideSpot(-11.45, 16.1, 2.4, 2.2, 0.6, '主臥衣櫃');   // 衣櫃（避開南窗）
   put(F.dresser(1.4, 0.9, 0.5), -9.67, 9.1, WE, 0.5, 1.4, { tall: true });   // 梳妝櫃（貴重物品）
   prop(F.jewelBox(), '💍 珠寶盒', -9.72, 0.96, 8.85, 0.06, null, WE);
@@ -814,7 +816,7 @@ let incense;
 // ---------- 客房 ----------
 {
   put(F.bed(1.3, 2.1, { quilt: 0x4f7f72, flower: [0xf3e3c4, 0xe2a24a, 0xd9694f], pillows: 1 }), -32.4, -6.4, SO, 1.3, 2.1);
-  put(F.nightstand(P.honey), -33, -4.9, EA, 0.5, 0.5); on(F.tableLamp(), -33.02, 0.5, -4.9); glow(-33.02, 0.82, -4.9, 0.95, 0xffb765, 0.42, { room: idxOf.guest });
+  put(F.nightstand(P.honey), -33, -4.9, EA, 0.5, 0.5); on(F.tableLamp(), -33.02, 0.5, -4.9); glow(-33.02, 0.82, -4.9, 0.95, 0xffcf90, 0.42, { room: idxOf.guest });
   put(F.wardrobe(2.0, 2.2, 0.6, P.honey, 3), -22.35, -8.6, SO, 2.0, 0.6); hideSpot(-22.35, -8.6, 2.0, 2.2, 0.6, '客房衣櫃');
   put(F.deskSet(1.6, 0.6, 0.76, P.honey), -21.25, -3.2, WE, 0.6, 1.6);
   prop(F.album(), '📗 舊相簿', -21.25, 0.79, -3.2, 0.03, null, 0.25);
@@ -858,13 +860,13 @@ let incense;
   vase(-12.2, 0.8, 1.93, 0xb3261e, 0xf7e3a8, 0.95, 1); on(B.photoStand(P.brass, paint(4, 0.115, 0.155)), -11.75, 0.8, 1.93, 0.2);
   art(6, 1.1, 0.7, -12.2, 1.95, 1.72, SO); art(0, 1.1, 0.7, -19.8, 1.95, 5.03, NO); art(5, 0.7, 0.7, -22.4, 1.9, 1.72, SO); art(1, 0.55, 0.8, -31.9, 1.9, 1.72, SO); art(7, 0.9, 0.7, -27.4, 1.95, 5.03, NO);
   plant(B.snakePlant, -33.0, 2.1, 1.05); plant(B.fern, -11.3, 4.72, 1.1);
-  put(F.consoleTable(1.2, 0.8, 0.32), -19.8, 4.86, NO, 1.2, 0.32); vase(-20.15, 0.8, 4.86, 0x9cc2a5, 0xe88a9a, 0.9); on(F.tableLamp(0.38), -19.4, 0.8, 4.87); glow(-19.4, 1.1, 4.87, 0.9, 0xffb765, 0.4, { room: idxOf.hall });
+  put(F.consoleTable(1.2, 0.8, 0.32), -19.8, 4.86, NO, 1.2, 0.32); vase(-20.15, 0.8, 4.86, 0x9cc2a5, 0xe88a9a, 0.9); on(F.tableLamp(0.38), -19.4, 0.8, 4.87); glow(-19.4, 1.1, 4.87, 0.9, 0xffcf90, 0.4, { room: idxOf.hall });
   for (const x of [-29, -24.4, -19.8, -15.2]) rug(x, 3.38, 3.9, 1.25, 0);
 }
 
-// ---------- 老家的味道：把空著的牆面和角落補滿 ----------
+// ---------- 生活感：把空著的牆面和角落補滿 ----------
 const fans = [];
-const pendulum = liveMesh(D.clockArm(), -8.4, 1.37, -8.66);
+const vac = liveMesh(D.robotVac(), -3, 0, -0.75, 0);   // 掃地機器人，自己來回掃
 {
   const hangUp = (kit, x, z, ry = 0) => place(kit, x, z, ry, { y: H }), low = { tall: false };   // 從天花板垂下來的
   // 吊扇：客廳兩台、餐桌上一台
@@ -874,10 +876,12 @@ const pendulum = liveMesh(D.clockArm(), -8.4, 1.37, -8.66);
     addFade(m, new THREE.Box3(new THREE.Vector3(x - 0.72, H - 0.65, z - 0.72), new THREE.Vector3(x + 0.72, H - 0.4, z + 0.72)));
     fans.push(m);
   }
-  zoneGroup('open').add(pendulum);
-  // 客廳：老爺鐘、電視上方的匾額、立扇；浴室門外的角落
-  put(D.grandClock(), -8.4, -8.7, SO, 0.58, 0.36);
-  hang(D.plaque(SIGN.plaque, 1.6, 0.42), -1.6, 2.87, -8.88, SO);
+  zoneGroup('open').add(vac);
+  // 客廳：開飲機、冷氣、立扇；玄關的紙箱；浴室門外的角落
+  put(D.waterCooler(), -8.4, -8.68, SO, 0.42, 0.38);
+  hang(D.splitAC(), -1.6, 2.9, -8.88, SO); hang(D.splitAC(0.9), 4.63, 2.85, 0.4, WE);
+  put(D.catTree(), -7.25, -8.5, SO, 0.5, 0.45); put(D.beanBag(0xf7c648), -4.75, -4.7, 2.5, 0.8, 0.8, low); put(D.beanBag(0x35b0a8), -4.5, -5.9, 1.9, 0.8, 0.8, low); place(D.toys(), 0.5, -6.75, 0.3, low);
+  put(D.parcels(), 6.1, -8.45, 0.15, 0.95, 0.5, low);
   put(F.oldFan(), -4.35, -6.85, 0.75, 0.36, 0.36, low);
   hangUp(D.hangingPlant(), 12.75, 2.2); hangUp(D.hangingPlant(P.celadon), 12.75, 4.62, 1.3);
   put(F.bookcase(1.6, 1.15, 0.36, 11, P.wood), 6.5, 4.84, NO, 1.6, 0.36, low); vase(6.95, 1.15, 4.84, 0xf1ead9, 0xe88a9a, 0.8); on(B.photoStand(P.brass, paint(7, 0.115, 0.155)), 6.1, 1.15, 4.84, NO + 0.2);
@@ -898,14 +902,13 @@ const pendulum = liveMesh(D.clockArm(), -8.4, 1.37, -8.66);
   // 客房：老電視；主臥室：矮櫃和收音機
   put(D.oldTV(), -26.0, -8.6, SO, 0.9, 0.44, low); put(D.willowVase(), -33.05, -8.55, 1, 0.3, 0.3, low);
   put(F.drawers(1.3, 0.82, 0.42, { mat: P.wood, rows: 2, cols: 2 }), -18.5, 5.5, SO, 1.3, 0.42, low); on(B.radio(), -18.8, 0.82, 5.48, 0.1); vase(-18.05, 0.82, 5.48, 0xf1ead9, 0xd84a4a, 0.8); hangUp(D.hangingPlant(), -19.45, 16.0, 0.6);
-  // 廚房：菜櫥、陶甕、蒜頭辣椒；地基主矮桌這一角掛上福字和兩盞紅燈籠
+  // 廚房：菜櫥、陶甕、蒜頭辣椒；地基主矮桌這一角掛上福字
   put(D.foodCupboard(), 4.4, 9.35, WE, 0.42, 1.0); put(D.clayJars(), -8.75, 12.35, EA, 0.75, 1.0, low); hang(D.garlicBraid(), -9.13, 1.85, 11.6, EA); hangUp(D.hangingPlant(P.celadon), 1.55, 15.95, 2);
   hang(D.fu(SIGN.fu, 0.34), 4.63, 1.42, 13.6, WE);
-  for (const z of [12.5, 14.7]) { const k = new Kit(); k.put(B.redLantern(0.95), 0, -0.95, 0).add(tube([[0, 0, 0], [0, -0.8, 0]], 0.006, 5), P.redWood); hangUp(k, 4.2, z); glow(4.2, H - 0.96, z, 0.9, 0xff5a30, 0.4, { room: idxOf.kitchen }); LAMPS.push({ x: 4.2, y: H - 0.96, z, r: 0.12, k: 0.3, room: idxOf.kitchen, group: 'kitchen' }); }
   // 後陽台：洗衣台、竹竿上的衣服、花架
   put(D.laundrySink(), 5.18, 8.2, EA, 0.58, 1.4, low); hangUp(D.laundryPole(), 12.2, 9.3, EA); put(D.plantSteps(), 6.9, 15.95, NO, 1.4, 0.62, low);
   // 和室：紙燈、火缽、圓窗
-  put(D.andon(), -27.15, 8.75, 0, 0.32, 0.32, low); glow(-27.15, 0.42, 8.75, 1.3, 0xffb765, 0.42, { room: idxOf.tea }); LAMPS.push({ x: -27.15, y: 0.5, z: 8.75, r: 0.14, k: 0.35, room: idxOf.tea, group: 'main' });
+  put(D.andon(), -27.15, 8.75, 0, 0.32, 0.32, low); glow(-27.15, 0.42, 8.75, 1.3, 0xffcf90, 0.42, { room: idxOf.tea }); LAMPS.push({ x: -27.15, y: 0.5, z: 8.75, r: 0.14, k: 0.35, room: idxOf.tea, group: 'main' });
   put(D.hibachi(), -25.9, 13.2, 0, 0.46, 0.46, low); hang(D.roundWindow(0.48), -27.63, 1.55, 13.66, EA);
   // 走廊盡頭、儲藏室、院子
   hangUp(D.hangingPlant(), -33.0, 4.6, 0.9);
@@ -1167,7 +1170,9 @@ export function updateWorld(dt, t) {
   rocker.amp += ((state.sitting?.seat.rock ? 1 : 0) - rocker.amp) * Math.min(1, dt * 1.5);
   rocker.tilt.rotation.x = Math.sin(t * 2.6) * 0.13 * rocker.amp;
   for (const f of fans) f.rotation.y += dt * 2.4;
-  pendulum.rotation.z = Math.sin(t * Math.PI) * 0.12;   // 老爺鐘：一秒一下
+  // 掃地機器人：沿著客廳中間的走道來回，到底就慢慢轉身
+  const lap = (t * 0.35) % 22, go = lap < 10 ? lap : lap < 11 ? 10 : lap < 21 ? 21 - lap : 0, turn = lap < 10 ? 0 : lap < 11 ? lap - 10 : lap < 21 ? 1 : 22 - lap;
+  vac.position.x = -7.2 + go; vac.position.z = -0.75 + Math.sin(go * 1.9) * 0.16; vac.rotation.y = Math.PI / 2 + turn * Math.PI + Math.sin(t * 2.3) * 0.12;
   glowCtl.uTv.value += ((state.tvOn ? 1 : 0) - glowCtl.uTv.value) * Math.min(1, dt * 8);
   if (mahjong.t > 0) {
     mahjong.t = Math.max(0, mahjong.t - dt);

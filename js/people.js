@@ -4,7 +4,7 @@ import { THREE, pick } from './core.js';
 import { T, tr } from './i18n.js';
 
 // 人物模型在 figures.js（外觀從共用池隨機抽）
-export { randomLook, buildFigure, animateFigure, setFigureOpacity, restyle, buildPlayerAvatar, buildCat } from './figures.js';
+export { randomLook, buildFigure, animateFigure, setFigureOpacity, restyle, buildCat } from './figures.js';
 
 // ---------- 頭上的名牌 ----------
 function drawLabel(canvas, text, color) {
@@ -106,7 +106,7 @@ export const IDENT = {
     cls: 'human', side: 'good', name: '親戚的小孩', icon: '🧒', speed: 2.2, nerve: 90, seesYou: true,
     look: () => ({ scale: 0.62, hairStyle: pick(['short', 'bun']) }),
     tells: '小孩子看得見你，會跟著你跑、指著你說話。對他行禮逗他笑。',
-    barks: { enter: ['阿伯好～', '我來玩了'], chat: ['那裡有矮矮的爺爺', '爺爺等我', '你的帽子好好笑', '嘻嘻'], leave: ['爺爺掰掰'] },
+    barks: { enter: ['阿伯好～', '我來玩了'], chat: ['那裡有小小的地基主', '等等我嘛', '你的帽子好好笑', '嘻嘻'], leave: ['小地基主掰掰'] },
   },
   insurance: {
     cls: 'human', side: 'pass', name: '保險業務', icon: '📋', speed: 1.9, nerve: 100,
@@ -272,11 +272,11 @@ export const WISHES = {
 export const MEMORIES = [
   { name: '📜 泛黃的地契', at: [-29.3, 6.0], gist: '這塊地最早住著拜清水的人家。',
     lines: ['一張泛黃的地契，夾在儲藏室的舊箱子裡。', '這塊地最早的名字，不是現在的門牌。', '很久以前，這裡住著另一群人，他們拜的是壺裡的清水。', '你覺得那個壺，好像見過。'] },
-  { name: '🖼️ 褪色的照片', at: [-27.1, 6.1], gist: '蓋這間屋子的，是個沒有成家的矮個子老人。',
-    lines: ['照片裡，一個矮個子老人站在剛蓋好的屋子前。', '他一輩子沒有成家。', '積蓄全花在這間屋子上。', '照片背面寫著：「總算有個家了。」'] },
+  { name: '🖼️ 褪色的照片', at: [-27.1, 6.1], gist: '蓋這間屋子的，是個沒有成家的矮個子。',
+    lines: ['照片裡，一個矮個子站在剛蓋好的屋子前，笑得像個孩子。', '他一輩子沒有成家。', '積蓄全花在這間屋子上。', '照片背面寫著：「總算有個家了。」'] },
   { name: '✉️ 沒寄出的信', at: [-32.7, -0.2], gist: '「誰住進來，誰就是我的家人。」',
     lines: ['一封沒有寄出的信，收信人那欄是空的。', '「我沒有後代。」', '「以後誰住進這間屋子，誰就是我的家人。」', '信尾的筆跡，你認得。'] },
-  { name: '🧧 土地公的派令', at: [2.4, -7.2], gist: '你就是那位老人，奉派留守自己的家。',
+  { name: '🧧 土地公的派令', at: [2.4, -7.2], gist: '你就是那個矮個子，奉派留守自己的家。',
     lines: ['一張蓋著福德正神大印的派令。', '「此宅原主無嗣，心繫此屋。」', '「准其留守，是為地基主。」', '原來你守的，一直是自己的家。'] },
 ];
 

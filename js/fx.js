@@ -84,16 +84,6 @@ export function paneMat(o = {}) {
     side: THREE.DoubleSide, transparent: !!o.transparent, depthWrite: !o.transparent,
     vertexShader: 'varying vec3 vW, vN; varying vec2 vU; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = mat3(modelMatrix) * normal; vU = uv; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `varying vec3 vW, vN; varying vec2 vU; uniform sampler2D uDaySky, uNightSky; uniform float uNight, uAlpha, uFrost, uRoom, uDim; uniform vec2 uSize; ${selfDecl} ${UV} ${OUTC} ${FOG}
-float ln(float d, float w) { float f = fwidth(d) * 1.2 + 1e-4; return (1.0 - smoothstep(w, w + f, abs(d))) * min(1.0, w * 2.5 / f); }
-// 老式鐵窗花：直條、上下兩圈卷草、中間一排菱形
-float grille(vec2 p, vec2 s) {
-  float cw = s.x / max(2.0, floor(s.x / 0.17 + 0.5)), fx = (fract((p.x + s.x * 0.5) / cw) - 0.5) * cw, ax = abs(fx), g = ln(cw * 0.5 - ax, 0.0045), hy = s.y * 0.5;
-  float y = p.y + s.y * 0.13, ay = abs(y);
-  g = max(g, ln(ay - 0.17, 0.0045)); g = max(g, ln(hy - 0.07 - abs(p.y), 0.0045));
-  if (ay < 0.17) { g = max(g, ln((ax / (cw * 0.5) + ay / 0.17 - 1.0) * 0.06, 0.004)); g = max(g, ln(length(vec2(fx, y)) - 0.03, 0.004)); }
-  else { float c = ay - 0.235; g = max(g, ln(length(vec2(ax - 0.036, c)) - 0.032, 0.0035)); g = max(g, ln(length(vec2(ax - 0.036, c - 0.07)) - 0.018, 0.003) * step(0.0, hy - 0.1 - abs(p.y))); }
-  return g;
-}
 void main() {
   vec3 v = normalize(vW - cameraPosition), n = normalize(vN); vec3 c;
   float lamp = 0.0; for (int i = 0; i < ${ROOM_MAX}; i++) if (i == int(uRoom + 0.5)) lamp = uSelf[i];
@@ -103,7 +93,6 @@ void main() {
     vec3 day = textureLod(uDaySky, u, lod).rgb, ngt = textureLod(uNightSky, u, max(0.0, lod - 1.5)).rgb;
     day = mix(day, mix(vec3(0.95, 0.985, 0.96), vec3(1.0, 0.985, 0.94), uFrost), 0.26 + 0.54 * uFrost); day = mix(day, vec3(1.0, 0.98, 0.9), smoothstep(0.35, 1.0, vU.y) * 0.45);
     c = mix(day * 1.06, ngt * 0.95 + vec3(0.01, 0.015, 0.03) + vec3(0.16, 0.13, 0.08) * uFrost * lamp, uNight);
-    if (uSize.x > 0.1) c = mix(c, mix(vec3(0.22, 0.33, 0.29), vec3(0.05, 0.07, 0.09) + vec3(0.20, 0.19, 0.13) * lamp, uNight), grille((vU - 0.5) * uSize, uSize) * 0.85);
   } else {
     vec3 N = -n, r = reflect(v, N); float f = 0.12 + 0.75 * pow(1.0 - max(0.0, dot(-v, N)), 3.0); r.y = abs(r.y); vec2 u = skyUv(r);
     vec3 sky = mix(textureLod(uDaySky, u, 2.0).rgb, textureLod(uNightSky, u, 1.0).rgb, uNight);

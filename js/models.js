@@ -9,12 +9,12 @@ const quad = (w, d, fn) => { for (const x of [-w, w]) for (const z of [-d, d]) f
 const leg = (k, mat, x0, z0, x1, z1, h, r0 = 0.024, r1 = 0.016, seg = 8) => k.add(tube([[x0, h, z0], [x1, 0, z1]], t => r0 + (r1 - r0) * t, seg), mat);
 const post = (k, mat, x, z, w, h, y = 0, top = 1) => k.on(w, h, w, mat, x, y, z, { r: w * 0.16, grain: 1 });
 // 弓形把手、圓鈕
-export const pull = (k, x, y, z, w = 0.1, mat = P.brass, up = false) => {
+export const pull = (k, x, y, z, w = 0.1, mat = P.metal, up = false) => {
   const a = up ? [[0, -w / 2, 0], [0, -w / 2 * 0.8, 0.022], [0, w / 2 * 0.8, 0.022], [0, w / 2, 0]] : [[-w / 2, 0, 0], [-w / 2 * 0.8, -0.004, 0.022], [w / 2 * 0.8, -0.004, 0.022], [w / 2, 0, 0]];
   k.add(tube(a, 0.0055, 5, { curve: true, steps: 8 }), mat, x, y, z);
   for (const s of [-1, 1]) k.add(cyl(0.011, 0.011, 0.004, 8, 0.001), mat, x + (up ? 0 : s * w / 2), y + (up ? s * w / 2 : 0), z, { rx: HP });
 };
-export const knob = (k, x, y, z, r = 0.014, mat = P.brass) => k.add(lathe([[r * 0.5, 0], [r * 0.45, r * 0.8], [r, r * 1.3], [r * 0.9, r * 1.9], [0, r * 2.2]], 8), mat, x, y, z, { rx: HP });
+export const knob = (k, x, y, z, r = 0.014, mat = P.metal) => k.add(lathe([[r * 0.5, 0], [r * 0.45, r * 0.8], [r, r * 1.3], [r * 0.9, r * 1.9], [0, r * 2.2]], 8), mat, x, y, z, { rx: HP });
 // 有框的門板、抽屜面：貼在 z 平面上往前凸
 export const panel = (k, w, h, x, y, z, mat, o = {}) => {
   const f = o.f ?? Math.min(0.055, w * 0.2, h * 0.25), t = o.t ?? 0.018, inner = o.inner ?? tone(mat, 0.86);
@@ -27,7 +27,7 @@ export const drawer = (k, w, h, x, y, z, mat, o = {}) => { k.box(w, h, 0.018, ma
 // ====================================================================
 // 沙發、椅、桌
 // ====================================================================
-export function sofa(w = 2.6, d = 0.95, { cloth = P.teal, seats = 2, pillows = [P.sand, P.linen], arm = 0.2 } = {}) {
+export function sofa(w = 2.6, d = 0.95, { cloth = P.rust, seats = 2, pillows = [mt(0xf7c648, 0.95, { d: CLOTH }), P.teal], arm = 0.2 } = {}) {
   const k = new Kit(), iw = w - arm * 2, c2 = tone(cloth, 1.07), c3 = tone(cloth, 0.88);
   quad(w / 2 - 0.1, d / 2 - 0.1, (x, z) => k.add(cyl(0.022, 0.034, 0.09, 8), P.darkWood, x, 0, z));
   k.add(soft(w - 0.04, 0.24, d - 0.06, 0.035, 2), c3, 0, 0.2, 0);
@@ -49,7 +49,7 @@ export function sofa(w = 2.6, d = 0.95, { cloth = P.teal, seats = 2, pillows = [
   });
   return k;
 }
-export const armchair = (o = {}) => sofa(1.0, 0.9, { seats: 1, pillows: [P.linen], arm: 0.17, ...o });
+export const armchair = (o = {}) => sofa(1.0, 0.9, { cloth: P.sand, seats: 1, pillows: [mt(0xf7c648, 0.95, { d: CLOTH })], arm: 0.17, ...o });
 // 老式皮製單人椅：一格一格的扣子
 export function clubChair(cloth = P.brownHide) {
   const k = sofa(1.0, 0.9, { seats: 1, cloth, pillows: [], arm: 0.19 });
@@ -70,12 +70,18 @@ export function coffeeTable() {
   const k = table(1.2, 0.7, 0.4, { mat: P.honey, shelf: 0.13, corner: 0.06 }), r = seeded(3);
   booksFlat(k, 0.28, 0.142, 0.05, [0x7b8fa6, 0xd8b26a, 0xb0533c], r);
   k.box(0.34, 0.012, 0.24, mt(0xe9e4d8, 0.9), -0.24, 0.147, 0.02, { ry: 0.2 });
-  // 桌上的茶盤（茶壺和茶杯是可以拿的，另外放）
-  k.add(slab(rrect(0.46, 0.28, 0.03, 3), 0.016, 0.004, true), P.darkWood, -0.2, 0.409, 0, { rx: -HP });
-  for (const [x, z] of [[-0.02, -0.08], [0, 0.09]]) cup(k, x, 0.417, z);
-  k.box(0.2, 0.006, 0.14, mt(0xf1eee4, 0.9), 0.36, 0.404, -0.12, { ry: -0.3 }); k.box(0.14, 0.018, 0.045, P.dark, 0.4, 0.41, 0.14, { ry: 0.5 });
+  // 桌上：炸雞盒、珍奶、遙控器、手機（茶壺和茶杯是可以拿的，另外放）
+  chickenBox(k, 0.3, 0.4, -0.08, -0.3); boba(k, 0.06, 0.4, -0.2); boba(k, 0.5, 0.4, 0.16, 0x9fdc8f); k.box(0.14, 0.018, 0.045, P.dark, 0.16, 0.41, 0.2, { ry: 0.5, r: 0.006 }); k.box(0.08, 0.009, 0.16, P.black, -0.02, 0.405, 0.12, { ry: -0.4, r: 0.004 });
   return k;
 }
+export const boba = (k, x, y, z, c = 0xd9a46c) => {   // 珍珠奶茶
+  k.add(lathe([[0, 0], [0.03, 0], [0.042, 0.13], [0, 0.13]], 14), mt(c, 0.2), x, y, z, { grad: [0x4a3026, 0.045, 0.02] }); k.add(lathe([[0.043, 0.128], [0.047, 0.132], [0.045, 0.142], [0, 0.144]], 14), P.white, x, y, z); k.add(tube([[0, 0.12, 0], [0.018, 0.22, 0.004]], 0.0065, 6), mt(0xf0705a, 0.4), x, y, z);
+};
+export const chickenBox = (k, x, y, z, ry = 0) => {   // 打開的炸雞盒
+  const q = new Kit(), r = mt(0xfdf6e6, 0.8), s = mt(0xf0705a, 0.7); q.on(0.26, 0.012, 0.2, r); for (const e of [-1, 1]) { q.on(0.26, 0.06, 0.006, s, 0, 0, e * 0.1); q.on(0.006, 0.06, 0.2, s, e * 0.13, 0, 0); } q.box(0.26, 0.2, 0.006, s, 0, 0.15, -0.135, { rx: -0.35 }); q.box(0.22, 0.16, 0.004, r, 0, 0.15, -0.13, { rx: -0.35 });
+  for (let i = 0; i < 5; i++) { const a = i * 1.3, X = Math.sin(a) * 0.065, Z = Math.cos(a) * 0.045, Y = 0.05 + (i > 2 ? 0.03 : 0); q.add(ball(0.042, 10, 7), mt([0xc9762e, 0xd98a3c, 0xb8641f][i % 3], 0.6, { d: SPECK }), X, Y, Z, { sx: 1.15, sy: 0.8 }); if (i % 2) q.add(tube([[X, Y, Z], [X + 0.06, Y + 0.05, Z + 0.02]], 0.009, 6), P.paper); }
+  k.put(q, x, y, z, ry);
+};
 export const cup = (k, x, y, z, mat = P.celadon, s = 1) => k.add(lathe([[0, 0], [0.02, 0], [0.022, 0.004], [0.032, 0.03], [0.035, 0.05], [0.031, 0.05], [0.026, 0.02], [0, 0.014]], 10), mat, x, y, z, { s });
 export function chair({ mat = P.wood, h = 0.45, back = 0.9, w = 0.42, seat = null, spindles = 4 } = {}) {   // 溫莎椅：背後一排細直條
   const k = new Kit(), d = w;
@@ -90,7 +96,7 @@ export function chair({ mat = P.wood, h = 0.45, back = 0.9, w = 0.42, seat = nul
   k.add(slab([[-w / 2 - 0.005, 0], [w / 2 + 0.005, 0], [w / 2 - 0.004, 0.07], [w * 0.25, 0.092], [0, 0.098], [-w * 0.25, 0.092], [-w / 2 + 0.004, 0.07]], 0.022, 0.006, false), mat, 0, h + by - 0.09, -d / 2 - 0.044, { rx: -0.12 });
   return k;
 }
-export function stool(h = 0.44, r = 0.165, mat = P.redWood) {
+export function stool(h = 0.44, r = 0.165, mat = P.lightWood) {
   const k = new Kit();
   k.add(lathe([[0, h - 0.045], [r * 0.86, h - 0.045], [r * 0.98, h - 0.03], [r, h - 0.014], [r * 0.94, h - 0.002], [r * 0.5, h - 0.006], [0, h - 0.007]], 18), mat);
   const n = 4;
@@ -115,7 +121,7 @@ export function bench(w, h, d, mat = P.wood, cushion = null) {
 // 櫃子
 // ====================================================================
 // 通用櫃體：cols＝幾扇門，drawers＝上排抽屜，腳高 foot
-export function cabinet(w, h, d, { mat = P.wood, cols = 2, drawers = true, foot = 0.07, top = 0.03, over = 0.02, brass = P.brass, inner } = {}) {
+export function cabinet(w, h, d, { mat = P.wood, cols = 2, drawers = true, foot = 0.07, top = 0.03, over = 0.02, brass = P.metal, inner } = {}) {
   const k = new Kit(), bh = h - foot - top, dk = tone(mat, 0.82), dh = drawers ? Math.min(0.17, bh * 0.28) : 0;
   k.on(w - 0.03, bh, d - 0.03, dk, 0, foot, -0.006, { r: 0.006 });
   k.on(w + over, top, d + 0.012, mat, 0, h - top, 0.002, { r: 0.009 });
@@ -145,7 +151,7 @@ export function drawers(w, h, d, { mat = P.lightWood, rows = 3, cols = 1, foot =
   return k;
 }
 export function tvCabinet() {
-  const k = new Kit(), w = 3.0, h = 0.5, d = 0.5, m = P.wood, fz = d / 2 - 0.02;
+  const k = new Kit(), w = 3.0, h = 0.5, d = 0.5, m = P.lightWood, fz = d / 2 - 0.02;
   k.on(w - 0.04, 0.355, 0.03, tone(m, 0.55), 0, 0.11, -d / 2 + 0.03);
   k.on(w + 0.02, 0.032, d + 0.01, m, 0, h - 0.032, 0, { r: 0.01 }); k.on(w - 0.04, 0.026, d - 0.03, tone(m, 0.85), 0, 0.1, 0);
   for (const x of [-1.47, -0.72, 0.72, 1.47]) k.on(0.028, 0.35, d - 0.03, tone(m, 0.88), x, 0.12, 0, { grain: 1 });
@@ -378,7 +384,7 @@ export function mahjongTable() {
 }
 export function floorLamp() {
   const k = new Kit();
-  k.add(lathe([[0, 0], [0.15, 0], [0.155, 0.012], [0.13, 0.026], [0.03, 0.036], [0.014, 0.06], [0.012, 1.44], [0, 1.44]], 16), P.brass);
+  k.add(lathe([[0, 0], [0.15, 0], [0.155, 0.012], [0.13, 0.026], [0.03, 0.036], [0.014, 0.06], [0.012, 1.44], [0, 1.44]], 16), P.metal);
   k.add(lathe([[0.012, 0.7], [0.026, 0.72], [0.012, 0.74]], 10), P.brass);
   k.add(lathe([[0.238, 1.42], [0.242, 1.43], [0.17, 1.74], [0.166, 1.74]], 20), mt(0xffe3ad, 0.9, { d: CLOTH, e: 0.95, lamp: 1 }), 0, 0, 0, { grad: [0xfff0cc, 1.42, 1.6] });
   k.add(lathe([[0.17, 1.735], [0.23, 1.43]], 20), mt(0xffe9c0, 0.9, { e: 1.3, lamp: 1 }));
@@ -393,24 +399,17 @@ export function tableLamp(h = 0.42, shade = 0xffe3ad) {
   return k;
 }
 export function deskLamp() {
-  const k = new Kit(), m = dye(P.metal, 0x2f7d5b);
+  const k = new Kit(), m = P.white;
   k.add(lathe([[0, 0], [0.085, 0], [0.085, 0.012], [0.03, 0.025], [0, 0.026]], 16), P.brass); k.add(tube([[0, 0.02, 0], [0, 0.26, -0.02], [0, 0.34, 0.05], [0, 0.345, 0.1]], 0.008, 7, { curve: true, steps: 12 }), P.brass);
-  k.add(lathe([[0.03, 0.05], [0.045, 0.045], [0.105, -0.03], [0.1, -0.03], [0.04, 0.035]], 18), mt(0x2f7d5b, 0.18), 0, 0.325, 0.12, { rx: 0.35 }); k.add(ball(0.04, 10, 7), mt(0xfff0cc, 0.4, { e: 2, lamp: 1 }), 0, 0.305, 0.13);
+  k.add(lathe([[0.03, 0.05], [0.045, 0.045], [0.105, -0.03], [0.1, -0.03], [0.04, 0.035]], 18), mt(0xf7c648, 0.25), 0, 0.325, 0.12, { rx: 0.35 }); k.add(ball(0.04, 10, 7), mt(0xfff0cc, 0.4, { e: 2, lamp: 1 }), 0, 0.305, 0.13);
   return k;
 }
-// 吸頂的老玻璃燈：木座、銅件、一瓣一瓣的奶油玻璃。原點在天花板
-export function lantern(drop = 0.2) {
-  const k = new Kit(), r = 0.21, y = -drop - 0.13;
-  k.add(lathe([[0, -0.03], [0.05, -0.03], [0.085, -0.012], [0.09, 0]], 16), P.darkWood); k.add(tube([[0, -0.02, 0], [0, y + 0.13, 0]], 0.008, 6), P.brass);
-  k.add(lathe([[0.03, -0.02], [0.1, -0.012], [0.105, 0.004], [0.05, 0.03], [0.012, 0.055]], 16), P.darkWood, 0, y + 0.12, 0);
-  const glass = mt(0xffe2ac, 0.35, { e: 0.95, lamp: 1 });
-  k.add(ball(r, 20, 10, 0.12, 0.9, 0.135), glass, 0, y, 0);
-  for (let i = 0; i < 10; i++) { const a = i / 10 * PI * 2; k.add(tube(Array.from({ length: 7 }, (_, j) => { const t = (0.13 + 0.76 * j / 6) * PI; return [Math.sin(t) * (r + 0.004), Math.cos(t) * 0.139, 0]; }), 0.0045, 4, { caps: false }), P.brass, 0, y, 0, { ry: a }); }
-  k.add(lathe([[0, -0.142], [0.045, -0.138], [0.072, -0.122], [0.066, -0.115]], 14), P.brass, 0, y, 0);
-  return k;
+// 吸頂燈：薄薄的白色圓盤。原點在天花板
+export function lantern() {
+  const k = new Kit(); k.add(lathe([[0.3, -0.075], [0.34, -0.065], [0.345, -0.012], [0.32, 0]], 32), P.white); k.add(lathe([[0, -0.088], [0.2, -0.087], [0.29, -0.08], [0.305, -0.068]], 32), mt(0xfffaf0, 0.4, { e: 1.5, lamp: 1 })); return k;
 }
 export function pendant(drop = 0.9) {   // 中島上方的搪瓷吊燈
-  const k = new Kit(), m = mt(0x3f7f6d, 0.2);
+  const k = new Kit(), m = mt(0xf7c648, 0.3);
   k.add(cyl(0.05, 0.05, 0.03, 12), P.iron, 0, -0.03, 0); k.add(tube([[0, 0, 0], [0, -drop, 0]], 0.004, 5), P.iron);
   k.add(lathe([[0.17, -0.13], [0.176, -0.125], [0.12, -0.05], [0.05, -0.015], [0.03, 0.02], [0, 0.02]], 20), m, 0, -drop, 0); k.add(lathe([[0.03, -0.02], [0.11, -0.055], [0.168, -0.128]], 20), P.white, 0, -drop, 0);
   k.add(ball(0.045, 10, 8), mt(0xfff0cc, 0.4, { e: 2, lamp: 1 }), 0, -drop - 0.09, 0);
@@ -487,7 +486,7 @@ export function counter(w = 6, d = 0.65, h = 0.9) {   // 流理台：正面 +Z�
   k.on(w + 0.04, 0.045, d + 0.04, P.stoneTop, 0, h, 0, { r: 0.012 }); k.on(w + 0.04, 0.1, 0.02, P.stoneTop, 0, h + 0.045, -d / 2 + 0.0);
   for (let i = 0; i < n; i++) {
     const x = -w / 2 + 0.02 + cw * (i + 0.5), dr = i % 5 === 2;
-    if (dr) for (let j = 0; j < 3; j++) { panel(k, cw - 0.014, 0.245, x, 0.235 + j * 0.262, fz, m, { f: 0.035, t: 0.014, inner: tone(m, 0.95) }); pull(k, x, 0.235 + j * 0.262, fz + 0.012, 0.12, P.brass); }
+    if (dr) for (let j = 0; j < 3; j++) { panel(k, cw - 0.014, 0.245, x, 0.235 + j * 0.262, fz, m, { f: 0.035, t: 0.014, inner: tone(m, 0.95) }); pull(k, x, 0.235 + j * 0.262, fz + 0.012, 0.12, P.metal); }
     else { panel(k, cw - 0.014, h - 0.13, x, 0.1 + (h - 0.12) / 2, fz, m, { f: 0.055, t: 0.016, inner: tone(m, 0.95) }); knob(k, x + (i % 2 ? -1 : 1) * (cw / 2 - 0.06), h - 0.17, fz + 0.014, 0.012); }
   }
   // 瓦斯爐
@@ -530,8 +529,8 @@ export function hoodShelf() {   // 吊櫃 2.8 寬＋抽油煙機；原點在櫃�
   for (let i = 0; i < 3; i++) k.add(cyl(0.012, 0.012, 0.01, 10), i ? P.white : P.redGlow, 0.08 + i * 0.06, -0.118, 0.242, { rx: HP });
   return k;
 }
-export function fridge() {   // 復古圓角冰箱，正面 +Z
-  const k = new Kit(), m = mt(0x9fc9b4, 0.2), w = 0.78, d = 0.7;
+export function fridge() {   // 白色冰箱，貼著磁鐵和便條，正面 +Z
+  const k = new Kit(), m = mt(0xe9eef0, 0.22), w = 0.78, d = 0.7;
   k.add(soft(w, 1.86, d, 0.09, 4), m, 0, 0.97, -0.04); k.on(w - 0.1, 0.06, d - 0.1, P.dark, 0, 0, -0.04);
   k.add(soft(w - 0.02, 0.52, 0.09, 0.044, 3), tone(m, 1.05), 0, 1.6, d / 2 - 0.045); k.add(soft(w - 0.02, 1.2, 0.09, 0.044, 3), tone(m, 1.05), 0, 0.71, d / 2 - 0.045);
   for (const [y, l] of [[1.52, 0.2], [1.13, 0.26]]) { k.add(tube([[-w / 2 + 0.1, y - l / 2, d / 2], [-w / 2 + 0.1, y - l / 2, d / 2 + 0.045], [-w / 2 + 0.1, y + l / 2, d / 2 + 0.045], [-w / 2 + 0.1, y + l / 2, d / 2]], 0.011, 7), P.metal); }
@@ -652,13 +651,11 @@ export function paperHolder() { const k = new Kit(); k.add(cyl(0.055, 0.055, 0.1
 // ====================================================================
 // 書房、和室、儲藏室、後陽台
 // ====================================================================
-export function crt() {   // 老電腦：主機平放、螢幕疊上面，正面 +Z。原點在桌面；螢幕面另外做
-  const k = new Kit(), m = mt(0xd9d0ba, 0.55), dk = tone(m, 0.75);
-  k.on(0.44, 0.11, 0.38, m, 0, 0, 0, { r: 0.01 }); k.on(0.15, 0.024, 0.006, P.dark, 0.1, 0.066, 0.19); k.on(0.15, 0.006, 0.006, dk, 0.1, 0.04, 0.19); k.on(0.02, 0.02, 0.008, mt(0x5fd06a, 0.4, { e: 0.8 }), -0.17, 0.04, 0.19); for (let i = 0; i < 6; i++) k.on(0.1, 0.004, 0.004, dk, -0.07, 0.03 + i * 0.011, 0.19);
-  k.add(cyl(0.12, 0.1, 0.03, 18), dk, 0, 0.11, 0); k.add(soft(0.42, 0.36, 0.13, 0.03, 2), m, 0, 0.335, 0.11); k.add(lathe([[0.15, 0], [0.25, 0.26]], 4, PI * 2, PI / 4), dk, 0, 0.33, -0.19, { rx: HP, sx: 1.05, sz: 0.9 }); k.box(0.36, 0.29, 0.012, P.dark, 0, 0.345, 0.172, { r: 0.02 }); for (let i = 0; i < 3; i++) k.add(cyl(0.008, 0.008, 0.008, 8), dk, 0.1 + i * 0.03, 0.178, 0.176, { rx: HP });
-  // 鍵盤、滑鼠
-  k.add(slab([[-0.09, 0], [0.09, 0], [0.09, 0.012], [-0.09, 0.03]], 0.46, 0.004), m, 0, 0, 0.36, { ry: HP }); for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) k.box(0.026, 0.01, 0.028, i % 12 ? tone(m, 1.08) : dk, -0.192 + i * 0.032, 0.02 + (3 - r) * 0.0045, 0.31 + r * 0.034, { rx: 0.12, r: 0.003 });
-  k.add(soft(0.06, 0.032, 0.095, 0.015, 2), m, 0.32, 0.016, 0.38); k.on(0.2, 0.004, 0.2, mt(0x4a6d8c, 0.95), 0.32, 0, 0.36); return k;
+export function crt() {   // 電腦：薄螢幕、鍵盤、滑鼠，正面 +Z。原點在桌面；螢幕面另外做
+  const k = new Kit(), m = mt(0xf1f3f4, 0.35), dk = mt(0x9aa3aa, 0.5);
+  k.add(slab(rrect(0.24, 0.18, 0.04, 4), 0.012, 0.004, true), m, 0, 0.007, 0.1, { rx: -HP }); k.on(0.05, 0.24, 0.02, m, 0, 0.01, 0.1); k.box(0.42, 0.34, 0.028, P.black, 0, 0.345, 0.163, { r: 0.01 }); k.box(0.42, 0.03, 0.03, m, 0, 0.168, 0.163, { r: 0.006 });
+  k.on(0.44, 0.016, 0.15, m, 0, 0, 0.36, { r: 0.006 }); for (let r = 0; r < 4; r++) for (let i = 0; i < 13; i++) k.box(0.026, 0.006, 0.028, i % 12 ? P.white : dk, -0.192 + i * 0.032, 0.019, 0.31 + r * 0.034, { r: 0.002 });
+  k.add(soft(0.06, 0.032, 0.095, 0.015, 2), m, 0.32, 0.016, 0.38); k.on(0.22, 0.004, 0.2, P.teal, 0.32, 0, 0.36); return k;
 }
 export function openBook() { const k = new Kit(); k.on(0.44, 0.012, 0.3, mt(0x27437a, 0.6), 0, 0, 0, { r: 0.004 }); for (const s of [-1, 1]) { k.add(soft(0.21, 0.028, 0.28, 0.012, 2, 0.006), P.paper, s * 0.106, 0.024, 0, { rz: -s * 0.06 }); for (let i = 0; i < 8; i++) k.add(sheet(0.15 - (i % 3) * 0.02, 0.007), mt(0x6b625a, 0.9), s * 0.106, 0.0455, -0.1 + i * 0.027, { rx: -HP, rz: 0 }); } k.on(0.012, 0.003, 0.36, P.redWood, 0.0, 0.04, 0.02); return k; }
 export function hardback(c = 0xb02a26) { const k = new Kit(); k.box(0.26, 0.045, 0.19, P.paper, 0.004, 0.026, 0, { r: 0.004 }); for (const y of [0.004, 0.05]) k.box(0.275, 0.007, 0.205, mt(c, 0.5), 0, y, 0, { r: 0.002 }); k.box(0.008, 0.05, 0.205, mt(c, 0.5), -0.135, 0.027, 0); k.box(0.1, 0.002, 0.07, P.gold, 0.02, 0.0545, 0); return k; }
@@ -694,7 +691,7 @@ export function storageShelf(l = 4.6, h = 1.9, d = 0.6) {   // 角鋼架，長�
     else if (t < 0.7) { k.add(lathe([[0, 0], [0.09, 0], [0.115, 0.1], [0.1, 0.22], [0.06, 0.26], [0.07, 0.29], [0, 0.29]], 14), [P.clay, P.blueGlaze, P.celadon][(r() * 3) | 0], x + 0.12, y + 0.03, 0.04); x += 0.28; }
     else if (t < 0.85) { const c = [0xc8322a, 0x2f6fb0, 0x3f8a45, 0xe0a52c][(r() * 4) | 0]; for (let q = 0; q < 2; q++) k.add(cyl(0.075, 0.075, 0.15, 14), mt(c, 0.35, { m: 0.2 }), x + 0.09, y + 0.03 + q * 0.155, 0.06 - q * 0.01); x += 0.21; } else { booksFlat(k, x + 0.13, y + 0.035, 0.05, [0x7b8fa6, 0xd8b26a, 0xb0533c, 0x4d7a52, 0xe3d6bb], r); x += 0.3; } } } }); return k;
 }
-export function oldFan() { const k = new Kit(), m = mt(0x5f9c94, 0.3); k.add(lathe([[0, 0], [0.18, 0], [0.185, 0.02], [0.05, 0.06], [0.02, 0.08], [0.018, 0.95], [0, 0.95]], 20), m); k.add(cyl(0.06, 0.05, 0.16, 14), m, 0, 1.05, -0.02, { rx: -HP }); const c = [0, 1.05, 0.1]; for (const z of [0.05, 0.17]) k.add(tube(Array.from({ length: 25 }, (_, i) => [Math.cos(i / 24 * PI * 2) * 0.235, 1.05 + Math.sin(i / 24 * PI * 2) * 0.235, z]), 0.006, 5, { caps: false }), P.metal); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; k.add(tube([[0, 1.05, 0.185], [Math.cos(a) * 0.15, 1.05 + Math.sin(a) * 0.15, 0.19], [Math.cos(a) * 0.235, 1.05 + Math.sin(a) * 0.235, 0.11], [Math.cos(a) * 0.15, 1.05 + Math.sin(a) * 0.15, 0.04]], 0.0022, 4, { caps: false }), P.metal); } for (let i = 0; i < 4; i++) k.add(slab([[0.03, -0.02], [0.13, -0.075], [0.2, -0.05], [0.205, 0.03], [0.12, 0.06], [0.03, 0.03]], 0.006, 0.002), mt(0x9fd4cf, 0.25), c[0], c[1], c[2] + 0.01, { rz: i * HP, ry: 0, rx: 0 }); k.add(cyl(0.035, 0.03, 0.02, 14), P.metal, 0, 1.05, 0.18, { rx: HP }); for (let i = 0; i < 4; i++) k.on(0.022, 0.014, 0.02, P.white, -0.05 + i * 0.033, 0.035, 0.13, { rx: 0.3 }); return k; }
+export function oldFan() { const k = new Kit(), m = mt(0xf4f6f6, 0.35); k.add(lathe([[0, 0], [0.18, 0], [0.185, 0.02], [0.05, 0.06], [0.02, 0.08], [0.018, 0.95], [0, 0.95]], 20), m); k.add(cyl(0.06, 0.05, 0.16, 14), m, 0, 1.05, -0.02, { rx: -HP }); const c = [0, 1.05, 0.1]; for (const z of [0.05, 0.17]) k.add(tube(Array.from({ length: 25 }, (_, i) => [Math.cos(i / 24 * PI * 2) * 0.235, 1.05 + Math.sin(i / 24 * PI * 2) * 0.235, z]), 0.006, 5, { caps: false }), P.metal); for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2; k.add(tube([[0, 1.05, 0.185], [Math.cos(a) * 0.15, 1.05 + Math.sin(a) * 0.15, 0.19], [Math.cos(a) * 0.235, 1.05 + Math.sin(a) * 0.235, 0.11], [Math.cos(a) * 0.15, 1.05 + Math.sin(a) * 0.15, 0.04]], 0.0022, 4, { caps: false }), P.metal); } for (let i = 0; i < 4; i++) k.add(slab([[0.03, -0.02], [0.13, -0.075], [0.2, -0.05], [0.205, 0.03], [0.12, 0.06], [0.03, 0.03]], 0.006, 0.002), mt(0x7fd0cc, 0.25), c[0], c[1], c[2] + 0.01, { rz: i * HP, ry: 0, rx: 0 }); k.add(cyl(0.035, 0.03, 0.02, 14), P.metal, 0, 1.05, 0.18, { rx: HP }); for (let i = 0; i < 4; i++) k.on(0.022, 0.014, 0.02, P.white, -0.05 + i * 0.033, 0.035, 0.13, { rx: 0.3 }); return k; }
 export function ladder(h = 2.1) { const k = new Kit(), m = P.lightWood; for (const s of [-1, 1]) k.add(tube([[s * 0.22, 0, 0], [s * 0.17, h, 0]], 0.022, 6), m); for (let i = 1; i < 7; i++) { const y = i * h / 7, w = 0.22 - 0.05 * y / h; k.add(tube([[-w, y, 0], [w, y, 0]], 0.016, 6), tone(m, 0.9)); } return k; }
 export function washer() {   // 直立式洗衣機，正面 +Z
   const k = new Kit(), m = P.white; k.add(soft(0.72, 0.86, 0.7, 0.035, 2), m, 0, 0.47, 0); k.on(0.66, 0.04, 0.64, P.dark, 0, 0, 0); k.add(slab([[-0.35, 0], [0.35, 0], [0.35, 0.05], [-0.2, 0.05], [-0.35, 0.13]], 0.72, 0.01), mt(0xdfe6ea, 0.3), 0, 0.89, 0, { ry: -HP, sx: 1 }); k.add(slab(rrect(0.56, 0.42, 0.04, 3), 0.012, 0.004, true), mt(0x9cc7d6, 0.1), 0, 0.948, 0.08, { rx: -HP }); k.on(0.2, 0.02, 0.03, m, 0, 0.95, 0.27); for (let i = 0; i < 5; i++) k.add(cyl(0.013, 0.013, 0.01, 10), i ? P.metal : P.redGlow, -0.2 + i * 0.07, 0.985, -0.24, { rx: 0.6 }); k.on(0.2, 0.06, 0.004, mt(0x2f6fb0, 0.4), 0.18, 0.7, 0.351); return k;
@@ -717,7 +714,7 @@ export function rockingChair() {   // 搖椅：原點在地面，椅背朝 +Z（
 }
 export function sideTable(w = 0.55, h = 0.42, mat = P.wood) { const k = new Kit(), r = w / 2; k.add(lathe([[0, h - 0.035], [r - 0.02, h - 0.035], [r, h - 0.025], [r, h - 0.008], [r - 0.012, h], [0, h]], 26), mat); k.add(lathe([[0.05, 0.1], [0.028, 0.14], [0.034, 0.2], [0.022, h - 0.06], [0.06, h - 0.034]], 12), tone(mat, 0.92)); for (let i = 0; i < 3; i++) k.add(tube([[0, 0.13, 0], [Math.sin(i * PI * 2 / 3) * r * 0.45, 0.09, Math.cos(i * PI * 2 / 3) * r * 0.45], [Math.sin(i * PI * 2 / 3) * r * 0.82, 0.012, Math.cos(i * PI * 2 / 3) * r * 0.82]], 0.016, 6, { curve: true }), tone(mat, 0.9)); return k; }
 export function squareTable(w = 0.5, h = 0.5, mat = P.honey) { return table(w, w, h, { mat, t: 0.03, legw: 0.045, shelf: 0.14, corner: 0.03, apron: 0.05, inset: 0.02 }); }
-export function consoleTable(w = 2.4, h = 0.72, d = 0.36, mat = P.darkWood) { const k = table(w, d, h, { mat, t: 0.035, legw: 0.05, shelf: 0.16, corner: 0.02, apron: 0.09, inset: 0.02 }); const n = Math.max(2, Math.round(w / 0.7)); for (let i = 0; i < n; i++) drawer(k, w / n - 0.12, 0.07, -w / 2 + w / n * (i + 0.5), h - 0.08, d / 2 - 0.035, tone(mat, 1.1), { knob: true }); return k; }
+export function consoleTable(w = 2.4, h = 0.72, d = 0.36, mat = P.lightWood) { const k = table(w, d, h, { mat, t: 0.035, legw: 0.05, shelf: 0.16, corner: 0.02, apron: 0.09, inset: 0.02 }); const n = Math.max(2, Math.round(w / 0.7)); for (let i = 0; i < n; i++) drawer(k, w / n - 0.12, 0.07, -w / 2 + w / n * (i + 0.5), h - 0.08, d / 2 - 0.035, tone(mat, 1.1), { knob: true }); return k; }
 
 // ====================================================================
 // 可以拿起來的小東西和牆邊擺設（原點照舊版：拿在手上、丟出去時的中心）

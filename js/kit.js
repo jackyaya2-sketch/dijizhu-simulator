@@ -7,14 +7,14 @@ import { THREE } from './core.js';
 export const WOOD = 1, CLOTH = 2, SPECK = 3, WEAVE = 4, TILE = 5, JADE = 6, BOARD = 7, BRICK = 8, ROOF = 9, MOSAIC = 10, PAVER = 11, PIC = 12, BREEZE = 13;   // PIC＝用貼圖（畫、招牌、地毯、木地板）
 export const mt = (c, r = 0.6, o = {}) => ({ c, r, m: 0, d: 0, e: 0, ...o });
 export const P = {
-  wood: mt(0x8f5f3a, 0.42, { d: WOOD }), darkWood: mt(0x71482c, 0.42, { d: WOOD }), lightWood: mt(0xc2925f, 0.5, { d: WOOD }),
-  honey: mt(0xa86f3d, 0.42, { d: WOOD }), redWood: mt(0x8e1f18, 0.3, { d: WOOD }), redDeep: mt(0x6d120f, 0.34, { d: WOOD }),
-  cream: mt(0xefe4cb, 0.42), white: mt(0xf5f5f0, 0.22), ivory: mt(0xf7efda, 0.4), stoneTop: mt(0xcfc8ba, 0.25, { d: SPECK }),
+  wood: mt(0xe0bd8c, 0.5, { d: WOOD }), darkWood: mt(0xbd9264, 0.5, { d: WOOD }), lightWood: mt(0xf0d9b2, 0.5, { d: WOOD }),
+  honey: mt(0xe9c894, 0.48, { d: WOOD }), redWood: mt(0xd42a20, 0.3, { d: WOOD }), redDeep: mt(0xa51a16, 0.34, { d: WOOD }),
+  cream: mt(0xf7f5ef, 0.32), white: mt(0xf5f5f0, 0.22), ivory: mt(0xf7efda, 0.4), stoneTop: mt(0xe3e2de, 0.25, { d: SPECK }),
   metal: mt(0xc3c9cf, 0.28, { m: 0.9 }), steel: mt(0x8f979f, 0.36, { m: 0.85 }), brass: mt(0xd9a64a, 0.26, { m: 0.92 }), gold: mt(0xf0b93c, 0.24, { m: 0.9, e: 0.06 }),
   iron: mt(0x2c3136, 0.5, { m: 0.5 }), black: mt(0x191a1d, 0.16), dark: mt(0x25282d, 0.55), rubber: mt(0x1d1f22, 0.85),
-  teal: mt(0x477f80, 0.95, { d: CLOTH }), rust: mt(0xb8643c, 0.95, { d: CLOTH }), sand: mt(0xd8c39c, 0.95, { d: CLOTH }), linen: mt(0xeee4d0, 0.95, { d: CLOTH }),
-  brownHide: mt(0x7a3b1e, 0.48, { d: SPECK }), clay: mt(0xb8623a, 0.75, { d: SPECK }), purpleClay: mt(0x7e3a26, 0.5, { d: SPECK }), straw: mt(0xcfb374, 0.9, { d: WEAVE }),
-  leaf: mt(0x3f8a45, 0.5), leafDeep: mt(0x2b6a3a, 0.45), leafLight: mt(0x7cb354, 0.55), soil: mt(0x4a3424, 1, { d: SPECK }), trunk: mt(0x6d4a33, 0.9, { d: WOOD }),
+  teal: mt(0x35b0a8, 0.95, { d: CLOTH }), rust: mt(0xf5826a, 0.95, { d: CLOTH }), sand: mt(0xc6ccd1, 0.95, { d: CLOTH }), linen: mt(0xf7f3ea, 0.95, { d: CLOTH }),
+  brownHide: mt(0xf5bf45, 0.6, { d: CLOTH }), clay: mt(0xb8623a, 0.75, { d: SPECK }), purpleClay: mt(0x7e3a26, 0.5, { d: SPECK }), straw: mt(0xcfb374, 0.9, { d: WEAVE }),
+  leaf: mt(0x46a352, 0.5), leafDeep: mt(0x2f8048, 0.45), leafLight: mt(0x8fcc5c, 0.55), soil: mt(0x4a3424, 1, { d: SPECK }), trunk: mt(0x6d4a33, 0.9, { d: WOOD }),
   paper: mt(0xfaf3df, 0.9), felt: mt(0x1f8a4c, 0.98, { d: CLOTH }), card: mt(0xc99c63, 0.92, { d: SPECK }), celadon: mt(0x9cc2a5, 0.2), blueGlaze: mt(0x2456a6, 0.18), redGlow: mt(0xf23a22, 0.35, { e: 0.8 }),
 };
 export const tone = (m, k) => ({ ...m, c: new THREE.Color(m.c).multiplyScalar(k).getHex() });

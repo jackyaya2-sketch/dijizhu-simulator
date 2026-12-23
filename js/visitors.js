@@ -854,6 +854,7 @@ export function scare(v, amount, cry, seen = false) {
     return;
   }
   v.scared = true;
+  state.giggleT = 2;   // 地基主在背後偷笑
   v.nerve -= amount;
   markKnown(v, 'human');
   if (v.nerve <= 0) { flee(v, { cry }); return; }
@@ -1203,7 +1204,7 @@ export function talkTo(v) {
     if (v.type === 'kid') {
       faceTo(v, player);
       markKnown(v, 'human');
-      speak(v, ['矮矮的爺爺！', '你的帽子好好笑。']);
+      speak(v, ['小小的地基主！', '你的帽子好好笑。']);
       return;
     }
     if (v.def.seesYou) {
@@ -1283,7 +1284,7 @@ export function bowTo(v) {
       if (v.revealed) { say(v, '嘻嘻'); return; }
       reveal(v, '是親戚的小孩', 'good', '小孩子看得見你　香火 +3　功德 +3');
       addIncense(3); addMerit(3); judged(v, true);
-      say(v, '嘻嘻，爺爺好！');
+      say(v, '嘻嘻，地基主好！');
       return;
     }
     if (v.def.seesYou) { say(v, '不用多禮啦'); return; }

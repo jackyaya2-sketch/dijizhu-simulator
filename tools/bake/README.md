@@ -27,4 +27,5 @@ node tools/version.mjs            # 上線前最後一步：更新版本號，�
 | `js/art.js` | 畫、地毯花色、匾額春聯 |
 | `js/shade.js`、`js/fx.js` | 材質、反光、光暈、天空、煙霧 |
 | `js/stage.js`、`js/world.js` | 把東西擺進房子、碰撞、擋住鏡頭時淡出 |
-| `tools/bake/textures.py` | 產生地板、草地、牆面的貼圖 |
+| `tools/bake/textures.py` | 產生榻榻米、草地、牆面的貼圖 |
+| `tools/bake/modern.py` | 產生地磚、淺木地板、地毯、掛畫的貼圖 |

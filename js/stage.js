@@ -28,12 +28,13 @@ export function texMat(mode, file, avg, o = {}) {
   return m;
 }
 export const floorMats = {
-  wood: texMat('map', 'parquet.jpg', [150, 98, 58], { gloss: true }), tile: texMat('map', 'terrazzo.jpg', [205, 196, 178]), tatami: texMat('map', 'tatami.jpg', [190, 178, 118]),
+  wood: texMat('map', 'oak.jpg', [216, 178, 128]), tile: texMat('map', 'tiles.jpg', [242, 237, 226], { tint: 0xe9e4da }), tatami: texMat('map', 'tatami.jpg', [190, 178, 118]),
   grass: texMat('map', 'grass.jpg', [104, 142, 66]),
 };
-export const plaster = texMat('map', 'plaster.jpg', [240, 238, 232]);
+export const plaster = texMat('map', 'plaster.jpg', [250, 249, 246], { tint: 0xffffff });
+plaster.uniforms.uTint.value.setRGB(1.1, 1.09, 1.06);   // 白牆照不到直射的燈，提亮一點才像白牆
 export const ceilMat = texMat('map', 'plaster.jpg', [240, 238, 232], { tint: 0xffffff });
-ceilMat.uniforms.uTint.value.setRGB(1.34, 1.3, 1.22);   // 天花板只吃得到反彈的光，稍微提亮才不會灰灰的
+ceilMat.uniforms.uTint.value.setRGB(1.24, 1.23, 1.2);   // 天花板只吃得到反彈的光，稍微提亮才不會灰灰的
 floorMats.bath = floorMats.stone = plaster;
 // 畫、招牌、月曆、地毯都在同一張圖上（art.js 畫好交給這裡）
 export const artMap = { value: dot(236, 226, 205) };

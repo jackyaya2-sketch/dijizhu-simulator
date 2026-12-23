@@ -1,4 +1,4 @@
-// 人物模型：三頭身的公仔。活人和靈體共用同一套外觀（所以不能靠衣服認人），另外有地基主本人和橘貓。
+// 人物模型：三頭身的公仔。活人和靈體共用同一套外觀（所以不能靠衣服認人），另外有橘貓。地基主本人在 guardian.js。
 // 每個人六塊：身體、頭、雙手、雙腳，各自會動；全部用同一種材質（shade.js 的 live）。
 import { THREE, pick } from './core.js';
 import { Kit, P, mt, tone, rb, soft, lathe, cyl, ball, tube, slab, rrect, sheet, surf, CLOTH, WOOD, SPECK, WEAVE, PIC } from './kit.js';
@@ -66,7 +66,7 @@ const ring = (y, r, t, { sz = 0.84, a0 = PI, a1 = PI + TAU, n = 18, flat = 1, se
 
 // ---------- 頭：上圓下寬的腮幫子。az＝左右角度（0 正前方），po＝從頭頂算下來的角度 ----------
 const dir = (az, po) => [Math.sin(az) * Math.sin(po), Math.cos(po), Math.cos(az) * Math.sin(po)];
-const onHead = (az, po, k = 1) => {
+export const onHead = (az, po, k = 1) => {
   const [x, y, z] = dir(az, po), w = 1 + 0.075 * Math.exp(-(((y + 0.4) / 0.36) ** 2));
   return [x * 0.258 * w * k, (y < 0 ? y * 0.236 : y * 0.262) * k, z * 0.247 * (1 + 0.025 * Math.exp(-(((y + 0.35) / 0.4) ** 2))) * k];
 };
@@ -79,18 +79,18 @@ function blush(k, az, po, ra, rb2, skin, c) {
   for (let j = 0; j <= 3; j++) for (let i = 0; i <= 14; i++) { const t = [1, 0.82, 0.36, 0][j] * 0.8, q = (b + j * 15 + i) * 4; k.c[q] = lerp(A.r, B.r, t); k.c[q + 1] = lerp(A.g, B.g, t); k.c[q + 2] = lerp(A.b, B.b, t); }
 }
 // 在已經加進去的零件上塗色：f(x,y,z) 回傳 0~1 的濃淡
-function paint(k, from, color, f) {
+export function paint(k, from, color, f) {
   const c = new THREE.Color(color).convertLinearToSRGB(), q = [c.r, c.g, c.b];
   for (let i = from, n = k.p.length / 3; i < n; i++) { const w = f(k.p[i * 3], k.p[i * 3 + 1], k.p[i * 3 + 2]); if (w > 0) for (let j = 0; j < 3; j++) k.c[i * 4 + j] = lerp(k.c[i * 4 + j], q[j], Math.min(1, w)); }
 }
 // 一撮頭髮：貼著頭皮從 (az0, po0) 長到 (az1, po1)，w＝寬、th＝厚、lift＝中間翹起多少
-const lock = (az0, po0, az1, po1, w, th = 0.02, lift = 0.03, k = 1.04, n = 7) => {
+export const lock = (az0, po0, az1, po1, w, th = 0.02, lift = 0.03, k = 1.04, n = 7) => {
   th *= 1.35; lift *= 0.7;
   const pts = Array.from({ length: n + 1 }, (_, i) => { const t = i / n; return onHead(lerp(az0, az1, t), lerp(po0, po1, t), k + lift * Math.sin(t * PI)); });
   return tube(pts, t => th * Math.max(0.03, Math.sin(PI * Math.min(1, t * 0.8 + 0.2)) ** 0.7), 8, { flat: w / th, caps: false });
 };
 // 頭皮上的一層頭髮；front／side／back＝三個方向各蓋到多低（角度）
-function hairCap(front, side, back, th = 1.075, nu = 26, nv = 9) {
+export function hairCap(front, side, back, th = 1.075, nu = 26, nv = 9) {
   const L = az => { const c = Math.cos(az); return c > 0 ? lerp(side, front, sm(0.18, 0.72, c)) : lerp(side, back, sm(0, 0.8, -c)); };
   return surf(nu, nv, (u, v) => { const az = u * TAU; return onHead(az, Math.max(0.001, v * L(az)), (th - (th - 0.985) * sm(0.86, 1, v)) * (1 + 0.012 * Math.sin(az * 13) * sm(0.3, 0.9, v))); });
 }
@@ -141,7 +141,7 @@ function hairOn(k, style, H, hasHat) {
   }
 }
 // ---------- 臉 ----------
-function face(k, look, skin, H) {
+export function face(k, look, skin, H) {
   // look.brow／ear／nose／eye：地基主的五官比較大
   const old = look.old, dark = mt(0x1b1614, 0.12), brow = old ? tone(H, 1.0) : tone(H, 0.9), small = look.scale < 0.7;
   for (const s of [-1, 1]) {
@@ -150,7 +150,7 @@ function face(k, look, skin, H) {
       const e = onHead(s * 0.37, 1.6, 0.985); k.add(ball(look.eye || 0.0285, 12, 9), dark, ...e, { ry: s * 0.37, sx: 0.95, sy: 1.35, sz: 0.62 });
       const h = onHead(s * 0.37 - 0.036, 1.548, 1.055); k.add(ball(0.0092, 7, 5), mt(0xffffff, 0.3, { e: 0.5 }), ...h);
     }
-    k.add(tube(arc(6, t => onHead(s * 0.38 + t * 0.15, (old ? 1.28 : 1.3) - 0.035 * (1 - t * t) - t * s * (look.worry ? -0.05 : 0.015), 1.012 + (old ? 0.01 : 0))), t => (look.brow || (old ? 0.016 : 0.0105)) * (0.55 + 0.45 * Math.sin(t * PI)), 6, { flat: 0.6 }), brow);
+    k.add(tube(arc(6, t => onHead(s * 0.38 + t * 0.15, (old ? 1.28 : 1.3) - 0.035 * (1 - t * t) - t * s * (look.tilt ?? (look.worry ? -0.05 : 0.015)), 1.012 + (old ? 0.01 : 0))), t => (look.brow || (old ? 0.016 : 0.0105)) * (0.55 + 0.45 * Math.sin(t * PI)), 6, { flat: 0.6 }), brow);
     blush(k, s * 0.66, 1.86, 0.2, 0.16, skin, look.cheek ?? 0xec7f6c);
     const E = look.ear || 1; k.add(ball(0.05 * E, 10, 8), skin, s * 0.262, -0.02, -0.012, { sx: 0.5, sy: 1.15, sz: 0.82, ry: s * 0.25 }); k.add(ball(0.028 * E, 8, 6), tone(skin, 0.86), s * (0.262 + 0.017 * E), -0.02, 0.0, { sx: 0.35, sy: 1.15, sz: 0.8, ry: s * 0.25 });
   }
@@ -527,58 +527,6 @@ export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
     f.armL.rotation.x = -1.0; f.armR.rotation.x = -1.0;
     f.armL.rotation.z = 0.5; f.armR.rotation.z = -0.5;
   }
-}
-
-// ====================================================================
-// 地基主本人：烏紗帽、白鬍子、紅官袍、捲頭木杖。平時半透明帶金光，顯靈時變實體
-// ====================================================================
-export function buildPlayerAvatar() {
-  const RED = mt(0xb4473a, 0.8, { d: CLOTH }), DK = mt(0x9a3329, 0.8, { d: CLOTH }), GOLD = mt(0xdcae5a, 0.45, { m: 0.35, e: 0.08 }), HAT = mt(0x36343a, 0.62, { d: CLOTH }), BLK = mt(0x2a282c, 0.5), WH = mt(0xf6f3ec, 0.6), skin = mt(0xf4cba4, 0.55);
-  const mat = material('live', { skin: true, ghost: true, solid: 0.84, glow: 0xffc765, transparent: true });
-  // 大頭小身體：頭放大、身體壓矮加寬
-  const BW = 1.12, BH = 0.83, HY = 1.08, HS = 1.22, AY = 0.775, AX = 0.232;
-  const h = new Kit();
-  h.add(surf(28, 20, (u, v) => onHead(u * TAU, Math.max(0.0005, v) * PI)), skin);
-  face(h, { old: true, eyes: 'dot', scale: 1, prop: 1, cheek: 0xe9705c, skin: 0xf4cba4, brow: 0.03, ear: 1.3, nose: 0.047, eye: 0.03 }, skin, WH);
-  for (const s of [-1, 1]) h.add(tube([[s * 0.004, -0.092, 0.268], [s * 0.06, -0.122, 0.283], [s * 0.125, -0.12, 0.262], [s * 0.178, -0.078, 0.222]], t => 0.043 * Math.max(0.08, Math.sin(PI * Math.min(1, t * 0.76 + 0.24))), 10, { curve: true, flat: 0.8 }), WH);
-  h.add(beardShape(0.243, -0.385), WH); h.add(hairCap(0.9, 1.72, 2.42, 1.085, 34, 10), WH);
-  // 烏紗帽：前低後高兩個圓頂，兩邊一對翅膀，中間一塊玉
-  const rimY = az => 0.088 + 0.034 * Math.cos(az), capAt = (az, t, q = 1) => { const S = Math.sin(t) ** 0.62, y = rimY(az); return [Math.sin(az) * 0.29 * S * q, y + (0.315 - y) * Math.cos(t) ** 0.8, Math.cos(az) * 0.278 * S * q - 0.004]; };
-  h.add(surf(32, 10, (u, v) => capAt(u * TAU, Math.max(0.001, v) * HP)), HAT); h.add(surf(28, 12, (u, v) => { const az = u * TAU, t = Math.max(0.001, v) * HP, S = Math.sin(t) ** 0.7; return [Math.sin(az) * 0.222 * S, 0.19 + Math.cos(t) ** 0.85 * 0.27, Math.cos(az) * 0.168 * S - 0.1]; }), HAT);
-  h.add(tube(arc(32, t => { const q = capAt(t * PI, HP, 1.0); return [q[0], q[1] + 0.006, q[2]]; }), 0.02, 7, { caps: false }), tone(HAT, 0.82)); h.add(tube(arc(24, t => { const a = t * 1.5; return [Math.sin(a) * 0.224, 0.262 + 0.02 * Math.cos(a), Math.cos(a) * 0.17 - 0.098]; }), 0.0075, 5), tone(HAT, 0.75));
-  const wing = []; for (let i = 0; i <= 28; i++) { const a = i / 28 * TAU, x = 0.12 + Math.cos(a) * 0.13; wing.push([x, Math.sin(a) * (0.032 + 0.03 * sm(0.02, 0.2, x))]); }
-  for (const s of [-1, 1]) { const o = { rz: s * 0.06, ry: s * 0.2 }; h.add(slab(wing.map(([x, y]) => [x * s, y]), 0.034, 0.014, true), HAT, s * 0.262, 0.112, -0.06, o); for (const f of [1, -1]) h.add(tube(Array.from({ length: 15 }, (_, i) => { const a = i / 14 * 8.2, r = 0.04 * (1 - i / 17); return [s * (0.193 + Math.cos(a) * r), Math.sin(a) * r, f * 0.019]; }), 0.0055, 4), tone(HAT, 1.55), s * 0.262, 0.112, -0.06, o); }
-  const jp = capAt(0, 1.17), jr = { rx: -0.34 }; h.add(slab(rrect(0.105, 0.068, 0.03, 4), 0.018, 0.007), GOLD, jp[0], jp[1], jp[2] + 0.004, jr); h.add(soft(0.072, 0.04, 0.026, 0.012, 2, 0.005), mt(0x3aa868, 0.08), jp[0], jp[1] + 0.004, jp[2] + 0.013, jr);
-  // 官袍：圓圓的肚子、金邊、前襟、雲紋和背後的團花
-  const b = new Kit(), pts = [[0.12, 0.3], [0.22, 0.3], [0.42, 0.29], [0.58, 0.274], [0.74, 0.268], [0.86, 0.25], [0.945, 0.212], [1.01, 0.155], [1.055, 0.1]], f = curve1(pts), wave = (a, v) => 1 + 0.022 * Math.sin(a * 6 + 0.5) * (1 - v) ** 2;
-  const on = (a, y, k = 1.02) => { const r = f(y) * k * wave(a, (y - 0.12) / 0.935); return [Math.sin(a) * r, y, Math.cos(a) * r * 0.88]; };
-  b.add(barrel(pts, { nu: 32, nv: 14, sz: 0.88, wave }), RED); b.add(surf(30, 1, (u, v) => on(u * TAU, lerp(0.12, 0.185, v), 1.016), { axis: true }), GOLD); b.add(tube(arc(30, t => on(t * PI, 0.122, 1.0)), 0.011, 5, { caps: false }), GOLD); b.add(surf(20, 1, (u, v) => { const a = u * TAU; return [Math.sin(a) * 0.298 * v, 0.13 + 0.02 * (1 - v), Math.cos(a) * 0.262 * v]; }, { flip: true }), tone(RED, 0.35));
-  b.add(surf(12, 8, (u, v) => on(lerp(-0.5, 0.5, u) * lerp(1, 0.86, v), lerp(0.19, 0.6, v), 1.018), { axis: true }), DK);
-  for (const s of [-1, 1]) b.add(tube(Array.from({ length: 8 }, (_, i) => on(s * lerp(0.5, 0.43, i / 7), lerp(0.16, 0.62, i / 7), 1.022)), 0.013, 5, { flat: 1.4 }), GOLD);
-  for (const [a, y, s] of [[0, 0.47, 1.1], [-0.19, 0.31, 0.85], [0.19, 0.31, 0.85]]) cloud(b, GOLD, ...on(a, y, 1.03), s, a, 0);
-  for (const a of [2.35, 3.14, 3.93]) cloud(b, GOLD, ...on(a, 0.29, 1.02), 1.25, a, 0); cloud(b, GOLD, ...on(PI, 0.79, 1.02), 1.5, PI, 0); b.add(tube(arc(20, t => { const a = t * PI, q = on(PI - Math.cos(a) * 0.46, 0.79 + Math.sin(a) * 0.105, 1.016); return q; }), 0.0068, 5, { caps: false }), GOLD);
-  b.add(barrel([[0.585, 0.284], [0.62, 0.293], [0.675, 0.284]], { nu: 28, nv: 2, sz: 0.89 }), BLK); b.add(slab(rrect(0.085, 0.078, 0.014, 3), 0.014, 0.005), GOLD, 0, 0.63, 0.262); b.add(slab(rrect(0.052, 0.044, 0.008, 3), 0.018, 0.004), mt(0x3aa868, 0.1), 0, 0.63, 0.262);
-  b.add(ring(1.02, 0.145, 0.03, { flat: 1.5, sz: 0.95, drop: 0.02 }), GOLD); b.add(tube([on(0.5, 0.97, 1.04), on(0.12, 0.87, 1.035), on(-0.42, 0.74, 1.03), on(-0.72, 0.66, 1.03)], 0.02, 6, { curve: true, flat: 0.5 }), GOLD);
-  // 袖子：袖口一圈寬金邊
-  const armOf = s => {
-    const k = new Kit(), path = t => [s * lerp(-0.03, 0.1, sm(0, 0.85, t)), lerp(0.05, -0.33, t), 0.03 * t], R = v => lerp(0.092, 0.136, v ** 1.2), at = (a, v, q = 1) => { const c = path(v), z = 1 - clamp(v / 0.2), r = R(v) * q * Math.sqrt(Math.max(0.0004, 1 - z * z)); return [c[0] + Math.sin(a) * r * 0.88, c[1] - Math.max(0, -Math.cos(a)) * 0.055 * v * v, c[2] + Math.cos(a) * r * (1 + 0.24 * v)]; };
-    k.add(surf(20, 8, (u, v) => at(u * TAU, v), { wu: 0.6 }), RED); k.add(surf(20, 1, (u, v) => at(u * TAU, lerp(0.84, 1, v), 1.03)), GOLD); k.add(tube(arc(20, t => at(t * PI, 1, 0.985)), 0.012, 6, { caps: false }), GOLD); k.add(surf(16, 1, (u, v) => { const p = at(u * TAU, 1, 0.97), c = path(1); return [lerp(c[0], p[0], v), lerp(c[1] + 0.04, p[1], v), lerp(c[2], p[2], v)]; }, { flip: true }), tone(RED, 0.4));
-    hand(k, s, skin, [0.1, -0.385, 0.05]); return softShade(k, s * AX, AY, 0, [0, 1], [[0, 0.55, 0, 0.24], [0, 0.72, 0, 0.22], [0, HY, 0, 0.3]].slice(0));
-  };
-  // 木杖：從地上到臉頰那麼高，頭是捲起來的
-  const cane = new Kit(), W = mt(0x7a4c2c, 0.5, { d: WOOD }), drop = AY - 0.385; cane.add(tube([[0, -drop, 0], [0.008, -0.2, 0.006], [-0.006, 0.05, 0], [0.006, 0.3, 0.004], [0, 0.46, 0], [0.004, 0.58, 0.024], [0.004, 0.64, 0.09], [0, 0.6, 0.15], [0, 0.54, 0.14], [0, 0.53, 0.095]], t => lerp(0.0185, 0.03, t) * (t > 0.94 ? 0.85 : 1), 9, { curve: true, steps: 34 }), W); for (const [y, x] of [[-0.22, 0.014], [0.16, -0.012], [0.42, 0.014]]) cane.add(ball(0.024, 8, 6), tone(W, 0.85), x, y, 0.006); cane.add(tube([[0, 0.45, 0.02], [0.014, 0.37, 0.05], [0.008, 0.26, 0.055]], t => 0.005 + 0.011 * t, 6), mt(0xc4483a, 0.7)); cane.add(ball(0.016, 8, 6), P.gold, 0.008, 0.38, 0.046);
-  const foot = new Kit(); shoe(foot, { shoes: 'leather', prop: 0 }, skin, true);
-  softShade(b, 0, 0, 0, [1, 2, 3, 4, 5, 6]); softShade(h, 0, HY, 0, [], [[0, 0.66, 0, 0.25], [0, 0.5, 0, 0.27]], false, HS);
-  const mesh = k => new THREE.Mesh(k.geometry(), mat), g = new THREE.Group(), spin = new THREE.Group(), body = new THREE.Group(), part = (k, x, y, z) => { const q = new THREE.Group(); q.position.set(x, y, z); q.add(mesh(k)); body.add(q); return q; };
-  spin.rotation.y = PI; spin.add(body); g.add(spin); const torso = mesh(b); torso.scale.set(BW, BH, BW); body.add(torso);   // 模型朝 +Z，地基主往前走是 -Z
-  const head = part(h, 0, HY, 0), armR = part(armOf(-1), -AX, AY, 0), armL = part(armOf(1), AX, AY, 0), footL = part(foot, 0.11, 0.5, 0.015), footR = part(foot, -0.11, 0.5, 0.015), stick = new THREE.Group(); head.scale.setScalar(HS);
-  stick.add(mesh(cane)); stick.position.set(0.108, -0.385, 0.075); armL.add(stick);
-  const pre = addPrepass(g, mat);
-  // 腳下一圈金光
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), gr = x.createRadialGradient(64, 64, 6, 64, 64, 63); gr.addColorStop(0, 'rgba(255,214,120,0.75)'); gr.addColorStop(0.45, 'rgba(255,196,90,0.4)'); gr.addColorStop(0.72, 'rgba(255,205,110,0.5)'); gr.addColorStop(0.82, 'rgba(255,190,80,0.16)'); gr.addColorStop(1, 'rgba(255,180,60,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
-  const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); halo.rotation.x = -HP; halo.position.y = 0.03;
-  g.add(halo); g.scale.setScalar(0.52);
-  return { group: g, spin, body, head, armL, armR, footL, footR, torso, cane: stick, halo, mat, pre, base: { torso: BH, arm: AY, head: HY } };
 }
 
 // ====================================================================

@@ -13,7 +13,7 @@ export const G = {
   uSelf: { value: new Float32Array(ROOM_MAX).fill(1) },             // 每個房間自己的燈亮不亮（燈泡用）
   uRects: { value: Array.from({ length: RECT_MAX }, v4) },
   uRectRoom: { value: new Float32Array(RECT_MAX).fill(12) },
-  uLampCol: { value: new THREE.Color(1, 0.85, 0.64) }, uDayCol: { value: new THREE.Color(1, 0.97, 0.9) }, uSunCol: { value: new THREE.Color(1, 0.9, 0.7) }, uAmbCol: { value: new THREE.Color(0.3, 0.3, 0.32) },
+  uLampCol: { value: new THREE.Color(1, 0.92, 0.79) }, uDayCol: { value: new THREE.Color(1, 0.97, 0.9) }, uSunCol: { value: new THREE.Color(1, 0.9, 0.7) }, uAmbCol: { value: new THREE.Color(0.3, 0.3, 0.32) },
   uFogCol: { value: new THREE.Color(0.8, 0.85, 0.9) }, uFogDen: { value: 0.004 },
   uLmA: { value: one(110, 0, 0, 255) }, uLmB: { value: one(60, 150, 0, 255) },          // 還沒載入前先給平均亮度
   uPrA: { value: one(110, 0, 0, 0) }, uPrB: { value: one(70, 170, 0, 255) }, uPrBox: { value: new THREE.Vector4(-41, -22.4, 1 / 62, 1 / 46.6) },

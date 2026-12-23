@@ -82,9 +82,8 @@ def tatami():   # 一張蓋兩疊：1.8 x 1.8 m（每疊 0.9 x 1.8），布邊�
     img = img * (1 - band[..., None]) + cloth * band[..., None]; seam = np.clip(1.6 - np.minimum(y, S - 1 - y), 0, 1); seam = np.maximum(seam, np.clip(1.6 - edge, 0, 1)); img *= (1 - 0.6 * seam)[..., None]
     save('tatami.jpg', img, 80)
 
-def plaster():   # 灰泥牆：很淡的抹痕，乘在牆色上
-    S = 512; a = fbm(S, S, 4, 4, 41, 5); b = fbm(S, S, 14, 14, 47, 3); c = noise(S, S, 170, 170, 51); v = 0.93 + 0.11 * (a - 0.5) + 0.07 * (b - 0.5) + 0.03 * (c - 0.5)
-    ridge = np.abs(fbm(S, S, 6, 6, 61, 4) - 0.5); v = v + 0.03 * np.clip(1 - ridge * 26, 0, 1); img = v[..., None] * np.array([1.0, 0.995, 0.985]); save('plaster.jpg', img, 78)
+def plaster():   # 平光的白色粉刷牆：幾乎看不出來的滾筒紋，乘在牆色上
+    S = 512; v = 0.975 + 0.02 * fbm(S, S, 5, 5, 51, 3) + 0.012 * (fbm(S, S, 64, 64, 77, 2) - 0.5); img = v[..., None] * np.array([1.0, 0.998, 0.992]); save('plaster.jpg', img, 84)
 
 def grass():   # 草地 4 m：短草加零星小花
     S = 1024; t = fbm(S, S, 7, 7, 71, 5); img = mix(rgb(0x567f3b), rgb(0x7a9d4b), np.clip(t * 1.2 - 0.1, 0, 1)); r = np.random.default_rng(8)
@@ -97,6 +96,6 @@ def grass():   # 草地 4 m：短草加零星小花
         for dx, dy in ((0, 0), (3, 0), (-3, 0), (0, 3), (0, -3), (2, 2), (-2, -2)): img[(cy + dy) % S, (cx + dx) % S] = c; img[(cy + dy + 1) % S, (cx + dx) % S] = c * 0.94
     save('grass.jpg', img, 74)
 
-todo = sys.argv[1:] or ['parquet', 'terrazzo', 'tatami', 'plaster', 'grass']
-os.makedirs(OUT, exist_ok=True)
-for n in todo: globals()[n]()
+if __name__ == '__main__':   # 地磚、淺木地板、地毯、掛畫在 modern.py
+    os.makedirs(OUT, exist_ok=True)
+    for n in sys.argv[1:] or ['tatami', 'plaster', 'grass']: globals()[n]()

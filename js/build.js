@@ -60,17 +60,17 @@ export class LKit extends Kit {
 // ====================================================================
 // 牆
 // ====================================================================
-const upper = mt(0xf1e4ca, 0.92, { d: PIC }), green = mt(0xa9c39d, 0.8, { d: PIC }), teaWall = mt(0xe9dcbc, 0.95, { d: PIC }), grey = mt(0xd9d3c6, 0.95, { d: PIC });
-const tileW = mt(0xefeee6, 0.16, { d: TILE }), tileG = mt(0x8fbfa4, 0.16, { d: TILE }), tileB = mt(0xd7dfd6, 0.2, { d: TILE });
-const outTop = mt(0xe6d8bc, 0.95, { d: SPECK }), outBrick = mt(0xa8543a, 0.9, { d: BRICK });
-const wood = tone(P.darkWood, 1.18);
+const upper = mt(0xf6f3ec, 0.92, { d: PIC }), teaWall = mt(0xf3ead6, 0.95, { d: PIC }), grey = mt(0xe9e8e4, 0.95, { d: PIC });
+const tileW = mt(0xf6f7f5, 0.16, { d: TILE }), tileG = mt(0x86d0ca, 0.16, { d: TILE }), tileB = mt(0xe3ebea, 0.2, { d: TILE });
+const outTop = mt(0xf2eee4, 0.95, { d: SPECK }), outBrick = mt(0x9aa5ab, 0.7, { d: BRICK });
+const wood = mt(0xfbfaf6, 0.4);   // 白色踢腳板、天花線
 // 每個房間牆面的樣子：bands＝由下往上的顏色，trims＝[高度, 厚(高), 凸出, 材料]
 const STYLE = {
-  room: { bands: [[0, 0.95, green], [0.95, 9, upper]], trims: [[0, 0.13, 0.022, wood], [0.94, 0.055, 0.026, wood], [3.18, 0.12, 0.03, wood]] },
-  bath: { bands: [[0, 1.05, tileG], [1.05, 9, tileW]], trims: [[0, 0.1, 0.014, mt(0x5f9580, 0.2)], [1.05, 0.02, 0.014, mt(0xe9ece2, 0.2)], [1.07, 0.07, 0.01, mt(0x7fae97, 0.2, { d: 10 })], [1.14, 0.02, 0.014, mt(0xe9ece2, 0.2)], [3.18, 0.12, 0.03, wood]] },
-  tea: { bands: [[0, 9, teaWall]], trims: [[0, 0.1, 0.02, wood], [2.12, 0.1, 0.03, wood], [3.18, 0.12, 0.03, wood]], posts: 1.75 },
+  room: { bands: [[0, 9, upper]], trims: [[0, 0.1, 0.014, wood]] },
+  bath: { bands: [[0, 1.05, tileG], [1.05, 9, tileW]], trims: [[0, 0.1, 0.014, mt(0x5fb5ae, 0.2)], [1.05, 0.02, 0.014, mt(0xe9ece2, 0.2)], [1.07, 0.07, 0.01, mt(0xa8ded9, 0.2, { d: 10 })], [1.14, 0.02, 0.014, mt(0xe9ece2, 0.2)], [3.18, 0.12, 0.03, wood]] },
+  tea: { bands: [[0, 9, teaWall]], trims: [[0, 0.1, 0.02, P.wood], [2.12, 0.1, 0.03, P.wood], [3.18, 0.12, 0.03, P.wood]], posts: 1.75 },
   plain: { bands: [[0, 9, grey]], trims: [[0, 0.1, 0.014, wood], [3.18, 0.12, 0.03, wood]] },
-  balcony: { bands: [[0, 1.2, tileB], [1.2, 9, upper]], trims: [[0, 0.1, 0.014, mt(0x5b7f76, 0.3)], [1.2, 0.045, 0.02, wood], [3.18, 0.12, 0.03, wood]] },
+  balcony: { bands: [[0, 1.2, tileB], [1.2, 9, upper]], trims: [[0, 0.1, 0.014, mt(0x9db3b5, 0.3)], [1.2, 0.045, 0.02, wood], [3.18, 0.12, 0.03, wood]] },
   out: { bands: [[0, 0.85, outBrick], [0.85, 9, outTop]], trims: [[0, 0.12, 0.05, mt(0x8d867a, 0.95, { d: SPECK })], [0.84, 0.07, 0.05, mt(0xcabfa6, 0.9, { d: SPECK })]] },
 };
 const styleName = id => ({ bath: 'bath', tea: 'tea', storage: 'plain', balcony: 'balcony' }[id] || (id ? 'room' : 'out'));
@@ -111,7 +111,7 @@ export function wallPiece({ along, at, range, y0, y1, T, holes = [], roomOf, end
       put(cur, s1);
     };
     for (const [y, h, d, mat] of st.trims) if (y >= y0 - 0.01 && y + h <= y1 + 0.01) bar(y, h, d, mat, a, b);
-    if (st.posts && y0 < 0.1) { const n = Math.max(1, Math.round((b - a) / st.posts)); for (let i = 0; i <= n; i++) { const s = Math.min(b - 0.06, Math.max(a + 0.06, a + (b - a) * i / n)); if (!hs.some(h => s > h.a - 0.16 && s < h.b + 0.16)) { const e = pos(s, (y0 + y1) / 2, off + side * 0.011); k.add(along ? rb(0.1, y1 - y0, 0.022, 0.006, 1) : rb(0.022, y1 - y0, 0.1, 0.006, 1), wood, ...e); } } }
+    if (st.posts && y0 < 0.1) { const n = Math.max(1, Math.round((b - a) / st.posts)); for (let i = 0; i <= n; i++) { const s = Math.min(b - 0.06, Math.max(a + 0.06, a + (b - a) * i / n)); if (!hs.some(h => s > h.a - 0.16 && s < h.b + 0.16)) { const e = pos(s, (y0 + y1) / 2, off + side * 0.011); k.add(along ? rb(0.1, y1 - y0, 0.022, 0.006, 1) : rb(0.022, y1 - y0, 0.1, 0.006, 1), P.wood, ...e); } } }
   }
   // 沒有接到別面牆的那一頭要封起來
   [-1, 1].forEach((dir, e) => {
@@ -127,15 +127,13 @@ export function wallPiece({ along, at, range, y0, y1, T, holes = [], roomOf, end
   return k;
 }
 export const floorMat = { wood: mt(0xffffff, 0.46, { d: PIC }), tile: mt(0xffffff, 0.3, { d: PIC }), tatami: mt(0xffffff, 0.92, { d: PIC }), bath: mt(0xe7ebe4, 0.3, { d: 10 }), stone: mt(0xb7afa1, 0.8, { d: PAVER }) };
-export const floorScale = { wood: 1 / 1.28, tile: 1 / 1.2, tatami: 1 / 1.8, bath: 1, stone: 1 };
+export const floorScale = { wood: 1 / 1.6, tile: 1 / 1.6, tatami: 1 / 1.8, bath: 1, stone: 1 };
 
 // ====================================================================
-// 窗：深色木框、兩三格窗扇、外側老式鐵窗花。原點在窗洞中心，屋內朝 +Z
+// 窗：白色鋁窗，一大片玻璃。原點在窗洞中心，屋內朝 +Z
 // ====================================================================
-const grille = mt(0x4f7f6b, 0.5, { m: 0.3 });
-const curl = (k, x, y, z, s, fx, fy) => k.add(tube([[0, -0.11, 0], [0.012, 0.0, 0], [0.05, 0.075, 0], [0.095, 0.06, 0], [0.09, 0.022, 0], [0.06, 0.03, 0]], 0.006, 5, { curve: true, steps: 11 }), grille, x, y, z, { sx: s * fx, sy: s * fy, sz: s });
 export function windowKit(w, h, T = 0.24) {
-  const k = new Kit(), m = P.darkWood, d = T + 0.07, f = 0.085, in1 = T / 2 + 0.035;
+  const k = new Kit(), m = mt(0xf4f6f6, 0.35), d = T + 0.05, f = 0.07, in1 = T / 2 + 0.035;
   for (const s of [-1, 1]) { k.box(f, h + f * 2, d, m, s * (w + f) / 2, 0, 0, { r: 0.01, grain: 1 }); }
   k.box(w + 0.02, f, d, m, 0, (h + f) / 2, 0, { r: 0.01 }); k.box(w + 0.3, 0.05, 0.15, m, 0, -h / 2 - 0.03, in1 + 0.02, { r: 0.012 }); k.box(w + 0.02, f, d, m, 0, -(h + f) / 2, 0, { r: 0.01 });
   k.box(w + 0.26, 0.05, 0.12, mt(0xcabfa6, 0.9, { d: SPECK }), 0, -h / 2 - 0.05, -T / 2 - 0.05);
@@ -145,22 +143,12 @@ export function windowKit(w, h, T = 0.24) {
   for (let i = 0; i < n; i++) {   // 窗扇
     const x = -w / 2 + cw * (i + 0.5), lo = -h / 2, hi = small ? h / 2 : ty, mid = (lo + hi) / 2, ww = cw - 0.05;
     for (const s of [-1, 1]) { k.box(0.034, hi - lo, 0.04, tone(m, 1.15), x + s * (ww / 2 - 0.012), mid, 0.03, { r: 0.006, grain: 1 }); k.box(ww, 0.036, 0.04, tone(m, 1.15), x, s > 0 ? hi - 0.03 : lo + 0.018, 0.03, { r: 0.006 }); }
-    if (!small) { k.box(ww, 0.02, 0.026, tone(m, 1.15), x, mid, 0.03, { r: 0.004 }); k.box(0.02, h / 2 - ty - 0.02, 0.026, tone(m, 1.15), x, (ty + h / 2) / 2, 0.03, { r: 0.004, grain: 1 }); }
-    // 鐵窗花
-    const z = -T / 2 - 0.012, bars = Math.max(2, Math.round(cw / 0.15));
-    for (let j = 0; j <= bars; j++) k.add(tube([[x - cw / 2 + cw * j / bars, -h / 2, z], [x - cw / 2 + cw * j / bars, h / 2, z]], 0.0055, 4, { caps: false }), grille);
-    if (!small) {
-      for (const y of [lo + 0.08, hi - 0.06]) k.add(tube([[x - cw / 2, y, z], [x + cw / 2, y, z]], 0.007, 4, { caps: false }), grille);
-      const s = Math.min(1.25, (hi - lo) / 0.62), my = mid;
-      for (const fx of [-1, 1]) for (const fy of [-1, 1]) curl(k, x + fx * 0.012, my + fy * 0.13 * s, z + 0.008, s, fx, fy);
-      k.add(tube(Array.from({ length: 13 }, (_, q) => [x + Math.cos(q / 12 * PI * 2) * 0.05, (ty + h / 2) / 2 + Math.sin(q / 12 * PI * 2) * 0.05, z + 0.008]), 0.0055, 4, { caps: false }), grille);
-    }
-  }
+      }
   return k;
 }
 export function curtains(w, h, c = 0xe9dcc0, tie = true) {   // 左右兩片窗簾＋木桿，原點同窗戶
   const k = new Kit(), m = mt(c, 0.95, { d: CLOTH }), top = h / 2 + 0.22, H = h + 0.52, z = 0.235;
-  k.add(tube([[-w / 2 - 0.28, top, z], [w / 2 + 0.28, top, z]], 0.018, 8), P.darkWood); for (const s of [-1, 1]) { k.add(ball(0.035, 10, 7), P.darkWood, s * (w / 2 + 0.29), top, z); k.add(tube([[s * (w / 2 + 0.16), top, 0.12], [s * (w / 2 + 0.16), top, z]], 0.01, 6), P.brass); }
+  k.add(tube([[-w / 2 - 0.28, top, z], [w / 2 + 0.28, top, z]], 0.014, 8), P.metal); for (const s of [-1, 1]) { k.add(ball(0.024, 10, 7), P.metal, s * (w / 2 + 0.29), top, z); k.add(tube([[s * (w / 2 + 0.16), top, 0.12], [s * (w / 2 + 0.16), top, z]], 0.01, 6), P.brass); }
   const pw = Math.min(0.52, w * 0.3); for (const s of [-1, 1]) { const x = s * (w / 2 + 0.12 - pw / 2 + 0.06); k.add(drape(pw, H, 5, 0.028, tie ? 0.62 : 1), m, x, top - H / 2, z); if (tie) k.add(tube([[x - pw * 0.31, top - H * 0.68, z], [x, top - H * 0.69, z + 0.06], [x + pw * 0.31, top - H * 0.67, z]], 0.016, 6, { curve: true, flat: 0.5 }), tone(m, 0.75)); }
   return k;
 }
@@ -183,7 +171,7 @@ export function drape(w, h, n = 6, depth = 0.04, gather = 1, at = 0.32) {   // �
 // ====================================================================
 export function doorLeaf(kind, w, h = 2.19) {
   const k = new Kit(), cx = w / 2, lw = w - 0.092, t = 0.045;
-  const m = kind === 'front' ? mt(0x8c1f1a, 0.3, { d: WOOD }) : kind === 'back' ? mt(0x4f7a6c, 0.42) : P.honey, dk = tone(m, 0.72);
+  const m = kind === 'front' ? mt(0x56616b, 0.35, { m: 0.3 }) : kind === 'back' ? mt(0xeef1f1, 0.4) : P.honey, dk = tone(m, 0.72);
   if (kind === 'back') {   // 後門：上半玻璃、下半百葉
     for (const s of [-1, 1]) k.on(0.1, h, t, m, cx + s * (lw / 2 - 0.05), 0.01, 0, { r: 0.008, grain: 1 });
     for (const [y, hh] of [[0.01, 0.2], [0.98, 0.12], [h - 0.13, 0.13]]) k.on(lw - 0.18, hh, t, m, cx, y, 0, { r: 0.008 });
@@ -208,18 +196,18 @@ export function doorLeaf(kind, w, h = 2.19) {
   return k;
 }
 export function doorFrame(w, T = 0.24, H = 2.25) {   // 原點在門洞中央地面，沿 X
-  const k = new Kit(), m = P.darkWood, d = T + 0.07;
+  const k = new Kit(), m = mt(0xf7f5ef, 0.42), d = T + 0.07;
   for (const s of [-1, 1]) { k.on(0.05, H, d, m, s * (w / 2 - 0.018), 0, 0, { r: 0.008, grain: 1 }); for (const f of [-1, 1]) k.on(0.1, H + 0.04, 0.028, m, s * (w / 2 + 0.035), 0, f * (T / 2 + 0.014), { r: 0.008, grain: 1 }); }
   k.box(w, 0.05, d, m, 0, H - 0.018, 0, { r: 0.008 }); for (const f of [-1, 1]) { k.box(w + 0.24, 0.11, 0.034, m, 0, H + 0.06, f * (T / 2 + 0.017), { r: 0.01 }); k.box(w + 0.3, 0.03, 0.055, m, 0, H + 0.125, f * (T / 2 + 0.026), { r: 0.01 }); }
-  k.add(board(w - 0.086, 0.014, d - 0.02), tone(m, 1.5), 0, 0.007, 0);   // 門檻：剛好卡在兩根門框中間
+  k.add(board(w - 0.086, 0.014, d - 0.02), mt(0xcfc8ba, 0.4), 0, 0.007, 0);   // 門檻：剛好卡在兩根門框中間
   return k;
 }
 
 // ====================================================================
-// 天花板的樑：一格一格，沿短邊跨過去。每 1.2 公尺切一段，光線才有變化
+// 大空間交界處的白色大樑。每 1.2 公尺切一段，光線才有變化
 // ====================================================================
 function beam(k, x0, z0, x1, z1, w, h, top) {
-  const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(L / 1.2)), m = P.darkWood, g = { p: [], n: [], u: [], i: [] };
+  const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0), L = alongX ? x1 - x0 : z1 - z0, n = Math.max(1, Math.round(L / 1.2)), m = mt(0xf8f6f0, 0.8), g = { p: [], n: [], u: [], i: [] };
   const faces = [[[0, -h, -w / 2], [0, -h, w / 2], [0, -1, 0]], [[0, 0, -w / 2], [0, -h, -w / 2], [0, 0, -1]], [[0, -h, w / 2], [0, 0, w / 2], [0, 0, 1]]];
   for (const [a, b, N] of faces) for (let i = 0; i <= n; i++) for (const q of [a, b]) {
     const s = L * i / n, v = alongX ? [x0 + s, top + q[1], z0 + q[2]] : [x0 + q[2], top + q[1], z0 + s];
@@ -234,12 +222,9 @@ function beam(k, x0, z0, x1, z1, w, h, top) {
   }
   k.add(g, m);
 }
-export function beams([x0, x1, z0, z1], top, open = []) {
-  const k = new Kit(), w = x1 - x0, d = z1 - z0, acrossZ = w >= d, L = acrossZ ? w : d, n = Math.max(2, Math.round(L / 1.55));
-  for (let i = 1; i < n; i++) { const s = L * i / n; if (acrossZ) beam(k, x0 + s, z0, x0 + s, z1, 0.13, 0.13, top); else beam(k, x0, z0 + s, x1, z0 + s, 0.13, 0.13, top); }
-  // 中間一根粗的主樑
-  if (Math.min(w, d) > 7) { const m = Math.max(1, Math.round(Math.min(w, d) / 5.5) - 1); for (let i = 1; i <= m; i++) { if (acrossZ) beam(k, x0, z0 + d * i / (m + 1), x1, z0 + d * i / (m + 1), 0.2, 0.19, top); else beam(k, x0 + w * i / (m + 1), z0, x0 + w * i / (m + 1), z1, 0.2, 0.19, top); } }
-  for (const [a, b, c, e] of open) beam(k, a, b, c, e, 0.22, 0.2, top);   // 沒有牆的交界也有一道樑
+export function beams(top, open) {
+  const k = new Kit();
+  for (const [a, b, c, e] of open) beam(k, a, b, c, e, 0.42, 0.22, top);   // 沒有牆的交界有一道粉刷成白色的大樑
   return k;
 }
 
@@ -247,7 +232,7 @@ export function beams([x0, x1, z0, z1], top, open = []) {
 // 屋頂：四面斜的瓦頂＋屋簷
 // ====================================================================
 export function roofKit(x0, x1, z0, z1, y, over = 0.95, slope = 0.3) {
-  const k = new Kit(), X0 = x0 - over, X1 = x1 + over, Z0 = z0 - over, Z1 = z1 + over, D = (Z1 - Z0) / 2, H = D * slope, cz = (Z0 + Z1) / 2, tile = mt(0x8c5243, 0.85, { d: ROOF }), L = Math.hypot(D, H);
+  const k = new Kit(), X0 = x0 - over, X1 = x1 + over, Z0 = z0 - over, Z1 = z1 + over, D = (Z1 - Z0) / 2, H = D * slope, cz = (Z0 + Z1) / 2, tile = mt(0x5f7482, 0.85, { d: ROOF }), L = Math.hypot(D, H);
   const tri = (pts, N, uv) => { const g = { p: pts.flat(), n: pts.flatMap(() => N), u: uv.flat(), i: pts.length === 4 ? [0, 1, 2, 0, 2, 3] : [0, 1, 2] }; const [a, b, c] = pts, u = b.map((v, i) => v - a[i]), v = c.map((w, i) => w - a[i]); if ((u[1] * v[2] - u[2] * v[1]) * N[0] + (u[2] * v[0] - u[0] * v[2]) * N[1] + (u[0] * v[1] - u[1] * v[0]) * N[2] < 0) g.i.reverse(); k.add(g, tile, 0, 0, 0, { uv: [0, 0] }); };
   const c = D / L, s = H / L;
   const side = (a0, a1, tip0, tip1, N, at, nx) => {   // 一面屋頂：a 沿屋簷，t 由簷到稜；at(a, t) 給座標
@@ -342,7 +327,7 @@ export function gate(w = 3.3) {   // 院門（左、右、瓦頂三個模型）�
   for (const s of [-1, 1]) { const k = ks[s < 0 ? 0 : 1], hx = s * (w / 2 - 0.3), bar = (z0, z1, y, r = 0.012) => k.add(tube([[hx, y, z0], [hx, y, z1]], r, 6), iron); for (const y of [0.12, 0.95, 1.72]) bar(0.2, 1.42, y, 0.02); for (let i = 0; i <= 9; i++) k.add(tube([[hx, 0.12, 0.2 + i * 0.1355], [hx, 1.72 + 0.16 * Math.sin(i / 9 * PI), 0.2 + i * 0.1355]], 0.01, 5), iron); for (let i = 0; i < 4; i++) k.add(tube(Array.from({ length: 11 }, (_, q) => [hx + 0.004, 1.34 + Math.cos(q / 10 * PI * 2) * 0.12, 0.42 + i * 0.27 + Math.sin(q / 10 * PI * 2) * 0.12]), 0.008, 5, { caps: false }), P.brass); }
   return ks;
 }
-export function awning(w = 3.2) { const k = new Kit(), t = mt(0x96553f, 0.85, { d: ROOF }), m = P.darkWood; const L = 1.6; k.add(sheet(w + 0.3, L, 1, 1), t, 0, 3.0, 0.05, { rx: -HP + 0.32, uv: [0, 0], order: 'YXZ' }); k.add(sheet(w + 0.3, L), mt(0xd8c6a0, 0.9, { d: BOARD }), 0, 2.965, 0.05, { rx: HP + 0.32, uv: [0, 0] }); k.box(w + 0.34, 0.12, 0.05, m, 0, 2.72, 0.82, { r: 0.01 }); for (const s of [-1, 1]) { k.box(0.05, 0.12, L, m, s * (w / 2 + 0.15), 2.98, 0.05, { rx: 0.32, r: 0.01, grain: 2 }); k.add(tube([[s * (w / 2 - 0.05), 2.1, -0.7], [s * (w / 2 - 0.05), 2.35, -0.1], [s * (w / 2 - 0.05), 2.78, 0.6]], 0.045, 7, { curve: true }), m); k.box(0.1, 0.9, 0.08, m, s * (w / 2 - 0.05), 2.35, -0.7, { r: 0.012 }); } return k; }
+export function awning(w = 3.2) { const k = new Kit(), t = mt(0x5f7482, 0.85, { d: ROOF }), m = mt(0xf0f0ec, 0.5); const L = 1.6; k.add(sheet(w + 0.3, L, 1, 1), t, 0, 3.0, 0.05, { rx: -HP + 0.32, uv: [0, 0], order: 'YXZ' }); k.add(sheet(w + 0.3, L), mt(0xf0ece2, 0.9), 0, 2.965, 0.05, { rx: HP + 0.32, uv: [0, 0] }); k.box(w + 0.34, 0.12, 0.05, m, 0, 2.72, 0.82, { r: 0.01 }); for (const s of [-1, 1]) { k.box(0.05, 0.12, L, m, s * (w / 2 + 0.15), 2.98, 0.05, { rx: 0.32, r: 0.01, grain: 2 }); k.add(tube([[s * (w / 2 - 0.05), 2.1, -0.7], [s * (w / 2 - 0.05), 2.35, -0.1], [s * (w / 2 - 0.05), 2.78, 0.6]], 0.045, 7, { curve: true }), m); k.box(0.1, 0.9, 0.08, m, s * (w / 2 - 0.05), 2.35, -0.7, { r: 0.012 }); } return k; }
 export function redLantern(s = 1) { const k = new Kit(), m = mt(0xd42a1e, 0.55, { e: 0.55, lamp: 1 }); k.add(ball(0.17, 16, 10, 0.1, 0.9, 0.14), m, 0, 0, 0, { s }); for (let i = 0; i < 8; i++) { const a = i / 8 * PI * 2; k.add(tube(Array.from({ length: 6 }, (_, j) => { const t = (0.12 + 0.76 * j / 5) * PI; return [Math.sin(t) * 0.173, Math.cos(t) * 0.143, 0]; }), 0.003, 4, { caps: false }), P.gold, 0, 0, 0, { ry: a, s }); } for (const q of [-1, 1]) k.add(cyl(0.06, 0.06, 0.03, 14), P.gold, 0, (q > 0 ? 0.128 : -0.158) * s, 0, { s }); k.add(tube([[0, 0.155, 0], [0, 0.34, 0]], 0.004, 4), P.gold, 0, 0, 0, { s }); for (let i = 0; i < 7; i++) { const a = i / 7 * PI * 2; k.add(tube([[Math.sin(a) * 0.012, -0.15, Math.cos(a) * 0.012], [Math.sin(a) * 0.024, -0.34, Math.cos(a) * 0.024]], 0.004, 4), P.redWood, 0, 0, 0, { s }); } return k; }
 export function utilityPole(h = 7) { const k = new Kit(), c = mt(0x9b9689, 0.95, { d: SPECK }); k.add(lathe([[0, 0], [0.17, 0], [0.11, h], [0, h]], 10), c); for (const y of [h - 0.5, h - 1.1]) { k.box(1.7, 0.09, 0.09, P.trunk, 0, y, 0.12); for (const s of [-0.7, -0.25, 0.25, 0.7]) k.add(lathe([[0.03, 0], [0.045, 0.03], [0.025, 0.06], [0.04, 0.09], [0, 0.12]], 8), P.white, s, y + 0.045, 0.12); } k.add(cyl(0.2, 0.2, 0.55, 12), mt(0x7d8a86, 0.5, { m: 0.4 }), 0.32, h - 2.1, 0); for (let i = 0; i < 8; i++) k.on(0.345, 0.12, 0.345, i % 2 ? mt(0xe5b52c, 0.6) : P.dark, 0, 0.4 + i * 0.12, 0, { r: 0.15 }); return k; }
 export function farHouse(w, d, h, c, seed = 1, roof = 0xa4553a) {   // 對街的房子（遠看用）
@@ -353,18 +338,24 @@ export function farHouse(w, d, h, c, seed = 1, roof = 0xa4553a) {   // 對街的
 // ====================================================================
 // 牆上的小東西（都不到 30 公分深，不用碰撞）。背面 z=0，朝 +Z
 // ====================================================================
-export function picture(w, h, rect, { frame = P.darkWood, mat = 0xf5efdf, f = 0.045 } = {}) {   // 畫框＋裱邊＋畫
+export function picture(w, h, rect, { frame = P.lightWood, mat = 0xffffff, f = 0.03 } = {}) {   // 畫框＋裱邊＋畫
   const k = new Kit(), W = w + f * 2, H = h + f * 2; for (const s of [-1, 1]) { k.box(f, H, 0.032, frame, s * (w + f) / 2, 0, 0.018, { r: 0.008, grain: 1 }); k.box(w, f, 0.032, frame, 0, s * (h + f) / 2, 0.018, { r: 0.008, grain: 0 }); } k.box(w, h, 0.01, mt(mat, 0.95), 0, 0, 0.008); const b = Math.min(w, h) * 0.09; k.pic(w - b * 2, h - b * 2, rect, 0, 0, 0.0145); return k;
 }
 export function scroll(w, h, rect) { const k = new Kit(), m = mt(0x6f8a72, 0.95, { d: CLOTH }); k.box(w, h, 0.006, m, 0, 0, 0.012); k.box(w * 0.9, h * 0.66, 0.004, mt(0xe9dcbf, 0.95), 0, -0.01, 0.016); k.pic(w * 0.8, h * 0.6, rect, 0, -0.01, 0.0195); for (const s of [-1, 1]) { k.add(tube([[-w / 2 - 0.045, s * h / 2, 0.02], [w / 2 + 0.045, s * h / 2, 0.02]], s < 0 ? 0.02 : 0.013, 8), P.darkWood); } k.add(tube([[-w / 2 + 0.03, h / 2, 0.018], [0, h / 2 + 0.13, 0.008], [w / 2 - 0.03, h / 2, 0.018]], 0.0035, 4), P.redWood); return k; }
-export function wallClock() { const k = new Kit(); k.add(slab([[-0.15, -0.34], [0.15, -0.34], [0.17, -0.3], [0.17, 0.12], [0.2, 0.16], [0.12, 0.27], [0, 0.34], [-0.12, 0.27], [-0.2, 0.16], [-0.17, 0.12], [-0.17, -0.3]], 0.1, 0.012), P.wood, 0, 0, 0.05); k.add(lathe([[0.135, 0], [0.13, 0.006], [0.115, 0.012], [0, 0.012]], 26), P.ivory, 0, 0.08, 0.1, { rx: HP }); k.add(tube(Array.from({ length: 25 }, (_, i) => [Math.cos(i / 24 * PI * 2) * 0.13, 0.08 + Math.sin(i / 24 * PI * 2) * 0.13, 0.106]), 0.009, 6, { caps: false }), P.brass); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; k.box(0.008, i % 3 ? 0.016 : 0.028, 0.004, P.dark, Math.sin(a) * 0.098, 0.08 + Math.cos(a) * 0.098, 0.114, { rz: -a, r: 0.001 }); } k.box(0.01, 0.065, 0.004, P.dark, 0.02, 0.105, 0.116, { rz: -0.9, r: 0.001 }); k.box(0.007, 0.092, 0.004, P.dark, -0.014, 0.122, 0.118, { rz: 0.32, r: 0.001 }); k.box(0.2, 0.2, 0.006, P.dark, 0, -0.19, 0.1); k.box(0.012, 0.13, 0.004, P.brass, 0.02, -0.17, 0.106, { rz: 0.15 }); k.add(cyl(0.035, 0.035, 0.008, 16), P.brass, 0.032, -0.245, 0.104, { rx: HP }); return k; }
+export function wallClock() {   // 白色圓鐘
+  const k = new Kit(); k.add(lathe([[0.19, 0], [0.2, 0.012], [0.19, 0.04], [0.176, 0.032], [0, 0.032]], 32), mt(0xffffff, 0.35), 0, 0, 0, { rx: HP }); k.add(tube(Array.from({ length: 33 }, (_, i) => [Math.cos(i / 32 * PI * 2) * 0.19, Math.sin(i / 32 * PI * 2) * 0.19, 0.03]), 0.012, 6, { caps: false }), mt(0x35b0a8, 0.35));
+  for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; k.box(i % 3 ? 0.007 : 0.013, i % 3 ? 0.02 : 0.034, 0.003, P.dark, Math.sin(a) * 0.145, Math.cos(a) * 0.145, 0.035, { rz: -a, r: 0.001 }); }
+  for (const [a, l, w] of [[-1.05, 0.085, 0.013], [0.62, 0.125, 0.009]]) k.box(w, l, 0.003, P.dark, Math.sin(a) * l * 0.42, Math.cos(a) * l * 0.42, 0.038, { rz: -a, r: 0.001 }); k.add(cyl(0.012, 0.012, 0.012, 10), P.rust, 0, 0, 0.034, { rx: HP }); return k;
+}
 export function coatHooks() { const k = new Kit(); k.box(1.0, 0.12, 0.025, P.wood, 0, 0, 0.014); for (let i = 0; i < 5; i++) k.add(tube([[-0.4 + i * 0.2, 0, 0.025], [-0.4 + i * 0.2, -0.01, 0.08], [-0.4 + i * 0.2, 0.03, 0.1]], 0.008, 6, { curve: true }), P.brass); k.add(lathe([[0.16, 0], [0.165, 0.006], [0.09, 0.02], [0.085, 0.09], [0.06, 0.105], [0, 0.108]], 18), P.straw, -0.4, -0.02, 0.1, { rx: 1.35 }); k.add(drape(0.34, 0.82, 4, 0.025), mt(0x5a6b52, 0.95, { d: CLOTH }), 0.2, -0.44, 0.075); k.add(soft(0.2, 0.25, 0.08, 0.03, 2), P.brownHide, 0.42, -0.3, 0.07); k.add(tube([[0.36, -0.19, 0.07], [0.4, 0.0, 0.09], [0.48, -0.19, 0.07]], 0.007, 5, { curve: true }), P.brownHide); return k; }
 export function calendar(rect) { const k = new Kit(); k.box(0.34, 0.5, 0.012, P.paper, 0, 0, 0.007); k.pic(0.32, 0.48, rect, 0, 0, 0.0135); k.box(0.35, 0.03, 0.02, P.redWood, 0, 0.25, 0.01); return k; }
 export function wallShelf(w = 0.9, seed = 1) { const k = new Kit(), r = seeded(seed); k.box(w, 0.026, 0.2, P.wood, 0, 0, 0.1); for (const s of [-1, 1]) k.add(slab([[0, 0], [0.16, 0], [0.15, -0.02], [0.05, -0.06], [0.025, -0.15], [0, -0.16]], 0.022, 0.005), P.wood, s * w * 0.36, -0.013, 0, { ry: -HP }); let x = -w / 2 + 0.08; while (x < w / 2 - 0.1) { const t = r(); if (t < 0.4) { for (let i = 0; i < 4; i++) k.on(0.026, 0.17 + r() * 0.05, 0.13, mt([0x9c2f2a, 0x24507e, 0x2f6b46, 0xc98a2b, 0xe3d6bb][(r() * 5) | 0], 0.6), x + i * 0.029, 0.013, 0.09, { r: 0.003 }); x += 0.18; } else if (t < 0.7) { k.add(lathe([[0, 0], [0.035, 0], [0.055, 0.06], [0.035, 0.12], [0.02, 0.14], [0.026, 0.16], [0, 0.16]], 14), r() < 0.5 ? P.celadon : P.blueGlaze, x + 0.04, 0.013, 0.1); x += 0.17; } else { k.on(0.12, 0.16, 0.015, P.wood, x + 0.05, 0.013, 0.09, { rx: -0.15 }); k.on(0.095, 0.135, 0.004, P.paper, x + 0.05, 0.026, 0.1, { rx: -0.15 }); x += 0.18; } } return k; }
 export const umbrellaStand = () => { const k = new Kit(); k.add(lathe([[0, 0], [0.12, 0], [0.125, 0.02], [0.11, 0.25], [0.125, 0.46], [0.13, 0.48], [0.115, 0.48], [0.1, 0.02], [0, 0.015]], 18), P.blueGlaze); [[0.04, 0.02, 0.12, 0xb02a26], [-0.05, -0.02, -0.16, 0x2b3f5c]].forEach(([x, z, t, c]) => { k.add(tube([[x, 0.05, z], [x + t * 0.55, 0.62, z]], q => 0.018 + q * 0.014, 7), mt(c, 0.7, { d: CLOTH })); k.add(tube([[x + t * 0.55, 0.62, z], [x + t * 0.78, 0.84, z], [x + t * 0.78 + 0.03, 0.9, z], [x + t * 0.78 + 0.07, 0.86, z]], 0.01, 6, { curve: true }), P.wood); }); return k; };
 export const shoes = (c = 0x3a2a20, slip = false) => { const k = new Kit(), m = mt(c, 0.4); for (const s of [-1, 1]) { k.add(soft(0.085, 0.022, 0.25, 0.01, 2), P.rubber, s * 0.06, 0.012, 0); k.add(soft(0.08, slip ? 0.045 : 0.06, slip ? 0.13 : 0.15, 0.026, 3), m, s * 0.06, 0.045, 0.05); if (!slip) { k.add(soft(0.075, 0.08, 0.11, 0.03, 3), m, s * 0.06, 0.055, -0.065); k.add(ball(0.024, 8, 5), P.dark, s * 0.06, 0.092, -0.06, { sy: 0.3 }); } } return k; };
 export function radio() { const k = new Kit(); k.add(soft(0.34, 0.2, 0.13, 0.03, 3), P.wood, 0, 0.11, 0); k.box(0.15, 0.13, 0.006, mt(0xd7c39a, 0.95, { d: WEAVE }), -0.07, 0.115, 0.066); k.box(0.11, 0.05, 0.006, mt(0xfff0c8, 0.4, { e: 0.5 }), 0.09, 0.14, 0.066); for (const s of [0, 1]) k.add(cyl(0.017, 0.015, 0.014, 12), P.brass, 0.06 + s * 0.06, 0.07, 0.066, { rx: HP }); k.add(tube([[0.14, 0.2, -0.03], [0.24, 0.48, -0.03]], 0.003, 4), P.metal); return k; }
-export function telephone(c = 0xb3261e) { const k = new Kit(), m = mt(c, 0.18); k.add(slab([[-0.09, 0], [0.1, 0], [0.09, 0.05], [0.02, 0.1], [-0.07, 0.11], [-0.09, 0.06]], 0.19, 0.012), m, 0, 0, 0, { ry: -HP }); k.add(lathe([[0.062, 0], [0.055, 0.008], [0, 0.008]], 20), P.ivory, 0, 0.068, 0.045, { rx: 0.72 }); for (let i = 0; i < 10; i++) { const a = 0.6 + i * 0.5; k.add(cyl(0.008, 0.008, 0.002, 8, 0), P.dark, Math.sin(a) * 0.042, 0.075 + Math.cos(a) * 0.042 * 0.75, 0.052 - Math.cos(a) * 0.042 * 0.62, { rx: 0.72 }); } k.add(tube([[-0.11, 0.125, -0.05], [-0.09, 0.155, -0.05], [0.09, 0.155, -0.05], [0.11, 0.125, -0.05]], 0.016, 8, { curve: true }), m); for (const s of [-1, 1]) k.add(ball(0.03, 10, 7), m, s * 0.11, 0.128, -0.05, { sy: 0.75 }); return k; }
+export function router() {   // 無線分享器：白盒子、四根天線、一排小綠燈
+  const k = new Kit(), m = mt(0xf6f7f7, 0.35); k.add(soft(0.26, 0.045, 0.16, 0.018, 2), m, 0, 0.024, 0); for (let i = 0; i < 4; i++) k.add(tube([[-0.11 + i * 0.073, 0.03, -0.075], [-0.12 + i * 0.08, 0.22, -0.09]], 0.008, 6), P.dark); for (let i = 0; i < 5; i++) k.box(0.01, 0.004, 0.004, mt(0x4ade80, 0.4, { e: 1.2 }), -0.05 + i * 0.024, 0.03, 0.081, { r: 0.001 }); return k;
+}
 export function photoStand(c = P.brass, rect = null) { const k = new Kit(); k.box(0.14, 0.18, 0.012, c, 0, 0.092, 0, { rx: -0.2 }); if (rect) k.pic(0.115, 0.155, rect, 0, 0.0935, 0.0068, 0, { rx: -0.2 }); else k.box(0.115, 0.155, 0.004, P.paper, 0, 0.093, 0.006, { rx: -0.2 }); return k; }
 export function vaseKit(c = 0x3b6fb0, fc = 0xe0507a, s = 1, kind = 0) {   // 插了花的花瓶，原點在瓶底
   const k = new Kit(), r = seeded((c ^ fc) & 1023), body = mt(c, 0.16); k.add(lathe(kind ? [[0, 0], [0.05, 0], [0.085, 0.07], [0.08, 0.13], [0.035, 0.19], [0.03, 0.22], [0.045, 0.245], [0.035, 0.243], [0.022, 0.2], [0, 0.18]] : [[0, 0], [0.045, 0], [0.05, 0.01], [0.075, 0.14], [0.062, 0.2], [0.032, 0.23], [0.042, 0.26], [0.032, 0.258], [0.022, 0.23], [0, 0.2]], 18), body, 0, 0, 0, { s }); for (const y of [0.03, 0.17]) k.add(lathe([[0.05 + (y > 0.1 ? 0.0215 : 0.0045), y], [0.05 + (y > 0.1 ? 0.0235 : 0.0085), y + 0.005], [0.05 + (y > 0.1 ? 0.0205 : 0.0075), y + 0.01]], 18), kind ? body : P.white, 0, 0, 0, { s });
