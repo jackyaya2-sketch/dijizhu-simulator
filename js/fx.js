@@ -144,9 +144,9 @@ void main() {
 
 // ---------- 光暈：燈籠、燭燈、電視旁邊柔柔的亮光。一次畫完 ----------
 const glows = [];
-// room＝跟著哪間房的燈（-1 一直亮、-2 跟著電視、-3 只有晚上亮）；flat＝貼在牆上／地上的光斑，給法線方向
+// room＝跟著哪間房的燈（-1 一直亮、-2 跟著電視、-3 只有晚上亮、-4 只有主人睡著才亮、-5 主人睡著就暗下來）；flat＝貼在牆上／地上的光斑，給法線方向
 export function glow(x, y, z, size, color, k = 0.5, { room = -1, normal = null, sy = 1, wave = 0 } = {}) { glows.push({ x, y, z, size, color: new THREE.Color(color), k, room, normal, sy, wave }); }
-export const glowCtl = { uTv: { value: 0 } };
+export const glowCtl = { uTv: { value: 0 }, uNap: { value: 0 }, uShut: { value: 0 } };   // uNap＝主人睡得多熟（0~1）；uShut＝陽光束收掉多少
 export function buildGlows() {
   const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), n = glows.length;
   g.index = q.index; g.setAttribute('position', q.attributes.position);
@@ -158,11 +158,11 @@ export function buildGlows() {
   g.setAttribute('aP', new THREE.InstancedBufferAttribute(P, 4)); g.setAttribute('aC', new THREE.InstancedBufferAttribute(C, 4)); g.setAttribute('aD', new THREE.InstancedBufferAttribute(D, 4)); g.setAttribute('aF', new THREE.InstancedBufferAttribute(F, 2));
   g.instanceCount = n;
   const m = new THREE.ShaderMaterial({
-    uniforms: { uSelf: G.uSelf, uTime: G.uTime, uTv: glowCtl.uTv, uNight: SKY.uNight, uDim: G.uDim }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `attribute vec4 aP, aC, aD; attribute vec2 aF; uniform float uTime, uTv, uNight; ${selfDecl} varying vec2 vU; varying vec3 vC;
+    uniforms: { uSelf: G.uSelf, uTime: G.uTime, uTv: glowCtl.uTv, uNap: glowCtl.uNap, uNight: SKY.uNight, uDim: G.uDim }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: `attribute vec4 aP, aC, aD; attribute vec2 aF; uniform float uTime, uTv, uNap, uNight; ${selfDecl} varying vec2 vU; varying vec3 vC;
 void main() {
   vU = position.xy * 2.0; float k = aC.w; int r = int(floor(aD.w + 0.5));
-  if (r >= 0) k *= uSelf[r]; else if (r == -2) k *= uTv * (0.85 + 0.15 * sin(uTime * 7.0) * sin(uTime * 3.1)); else if (r == -3) k *= uNight;
+  if (r >= 0) k *= uSelf[r]; else if (r == -2) k *= uTv * (0.85 + 0.15 * sin(uTime * 7.0) * sin(uTime * 3.1)); else if (r == -3) k *= uNight; else if (r == -4) k *= uNap; else if (r == -5) k *= 1.0 - 0.72 * uNap;
   k *= 1.0 + aF.y * (0.12 * sin(uTime * 9.0 + aP.x * 5.0) + 0.08 * sin(uTime * 23.0 + aP.z * 7.0)); k *= mix(0.62, 1.0, uNight);
   vC = aC.rgb * k; vec4 p;
   if (dot(aD.xyz, aD.xyz) > 0.1) { vec3 n = aD.xyz, u = normalize(abs(n.y) > 0.5 ? vec3(1, 0, 0) : cross(vec3(0, 1, 0), n)), v = cross(n, u); p = viewMatrix * vec4(aP.xyz + (u * position.x + v * position.y * aF.x) * aP.w, 1.0); }
@@ -200,7 +200,7 @@ void main() { float r = length(vU) + (n(vU * 2.6 + 4.0) - 0.5) * 0.45; float a =
 // ---------- 陽光從窗戶斜斜照進來的光束 ----------
 export function shaftMat() {
   const m = new THREE.ShaderMaterial({
-    uniforms: { uNight: SKY.uNight, uDim: G.uDim, uTime: G.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    uniforms: { uNight: glowCtl.uShut, uDim: G.uDim, uTime: G.uTime }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
     vertexShader: 'attribute float aK; varying vec2 vU; varying float vK; varying float vD; void main() { vU = uv; vK = aK; vec4 p = modelViewMatrix * vec4(position, 1.0); vD = -p.z; gl_Position = projectionMatrix * p; }',
     fragmentShader: 'varying vec2 vU; varying float vK, vD; uniform float uNight, uDim, uTime; void main() { float e = smoothstep(0.0, 0.12, vU.x) * smoothstep(1.0, 0.88, vU.x) * (0.75 + 0.25 * sin(vU.x * 38.0)); float f = (1.0 - vU.y) * smoothstep(0.0, 0.05, vU.y); float a = e * f * vK * smoothstep(0.6, 2.4, vD); vec3 c = mix(vec3(1.0, 0.88, 0.64) * 0.15, vec3(0.45, 0.6, 1.0) * 0.07, uNight); gl_FragColor = vec4(c * a * uDim, 1.0); }' });
   m.userData = { shared: true };

@@ -51,7 +51,7 @@ export const SFX = {
   clatter: () => { beep(180, 0.08, 'square', 0.045, 95); later(65, () => beep(140, 0.1, 'triangle', 0.035, 80)); },
   ward: () => { beep(520, 0.26, 'sine', 0.06, 780); later(110, () => beep(780, 0.32, 'triangle', 0.05, 1040)); },
   manifest: () => { beep(130, 0.36, 'sawtooth', 0.08, 48); later(80, () => beep(210, 0.24, 'square', 0.05, 90)); },
-  punch: () => beep(150, 0.1, 'triangle', 0.075, 58),
+  punch: () => { beep(240, 0.16, 'sawtooth', 0.045, 760); later(90, () => beep(150, 0.12, 'triangle', 0.085, 52)); },
   hit: () => beep(115, 0.14, 'sawtooth', 0.08, 45),
   infuse: () => { beep(740, 0.16, 'sine', 0.06, 1180); later(90, () => beep(1180, 0.2, 'triangle', 0.05, 1480)); },
   drum: () => { beep(68, 0.42, 'sawtooth', 0.11, 32); later(180, () => beep(55, 0.45, 'square', 0.08, 28)); },
@@ -70,6 +70,17 @@ export const SFX = {
   hiss: () => beep(2400, 0.22, 'sawtooth', 0.02, 1500),
   vacuum: () => { beep(110, 0.9, 'sawtooth', 0.05, 190); beep(330, 0.9, 'triangle', 0.03, 420); },
   tv: () => beep(900, 0.08, 'square', 0.03, 300),
+  // 主人睡著後，黑暗中偶爾傳來的聲音：木頭嘎吱、遠處的低鳴、滴水
+  splash: () => { beep(700, 0.16, 'sawtooth', 0.022, 240); later(70, () => beep(950, 0.22, 'triangle', 0.03, 300)); later(170, () => beep(420, 0.2, 'sine', 0.03, 900)); },
+  scratch: () => beep(1900 + Math.random() * 900, 0.07, 'sawtooth', 0.022, 700),
+  growl: () => { beep(150, 0.9, 'sawtooth', 0.03, 230); },
+  // 惡靈現形：低沉的轟鳴，加上往上竄的尖叫
+  dread: () => { beep(58, 1.8, 'sawtooth', 0.11, 34); beep(233, 1.1, 'sawtooth', 0.035, 247); beep(311, 1.1, 'square', 0.02, 294); later(120, () => beep(500, 0.9, 'sawtooth', 0.045, 1750)); later(560, () => beep(1700, 0.8, 'sawtooth', 0.03, 260)); },
+  shriek: () => { beep(1500, 0.9, 'sawtooth', 0.045, 160); later(60, () => beep(980, 0.9, 'square', 0.02, 90)); },
+  smash: () => { beep(95, 0.24, 'square', 0.1, 36); beep(480, 0.09, 'sawtooth', 0.06, 90); },
+  creak: () => { beep(190, 0.5, 'sawtooth', 0.016, 128); later(420, () => beep(150, 0.7, 'sawtooth', 0.014, 230)); },
+  moan: () => { beep(82, 2.6, 'sine', 0.05, 61); later(300, () => beep(123, 2.2, 'triangle', 0.018, 98)); },
+  drip: () => { beep(1480, 0.07, 'sine', 0.035, 760); later(900, () => beep(1320, 0.07, 'sine', 0.025, 700)); },
   flush: () => { beep(900, 0.9, 'sawtooth', 0.03, 180); later(250, () => beep(300, 1.1, 'triangle', 0.035, 90)); },
   // 鋼琴：每次彈下一小句，四句輪流
   piano: () => {
@@ -105,7 +116,7 @@ export const state = {
   haunt: 8,               // 鬧鬼：到 100 主人搬家
   merit: 0, rank: 0,      // 功德：累積升位階
 
-  dayIdx: 0, minutes: 8 * 60 + 10, dayCount: 1, isNight: false,
+  dayIdx: 0, minutes: 8 * 60 + 10, dayCount: 1, isNight: false, bedtime: false,   // bedtime：主人睡著了，全屋關燈
   owner: { status: 'awake', home: true },
 
   phasing: false, sprinting: false,

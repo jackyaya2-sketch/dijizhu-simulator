@@ -1,14 +1,15 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
 import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, addMerit, ownerSees, hooks } from './core.js';
 import {
-  scene, camera, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
-  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt, rocker, fishTank,
+  scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
+  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt, rocker, fishTank, sparks,
 } from './world.js';
 import { buildGuardian } from './guardian.js';
+import { buildFist } from './acts.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
-  talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, owner,
-  punchShout, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter,
+  talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, catPrey, owner, ownerAt,
+  punchShout, onScreen, chestOf, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter,
 } from './visitors.js';
 import { openDream, readMemento, askStove } from './lore.js';
 import * as donate from './donate.js';   // 整包拿：剛更新時手機可能還留著舊的 donate.js，指名要新功能會讓整個遊戲打不開
@@ -17,6 +18,12 @@ import { T, show } from './i18n.js';
 const $ = id => document.getElementById(id);
 const avatar = buildGuardian();
 scene.add(avatar.group);
+const fist = buildFist();   // 揮拳時轟出去的金色大拳頭
+scene.add(fist.group);
+fist.onLand = (p, hit) => {
+  sparks.burst(p.x, p.y, p.z, { n: hit ? 34 : 12, r: hit ? 1.5 : 0.8, up: 0.35, color: hit ? 0xffc23a : 0xffe2a0, size: hit ? 0.17 : 0.1, dur: 0.55 });
+  if (hit) { SFX.smash(); state.shakeTime = Math.max(state.shakeTime, 0.26); }
+};
 
 // ---------- 輸入 ----------
 const moveVec = { x: 0, y: 0 };
@@ -287,6 +294,7 @@ function tapPick(cx, cy) {
 function toggleHide(e) {
   if (state.hiding) { state.hiding = null; SFX.door(); lastKey = ''; return; }
   if (state.tao.watched) { SFX.bad(); toast('他正看著你，現在躲不了'); return; }
+  if (e.name === '浴缸裡' && ownerAt('bath')) { SFX.bad(); toast('🛁 主人正在裡面洗澡！'); return; }
   if (held) dropHeld(true);
   state.phasing = false;
   state.hiding = e;
@@ -342,7 +350,7 @@ function renderButtons() {
     name = t.name; cls = 'ready';
     if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = '活人會看到它浮在空中'; }
     else if (t.kind === 'switch') { ic = '💡'; tx = lightOn(t.room) ? '關燈 5' : '開燈 5'; hint = '燈自己開關，會嚇到房間裡的活人'; }
-    else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? '關掉一下下' : '開電視'; hint = '花 5 神力，5 秒後會自己打開嚇人'; }
+    else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? (state.bedtime ? '關電視' : '關掉一下下') : '開電視'; hint = state.bedtime ? '主人睡了，電視不會自己打開' : '花 5 神力，5 秒後會自己打開嚇人'; }
     else if (t.kind === 'offer') { ic = '🪙'; tx = '投錢'; hint = '贊助開發者，想說的話會在電視播出'; }
     else if (t.kind === 'board') { ic = '📋'; tx = '看說明'; hint = '賽錢箱的留言怎麼上電視'; }
     else if (t.kind === 'seat') {
@@ -365,6 +373,7 @@ function renderButtons() {
     else if (t.kind === 'hide') { ic = '🫥'; tx = '躲進去'; hint = '道士來的時候可以躲在這裡'; }
     else if (t.kind === 'memento') { ic = '✨'; tx = '查看'; hint = '很久以前的舊物'; }
     else if (t.kind === 'stove') { ic = '🔥'; tx = T`請教 ${state.lore.stoveLeft}`; hint = '今天的功過，還有屋裡有幾位不是人'; }
+    else if (t.kind === 'cat' && catPrey()) { ic = '🐾'; tx = '派橘子上'; hint = '沙發上睡著醉漢，牠早就看不順眼了'; }
     else if (t.kind === 'cat') { ic = '🐾'; tx = T`摸貓 ${state.catLeft}`; hint = '牠盯著誰看，誰就不是活人'; }
     else if (t.kind === 'altar') {
       if (state.worshipReady) { ic = '🍗'; tx = '享用供品'; }
@@ -440,7 +449,7 @@ function primary() {
     SFX.light(on);
     onLight(t.room, on);
   } else if (t.kind === 'tv') {
-    if (state.tvOn && !spendMana(5)) return;   // 關掉要神力，因為等一下它自己打開會嚇到人
+    if (state.tvOn && !state.bedtime && !spendMana(5)) return;   // 關掉要神力，因為等一下它自己打開會嚇到人
     setTV(!state.tvOn);
     if (state.tvOn) onTV(); else state.tvBackT = 5;
   } else if (t.kind === 'offer') {
@@ -534,7 +543,7 @@ function second() {
 }
 function punch() {
   if (dialog.active || state.punchCd > 0 || state.hiding) return;
-  state.punchCd = 0.45; state.punchAnimT = 1;
+  state.punchCd = 0.45; state.punchAnimT = 1; state.shakeTime = Math.max(state.shakeTime, 0.08);
   SFX.punch();
   punchShout();
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
@@ -544,7 +553,9 @@ function punch() {
     const dx = v.mesh.position.x - player.x, dz = v.mesh.position.z - player.z, d = Math.hypot(dx, dz);
     if (d < bd && (dx * fx + dz * fz) / Math.max(0.01, d) > 0.3) { bd = d; best = v; }
   }
-  if (best) { state.shakeTime = 0.12; punchTarget(best); }
+  const tx = best ? best.mesh.position.x : player.x + fx * 2.3, tz = best ? best.mesh.position.z : player.z + fz * 2.3;
+  fist.fire(player.x + fx * 0.25, 0.62, player.z + fz * 0.25, player.yaw, tx, best ? 1.0 : 0.95, tz, best);
+  if (best) punchTarget(best);
 }
 function manifest() {
   if (dialog.active || state.manifestTimer > 0 || state.hiding) return;
@@ -647,12 +658,13 @@ export function updatePlayer(dt, t) {
   if (state.weakTimer > 0) state.weakTimer = Math.max(0, state.weakTimer - dt);
   if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - dt);
   if (state.punchCd > 0) state.punchCd -= dt;
-  if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 4.5);
+  if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 1.9);
+  fist.update(dt);
   if (state.bowAnimT > 0) state.bowAnimT = Math.max(0, state.bowAnimT - dt * 1.4);
 
   // 靈騷：電視關掉 5 秒後自己打開
   state.tvOddT = Math.max(0, state.tvOddT - dt);
-  if (!state.tvOn && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
+  if (!state.tvOn && !state.bedtime && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
 
   const chasing = state.visitors.find(v => v.aggro > 0);
   if (state.weakTimer > 0) setStatusBar(T`💚 療癒中（剩 ${Math.ceil(state.weakTimer)} 秒）`);
@@ -693,9 +705,18 @@ export function updatePlayer(dt, t) {
   // 右手拿碗或雞腿，舉在身體旁邊，從背後也看得到；左手出拳
   const R = avatar.armR.rotation, L = avatar.armL.rotation, cheer = rankT > 0 && rankT < 1.7 ? Math.min(1, (1.7 - rankT) * 4, rankT * 4) : 0;
   R.set(held ? -1.3 : st ? -0.9 : -0.8 + slump * 0.35 + swing * 0.25 - bow * 0.3, 0, held || st ? 0.12 : -0.95 + slump * 0.45); R.x -= cheer * 1.5;
-  L.set(state.punchAnimT > 0 ? -Math.sin(state.punchAnimT * Math.PI) * 1.8 : held ? -1.3 : st ? -0.9 : giggle ? -1.5 : -swing, 0, held || st ? -0.12 : giggle ? -0.5 : 0.16 - slump * 0.1); L.z += cheer * 2.3;
+  L.set(held ? -1.3 : st ? -0.9 : giggle ? -1.5 : -swing, 0, held || st ? -0.12 : giggle ? -0.5 : 0.16 - slump * 0.1); L.z += cheer * 2.3;
+  // 揮拳：先往後扭身蓄力，再整個人往前撲出去，手臂變大
+  const pt = state.punchAnimT > 0 ? 1 - state.punchAnimT : 1, ramp = (a, b) => { const k = clamp((pt - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+  const wind = pt < 1 ? ramp(0, 0.12) * (1 - ramp(0.12, 0.24)) : 0, jab = pt < 1 ? ramp(0.13, 0.25) * (1 - ramp(0.55, 1)) : 0;
+  avatar.body.rotation.y = wind * 0.85 - jab * 0.75; lunge = st ? 0 : jab * 0.42 - wind * 0.2; avatar.armL.scale.setScalar(1 + jab * 1.1);
+  if (pt < 1) {
+    L.set(wind * 1.5 - jab * 1.75, 0, 0.16 + wind * 0.9 + jab * 0.25); R.x += jab * 1.3; R.z -= jab * 0.35;
+    if (!st) { avatar.body.rotation.x += jab * 0.42 - wind * 0.3; avatar.group.position.y += jab * 0.16 - wind * 0.04; }
+    swingLeg = jab * 0.9;
+  } else swingLeg = 0;
   avatar.item.quaternion.copy(avatar.armR.quaternion).invert();
-  const fold = st && !st.lie ? -1.35 : 0; avatar.footL.rotation.x = fold - swing * 1.35; avatar.footR.rotation.x = fold + swing * 1.35;
+  const fold = st && !st.lie ? -1.35 : 0; avatar.footL.rotation.x = fold - swing * 1.35 + swingLeg * 0.7; avatar.footR.rotation.x = fold + swing * 1.35 - swingLeg;
   avatar.torso.scale.y = 1 + br * 0.008; avatar.head.position.y = avatar.base.head + br * 0.008 - slump * 0.02; avatar.head.rotation.z = walk ? step * 0.05 : Math.sin(t * 0.9) * 0.04;
   avatar.head.rotation.x = st?.lie ? 0 : clamp(-player.pitch * 0.35, -0.2, 0.2) + bow * 0.45 + slump * 0.3 + (giggle ? 0.16 : 0);
   avatar.head.scale.setScalar(1.42 * (1 + flashK * 0.06)); au.uTint.value.setScalar(1 + flashK * 1.6);
@@ -720,9 +741,22 @@ export function updatePlayer(dt, t) {
   setRoom(roomName(player.x, player.z));
 }
 
+let lunge = 0, swingLeg = 0;   // 揮拳時往前撲多遠、腿跨多開
 let rankT = 0, merryT = 0, slump = 0, lastMerit = state.merit, faceK = 0;
 let camDistNow = 2.9, camLast = performance.now();
 const sight = Array.from({ length: 5 }, () => new THREE.Vector3());
+// 對準某個人的時候，「？？？」說明框貼在他身上（胸口的問號底下）；對準東西時回到畫面中央
+const pill = $('aim-pill');
+let pillOn = false;
+function placePill() {
+  const v = target?.kind === 'visitor' && !held && !state.hiding && !state.sitting ? target.visitor : null;
+  camera.updateMatrixWorld();
+  const at = v && onScreen(v, chestOf(v), 0.98);
+  if (at) {
+    pill.style.left = `${clamp(at.x, 90, view.w - 90).toFixed(1)}px`; pill.style.top = `${clamp(at.y + 24, 60, view.h - 90).toFixed(1)}px`; pill.style.bottom = 'auto';
+    pillOn = true;
+  } else if (pillOn) { pill.style.left = pill.style.top = pill.style.bottom = ''; pillOn = false; }
+}
 export function updateCamera() {
   const now = performance.now(), dt = Math.min(0.1, (now - camLast) / 1000);
   camLast = now;
@@ -743,8 +777,8 @@ export function updateCamera() {
   const camH = clamp(player.y + 1.25 - player.pitch * 1.3, 0.7, maxH);
   // 坐著時身體朝椅子的方向，鏡頭照樣可以轉；躺著時腳在床尾
   const st = state.sitting?.seat, off = st?.lie ? 0.5 : 0;
-  avatar.group.position.x = player.x + (st ? Math.sin(st.yaw) * off : 0);
-  avatar.group.position.z = player.z + (st ? Math.cos(st.yaw) * off : 0);
+  avatar.group.position.x = player.x + (st ? Math.sin(st.yaw) * off : -Math.sin(player.yaw) * lunge);
+  avatar.group.position.z = player.z + (st ? Math.cos(st.yaw) * off : -Math.cos(player.yaw) * lunge);
   avatar.group.rotation.y = st ? st.yaw : player.yaw;
   avatar.mat.uniforms.uAlpha.value = clamp((camDist - 0.45) / 0.75, 0.1, 1);   // 鏡頭貼近時自己變淡，不擋視線
   camera.position.set(player.x + bx * camDist + sx, camH + sy, player.z + bz * camDist);
@@ -756,6 +790,7 @@ export function updateCamera() {
   sight[3].set(player.x - bz * 0.4, 0.7, player.z + bx * 0.4);
   sight[4].set(player.x, camH, player.z);
   fadeOccluders(camera.position, sight, dt);
+  placePill();
 }
 
 hooks.release = p => { if (held === p) dropHeld(true); };

@@ -14,6 +14,8 @@ export const G = {
   uRects: { value: Array.from({ length: RECT_MAX }, v4) },
   uRectRoom: { value: new Float32Array(RECT_MAX).fill(12) },
   uLampCol: { value: new THREE.Color(1, 0.92, 0.79) }, uDayCol: { value: new THREE.Color(1, 0.97, 0.9) }, uSunCol: { value: new THREE.Color(1, 0.9, 0.7) }, uAmbCol: { value: new THREE.Color(0.3, 0.3, 0.32) },
+  uInDay: { value: new THREE.Color(1, 0.97, 0.9) }, uInSun: { value: new THREE.Color(1, 0.9, 0.7) }, uInAmb: { value: new THREE.Color(0.3, 0.3, 0.32) },   // 屋子裡面的光：主人睡著時換成紫色
+  uShrine: { value: new THREE.Vector4(-9.45, 1.55, -6.6, 0) },      // 神明桌的紅光：位置、現在多亮
   uFogCol: { value: new THREE.Color(0.8, 0.85, 0.9) }, uFogDen: { value: 0.004 },
   uLmA: { value: one(110, 0, 0, 255) }, uLmB: { value: one(60, 150, 0, 255) },          // 還沒載入前先給平均亮度
   uPrA: { value: one(110, 0, 0, 0) }, uPrB: { value: one(70, 170, 0, 255) }, uPrBox: { value: new THREE.Vector4(-41, -22.4, 1 / 62, 1 / 46.6) },
@@ -123,7 +125,7 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * wp;
 }`;
 const FRAG = `
-uniform vec3 uLampCol, uDayCol, uSunCol, uAmbCol, uFogCol; uniform float uFogDen, uAlpha; uniform vec3 uTint;
+uniform vec3 uLampCol, uDayCol, uSunCol, uAmbCol, uInDay, uInSun, uInAmb, uFogCol; uniform vec4 uShrine; uniform float uFogDen, uAlpha; uniform vec3 uTint;
 uniform sampler2D uDetail; uniform samplerCube uEnv;
 centroid varying vec3 vCol; centroid varying vec4 vMat; varying vec2 vUv2; centroid varying vec3 vN; varying vec3 vW; centroid varying vec4 vE;
 #ifdef LMAP
@@ -209,7 +211,13 @@ void main() {
       lamp *= 0.72 + 0.34 * N.y + 0.1 * N.z; day *= 0.8 + 0.2 * N.y + 0.16 * N.x - 0.1 * N.z; amb *= 0.86 + 0.14 * N.y;
     #endif
   #endif
-  vec3 E = uLampCol * lamp + mix(uDayCol, uSunCol, smoothstep(0.7, 2.2, day)) * day + uAmbCol * amb;
+  float inside = step(abs(vW.x + 10.125), 23.37) * step(abs(vW.z - 3.75), 12.74) * step(vW.y, 3.5);   // 外牆中心線以內＝屋子裡
+  vec3 E = uLampCol * lamp + mix(mix(uDayCol, uInDay, inside), mix(uSunCol, uInSun, inside), smoothstep(0.7, 2.2, day)) * day + mix(uAmbCol, uInAmb, inside) * amb;
+  if (uShrine.w > 0.0) {   // 紅光只照得到客廳這一側，不會穿過後面的牆
+    vec3 toL = uShrine.xyz - vW; float d2 = dot(toL, toL), far = 1.0 - smoothstep(16.0, 170.0, d2);
+    float red = uShrine.w * far * (0.3 + 0.7 * max(0.0, dot(N, toL) / sqrt(d2 + 0.01))) / (0.5 + 0.16 * d2) * inside * step(-10.7, vW.x);
+    E = E * vec3(1.0, 1.0 - 0.8 * min(1.0, red), 1.0 - 0.85 * min(1.0, red * 1.4)) + vec3(0.92, 0.02, 0.012) * red;   // 靠近神明桌，紫色讓位給紅色
+  }
   E *= vE.w;
   vec3 col = alb * (1.0 - metal) * E;
   #ifdef SKIN

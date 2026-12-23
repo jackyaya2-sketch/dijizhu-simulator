@@ -6,13 +6,13 @@ import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18
 const $ = id => document.getElementById(id);
 
 // ---------- 提示與閃光 ----------
-export function toast(msg) {
+export function toast(msg, stay = 0) {
   const box = $('toast-box');
   while (box.children.length >= 3) box.firstChild.remove();
   const d = document.createElement('div');
   d.className = 'toast'; show(d, msg);
   box.appendChild(d);
-  const ms = Math.max(3200, d.textContent.length * 55);   // 句子長（英文）就多留一點時間
+  const ms = stay || Math.max(3200, d.textContent.length * 55);   // 句子長（英文）就多留一點時間；stay＝指定停多久
   d.style.animationDuration = `${ms}ms`;
   setTimeout(() => d.remove(), ms);
 }
@@ -25,8 +25,8 @@ export function flash(color = 'rgba(255,230,150,0.45)') {
 // ---------- 揭曉大字：「啊！他是活人！」 ----------
 const bannerQueue = [];
 let bannerBusy = false;
-export function banner(text, tone = 'neutral', sub = '') {
-  bannerQueue.push({ text, tone, sub });
+export function banner(text, tone = 'neutral', sub = '', wait = 0) {   // wait＝晚幾毫秒才出來，而且不要黑底
+  bannerQueue.push({ text, tone, sub, wait });
   if (!bannerBusy) nextBanner();
 }
 function nextBanner() {
@@ -34,9 +34,13 @@ function nextBanner() {
   const el = $('banner');
   if (!b) { bannerBusy = false; return; }
   bannerBusy = true;
+  if (b.wait) { setTimeout(() => showBanner(el, b), b.wait); return; }
+  showBanner(el, b);
+}
+function showBanner(el, b) {
   show($('banner-main'), b.text);
   show($('banner-sub'), b.sub);
-  el.className = `show ${b.tone}`;
+  el.className = `show ${b.tone}${b.wait ? ' clear' : ''}`;
   if (b.tone === 'bad') SFX.drum(); else SFX.reveal();
   const ms = Math.max(2100, el.textContent.length * 48);   // 英文字數多，停久一點才看得完
   setTimeout(() => { el.className = ''; setTimeout(nextBanner, 260); }, ms);
@@ -103,8 +107,9 @@ export function renderQuests() {
   el.innerHTML = '';
   for (const q of state.quests) {
     const d = document.createElement('div');
-    d.className = 'quest';
-    show(d, q.text);
+    d.className = q.done ? 'quest done' : 'quest';
+    if (q.done) { const b = document.createElement('b'), t = document.createElement('span'); show(b, '✅ 任務完成！'); show(t, q.text); d.append(b, t); }
+    else show(d, q.text);
     el.appendChild(d);
   }
 }

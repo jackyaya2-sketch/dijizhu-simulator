@@ -178,18 +178,23 @@ ROOMS.forEach((r, i) => {
 // 白天和晚上的光：day 天光、sun 陽光（月光）、amb 四周的微光、lamp 燈的亮度
 const DAY = { day: [0.72, 0.73, 0.72], sun: [0.8, 0.72, 0.56], amb: [0.235, 0.232, 0.225], fog: [0.81, 0.9, 0.95], lamp: 0.3, out: 0.12 };
 const NIGHT = { day: [0.1, 0.1, 0.32], sun: [0.2, 0.22, 0.6], amb: [0.08, 0.075, 0.17], fog: [0.09, 0.09, 0.24], lamp: 0.6, out: 1 };
+const NAP = { day: [0.085, 0.03, 0.29], sun: [0.17, 0.08, 0.52], amb: [0.062, 0.025, 0.15], fog: [0.05, 0.018, 0.12] };   // 主人睡著、全屋關燈：整間屋子只剩紫色
 const LAMP_DAY = [1, 0.95, 0.86], LAMP_NIGHT = [1, 0.85, 0.58];   // 燈光的顏色：白天淡、晚上暖
-let nightK = 0, nightTo = 0, haze = 0;
+let nightK = 0, nightTo = 0, haze = 0, napK = 0, napTo = 0;
 const mixTo = (c, a, b, k) => c.setRGB(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
 function applySky() {
   const k = nightK, dusk = Math.sin(k * Math.PI) * 0.5;
   mixTo(G.uDayCol.value, DAY.day, NIGHT.day, k); mixTo(G.uSunCol.value, DAY.sun, NIGHT.sun, k); mixTo(G.uAmbCol.value, DAY.amb, NIGHT.amb, k); mixTo(G.uLampCol.value, LAMP_DAY, LAMP_NIGHT, k); mixTo(G.uFogCol.value, DAY.fog, NIGHT.fog, k);
   G.uDayCol.value.r *= 1 + dusk * 0.5; G.uDayCol.value.b *= 1 - dusk * 0.5; G.uSunCol.value.b *= 1 - dusk;   // 天黑前後有一點夕陽色
+  // 屋裡的光：主人睡著時換成紫色。白天睡（夜貓族）等於拉上窗簾，還是透一點光
+  const n = napK * napK * (3 - 2 * napK), nd = n * (0.86 + 0.14 * k);
+  G.uInDay.value.copy(G.uDayCol.value).lerp(NAPC.day, nd); G.uInSun.value.copy(G.uSunCol.value).lerp(NAPC.sun, nd); G.uInAmb.value.copy(G.uAmbCol.value).lerp(NAPC.amb, nd); G.uFogCol.value.lerp(NAPC.fog, n * k);
+  glowCtl.uNap.value = n; glowCtl.uShut.value = Math.max(k, n);
   G.uFogCol.value.lerp(HAZE, haze); G.uFogDen.value = 0.006 + haze * 0.2;
   scene.fog.color.copy(G.uFogCol.value); scene.fog.density = G.uFogDen.value;
   SKY.uNight.value = k; SKY.uHaze.value = haze;
 }
-const HAZE = new THREE.Color(0.72, 0.69, 0.6);
+const HAZE = new THREE.Color(0.72, 0.69, 0.6), NAPC = Object.fromEntries(Object.entries(NAP).map(([n, c]) => [n, new THREE.Color(...c)]));
 // now：馬上切換；平常會花三秒慢慢變亮、變暗
 export function setDayNight(isNight, now = false) {
   nightTo = isNight ? 1 : 0;
@@ -612,6 +617,7 @@ export const pc = { mat: null };
   put(F.shrine(), -10.25, -6.6, EA, 0.75, 1.9);
   act('shrine', '神明桌', 2.3, hit(-10.25, 0.7, -6.6, 0.75, 1.4, 1.9));
   glow(-9.9, 1.45, -6.6, 2.4, 0xff5a2a, 0.34, { wave: 1 }); glow(-9.2, 0.02, -6.6, 2.6, 0xff5a2a, 0.16, { normal: [0, 1, 0], wave: 1 });
+  glow(-9.8, 1.5, -6.6, 4.6, 0xff1408, 0.26, { room: -4, wave: 0.8 });   // 主人睡著後，整間屋子只剩這一團紅光
   place(F.zafu(), POI.shrineSeat.x, POI.shrineSeat.z, 0, { tall: false });
   plant(B.monstera, 4.15, 1, 1.15);
   put(F.floorLamp(), 0.25, -2.95, 0, 0.3, 0.3, { tall: false });
@@ -795,7 +801,7 @@ let incense;
   altarGroup.add(new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.95, 1.15).translate(0, 0.475, 0), hitMat));
   scene.add(altarGroup);
   act('altar', '地基主矮桌', 2.4, altarGroup);
-  glow(x - 0.05, 0.75, z, 1.7, 0xff8a3a, 0.4, { wave: 1 }); glow(x - 0.75, 0.02, z, 2.2, 0xff8a3a, 0.2, { normal: [0, 1, 0], wave: 1 });
+  glow(x - 0.05, 0.75, z, 1.7, 0xff8a3a, 0.4, { room: -5, wave: 1 }); glow(x - 0.75, 0.02, z, 2.2, 0xff8a3a, 0.2, { room: -5, normal: [0, 1, 0], wave: 1 });
   // 香煙（地基主桌 + 神明廳）
   incense = new Puffs(36, 0xf2efe8);
   scene.add(incense.mesh);
@@ -1024,11 +1030,11 @@ function applyFlicker() {
   for (const id in roomLights) {
     const r = roomLights[id];
     const blink = flickers.some(f => (!f.id || f.id === id) && Math.floor(f.t * 5) % 2 === 0);
-    const off = blink || !r.on;
+    const off = blink ? r.on : !r.on;   // 已經關燈的房間反過來：黑暗中突然閃亮一下
     on[id] = off ? 0 : k;
     G.uSelf.value[r.i] = off ? 0 : 1;
     // 關著燈時要還看得到路，所以比閃燈那一瞬間亮一些；晚上本來就暗，壓少一點
-    if (off && id === here) level = r.on ? 0.3 : state.isNight ? 0.8 : 0.62;
+    if (off && id === here) level = r.on ? 0.3 : state.isNight || napTo ? 0.8 + 0.12 * napK : 0.62;
   }
   const open = OPEN.map(id => on[id]);
   ROOMS.forEach((r, i) => { if (OPEN_ROOMS.has(i)) G.uRooms.value[i].set(...open); else G.uRooms.value[i].set(on[r.id], 0, 0, 0); });
@@ -1051,6 +1057,23 @@ export function toggleLight(id) {
   drawSwitch(ROOMS[r.i]);
   applyFlicker();
   return r.on;
+}
+// 主人上床睡覺：全屋的燈一盞接一盞關掉，連電視也關；睡醒再全部打開。玩家中途自己去開某一盞也可以
+const lampQueue = [];
+let lampT = 0;
+export function setBedtime(asleep, quiet = false) {
+  napTo = asleep ? 1 : 0;
+  lampQueue.length = 0;
+  for (const id of ['kitchen', 'balcony', 'living', 'entry', 'bath', 'hall', 'study', 'guest', 'tea', 'storage', 'bedroom']) if (roomLights[id] && roomLights[id].on === asleep) lampQueue.push(id);
+  if (quiet) { while (lampQueue.length) toggleLight(lampQueue.shift()); napK = napTo; applySky(); }
+}
+function updateBedtime(dt) {
+  if (napK !== napTo) { napK = napTo > napK ? Math.min(napTo, napK + dt / 2.6) : Math.max(napTo, napK - dt / 1.6); applySky(); }
+  G.uShrine.value.w = napK * (1.75 + 0.22 * Math.sin(G.uTime.value * 7.3) * Math.sin(G.uTime.value * 2.1) + 0.12 * Math.sin(G.uTime.value * 17));   // 燭光一樣微微地晃
+  if (!lampQueue.length || (lampT -= dt) > 0) return;
+  lampT = 0.2;
+  const id = lampQueue.shift(), on = napTo === 0;
+  if (roomLights[id].on !== on) { toggleLight(id); if (insideHouse(player.x, player.z)) SFX.light(on); }
 }
 export function allLightsOn() { for (const id in roomLights) if (!roomLights[id].on) toggleLight(id); }
 
@@ -1151,6 +1174,7 @@ export function updateWorld(dt, t) {
   G.uTime.value = t;
   started = true;
   if (nightK !== nightTo) { nightK = nightTo > nightK ? Math.min(nightTo, nightK + dt / 3) : Math.max(nightTo, nightK - dt / 3); applySky(); }
+  updateBedtime(dt);
   updateDoors(dt);
   // 閃燈
   for (let i = flickers.length - 1; i >= 0; i--) {

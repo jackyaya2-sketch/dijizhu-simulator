@@ -470,7 +470,7 @@ function join(f, up) {
   const z = Math.acos((0.036 - f.armR.position.x) / Math.hypot(HAND[0], HAND[1])) - Math.atan2(-HAND[1], HAND[0]);
   f.armL.rotation.x = f.armR.rotation.x = -up; f.armL.rotation.z = z; f.armR.rotation.z = -z;
 }
-// pose：idle / carry / bow / rummage / cower / talk / sneak / shiver / drunk / sleep / sit / chair / pray / wave
+// pose：idle / carry / bow / rummage / cower / talk / sneak / shiver / drunk / sleep / sit / chair / pray / wave / flail / panic / bath
 export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
   const w = t * (pose === 'sneak' ? 5.5 : 8.5) + phase;
   const sw = moving ? Math.sin(w) * 0.55 : 0;
@@ -520,6 +520,21 @@ export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
   } else if (pose === 'pray') {   // 雙手拿香，過一會兒拜一下
     const k = Math.max(0, Math.sin(t * 1.15 + phase)) ** 2; lean(f, 0.05 + 0.5 * k); f.head.rotation.x = 0.12 + 0.12 * k;
     join(f, 1.35);
+  } else if (pose === 'flail') {   // 躺著被貓抓：手腳亂踢
+    f.body.rotation.x = -1.5; f.body.position.y = 0.7 + Math.abs(Math.sin(t * 13)) * 0.05; f.body.rotation.z = Math.sin(t * 17) * 0.12;
+    f.legL.rotation.x = -0.6 + Math.sin(t * 19) * 0.8; f.legR.rotation.x = -0.6 - Math.sin(t * 19) * 0.8;
+    f.armL.rotation.x = -1.7 + Math.sin(t * 23) * 0.8; f.armR.rotation.x = -1.7 + Math.cos(t * 21) * 0.8; f.armL.rotation.z = -0.4; f.armR.rotation.z = 0.4; f.head.rotation.z = Math.sin(t * 16) * 0.3;
+  } else if (pose === 'panic') {   // 雙手在頭上亂揮、邊跑邊叫
+    f.armL.rotation.x = -2.75 + Math.sin(t * 18) * 0.4; f.armR.rotation.x = -2.75 + Math.cos(t * 20) * 0.4; f.armL.rotation.z = -0.32; f.armR.rotation.z = 0.32;
+    f.body.rotation.x = 0.1; f.body.rotation.z = Math.sin(t * 9) * 0.1; f.head.rotation.x = -0.2; f.head.rotation.z = Math.sin(t * 15) * 0.16;
+  } else if (pose === 'bath') {   // 泡在浴缸裡：洗頭、搓手臂、哼歌，一輪大約 11 秒
+    const c = (t + phase) % 11, wash = sm(0, 0.5, c) * (1 - sm(4.6, 5.1, c)), rub = sm(5.1, 5.6, c) * (1 - sm(8.2, 8.7, c)), rest = clamp(1 - wash - rub), s1 = Math.sin(t * 11), s2 = Math.sin(t * 6.5);
+    f.body.position.y = -0.31 + Math.sin(t * 1.6) * 0.008; f.body.rotation.x = -0.1 - rest * 0.1;
+    f.legL.rotation.x = f.legR.rotation.x = -1.5;
+    const L = [-2.86 + s1 * 0.16, -0.4 + s1 * 0.07], R = [-2.86 - s1 * 0.16, 0.4 + s1 * 0.07];   // 兩手在頭的兩側搓泡泡
+    f.armL.rotation.set(L[0] * wash + (-1.95 + s2 * 0.05) * rub + -0.2 * rest, 0, L[1] * wash + 0.05 * rub + -1.42 * rest);
+    f.armR.rotation.set(R[0] * wash + (-1.85 + s2 * 0.12) * rub + -0.2 * rest, 0, R[1] * wash + (-0.85 + s2 * 0.3) * rub + 1.42 * rest);
+    f.head.rotation.x = 0.2 * wash + 0.05 * rub - 0.16 * rest; f.head.rotation.z = (s1 * 0.05) * wash + Math.sin(t * 2.4) * 0.17 * rest; f.head.position.y = HEAD - 0.015 * wash;
   } else if (pose === 'wave') {
     f.armR.rotation.x = -2.7; f.armR.rotation.z = Math.sin(t * 9) * 0.35;
   } else if (pose === 'shiver') {
