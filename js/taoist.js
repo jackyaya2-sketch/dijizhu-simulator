@@ -2,6 +2,7 @@
 //   第一級：一個人巡視全屋，要躲好
 //   第二級：在玄關放淨宅煙霧，要到屋外等煙散
 //   第三級：師父帶兩個徒弟分區搜索，藏身處也會被打開檢查
+import { inviteSOS } from './share.js';
 import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
 import { scene, POI, STREET, HOUSE, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, setPapers, hideSpots } from './world.js';
 import { IDENT, buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
@@ -491,6 +492,7 @@ export function updateTaoists(dt, time) {
   // 主人打電話請道士
   if (state.story.scene || state.lockIn) return;   // 主線正在演，道士晚點再來
   if (!tao.active && !tao.pending && ownerSees() && !state.movingOut) {
+    if (inviteSOS()) return;   // 快要請道士了：先問要不要邀請好友，讓鬧鬼歸零
     for (const k of [3, 2, 1]) {
       if (state.haunt < TH[k] || tao.done[k]) continue;
       for (let j = 1; j <= k; j++) tao.done[j] = true;

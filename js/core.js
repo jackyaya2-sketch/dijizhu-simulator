@@ -199,6 +199,8 @@ export const state = {
   chill: 0,       // 夢裡越來越冷，走得越來越慢（0~1）
   typhoon: null, lastStorm: 0,   // 平常的颱風夜（storm.js）
 
+  inviteUsed: false, inviteDay: 0, pcAskDay: 0,   // 邀請好友讓鬧鬼歸零：用過沒、哪天問過；電腦的分享哪天問過
+
   shakeTime: 0, lastBumpAt: 0,
   movingOut: false, gameOver: false, paused: false,
 };

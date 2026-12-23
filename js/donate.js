@@ -458,9 +458,24 @@ export function updateWall(dt) {
   if (hold > TIERS[list[at].tier].sec) turn((at + 1) % list.length);
 }
 
+// 統計有幾個人在玩：拿留言時順便報到，不多連一次。只有一串隨機亂數，每天換一串，認不出是誰
+const VISIT_KEY = 'djz-visit';
+let visit = null;
+function visitId() {
+  const day = new Date(Date.now() + 8 * 3600000).toISOString().slice(0, 10);   // 台灣的日期，和伺服器一樣
+  if (visit?.day !== day) {
+    try { visit = JSON.parse(localStorage.getItem(VISIT_KEY)); } catch { /* 有些瀏覽器不給存 */ }
+    if (visit?.day !== day || !/^[0-9a-f]{16}$/.test(visit.id)) {
+      visit = { day, id: Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join('') };
+      try { localStorage.setItem(VISIT_KEY, JSON.stringify(visit)); } catch { /* 同上 */ }
+    }
+  }
+  return visit.id;
+}
+
 async function load() {
   try {
-    const { messages } = await call('/messages');
+    const { messages } = await call(document.hidden ? '/messages' : `/messages?p=${visitId()}`);   // 切到別的分頁就不算在玩
     const got = messages.filter(m => m && typeof m.text === 'string' && TIERS[m.tier])
       .map(m => ({ text: cut(clean(m.text)), name: cut(clean(m.name ?? ''), NAME), tier: m.tier })).filter(m => m.text || m.name).slice(0, 200);
     if (own > 0) return;   // 自己的留言正在播，下次再換

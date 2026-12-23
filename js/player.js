@@ -1,4 +1,5 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
+import { askShare, sharePC } from './share.js';
 import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power } from './core.js';
 import {
   scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
@@ -377,6 +378,8 @@ function renderButtons() {
     else if (t.kind === 'books') { ic = '📚'; tx = '翻一翻'; hint = '隨手抽一本書看看'; }
     else if (t.kind === 'fish') { ic = '🐟'; tx = '敲一敲'; hint = '魚好像看得見你'; }
     else if (t.kind === 'pc') { ic = '🖥️'; tx = state.pcOn ? '關電腦' : '開電腦 5'; hint = '螢幕自己亮起來，會嚇到書房裡的活人'; }
+    else if (t.kind === 'mail') { ic = '📮'; tx = '看信箱'; hint = '寄封信，邀好友一起來玩'; }
+    else if (t.kind === 'phone') { ic = '☎️'; tx = '打電話'; hint = '撥給好友，邀他一起來玩'; }
     else if (t.kind === 'mahjong') { ic = '🀄'; tx = '洗牌 5'; hint = '嘩啦啦的洗牌聲，會嚇到客廳裡的活人'; }
     else if (t.kind === 'book') { ic = '📖'; tx = T`看書 ${state.readLeft}`; hint = '功德 +1、神力 +5；有活人在會看到書自己翻'; }
     else if (t.kind === 'dirt') { ic = '🧹'; tx = '要吸塵器'; cls = ''; hint = '先到後陽台拿吸塵器'; }
@@ -503,7 +506,9 @@ function primary() {
   } else if (t.kind === 'pc') {
     if (!state.pcOn && !spendMana(5)) return;
     setPC(!state.pcOn);
-    if (state.pcOn) onPC();
+    if (state.pcOn) { onPC(); sharePC(); }
+  } else if (t.kind === 'mail' || t.kind === 'phone') {
+    askShare(t.kind);
   } else if (t.kind === 'mahjong') {
     if (!spendMana(5)) return;
     shuffleMahjong();

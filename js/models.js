@@ -722,6 +722,26 @@ export function consoleTable(w = 2.4, h = 0.72, d = 0.36, mat = P.lightWood) { c
 export const cupProp = () => { const k = new Kit(); cup(k, 0, -0.027, 0, P.celadon, 1.1); return k; };
 export const teapotProp = (mat = P.purpleClay) => { const k = new Kit(); teapot(k, 0, -0.08, 0, 1, mat); return k; };
 export const keyTray = () => { const k = new Kit(); k.add(lathe([[0, -0.018], [0.09, -0.018], [0.125, 0.012], [0.135, 0.016], [0.128, 0.02], [0.088, -0.01], [0, -0.012]], 22), P.brass); k.add(tube(Array.from({ length: 13 }, (_, i) => [Math.cos(i / 6 * PI) * 0.024 + 0.02, -0.004, Math.sin(i / 6 * PI) * 0.024]), 0.003, 5, { caps: false }), P.metal); for (const [a, c] of [[0.5, P.steel], [1.3, P.brass], [2.4, P.steel]]) { const x = 0.02 + Math.cos(a) * 0.05, z = Math.sin(a) * 0.05; k.box(0.05, 0.004, 0.012, c, x, -0.003, z, { ry: -a, r: 0.001 }); k.add(cyl(0.013, 0.013, 0.004, 10, 0), c, x - Math.cos(a) * 0.022, -0.005, z - Math.sin(a) * 0.022); } k.box(0.03, 0.012, 0.022, P.redWood, -0.045, 0, 0.03, { r: 0.004 }); return k; };
+export function telephone() {   // 紅色撥盤電話，正面 +Z，原點在底部
+  const k = new Kit(), m = mt(0xd23b2e, 0.18);
+  k.add(slab([[-0.1, 0], [0.1, 0], [0.1, 0.03], [-0.045, 0.1], [-0.1, 0.1]], 0.2, 0.008), m, 0, 0, 0, { ry: -HP });   // 前低後高的機身
+  k.add(cyl(0.062, 0.062, 0.014, 24, 0.003), P.ivory, 0, 0.074, 0.03, { rx: 0.45 });
+  k.add(cyl(0.024, 0.024, 0.02, 16, 0.003), m, 0, 0.078, 0.032, { rx: 0.45 });
+  for (let i = 0; i < 10; i++) { const a = 0.9 + i * 0.5, r = 0.044; k.add(cyl(0.0085, 0.0085, 0.018, 10, 0), P.dark, Math.sin(a) * r, 0.0755 - Math.cos(a) * r * Math.sin(0.45), 0.031 + Math.cos(a) * r * Math.cos(0.45), { rx: 0.45 }); }
+  for (const s of [-1, 1]) { k.box(0.022, 0.04, 0.03, m, s * 0.055, 0.115, -0.062, { r: 0.006 }); k.add(ball(0.034, 14, 8), P.dark, s * 0.105, 0.134, -0.058); }
+  k.box(0.2, 0.026, 0.032, P.dark, 0, 0.152, -0.062, { r: 0.012 });   // 話筒
+  return k;
+}
+export function mailbox() {   // 牆上的紅色信箱，背面貼牆 z=0，原點在中心
+  const k = new Kit(), m = mt(0xc9302a, 0.32), d = tone(m, 0.75);
+  k.box(0.36, 0.4, 0.15, m, 0, 0, 0.075, { r: 0.012 });
+  k.box(0.4, 0.03, 0.2, d, 0, 0.212, 0.095, { r: 0.008, rx: 0.12 });   // 斜屋簷
+  k.box(0.24, 0.022, 0.008, P.black, 0, 0.12, 0.151, { r: 0.002 }); k.box(0.27, 0.012, 0.018, P.brass, 0, 0.14, 0.156, { r: 0.003 });
+  k.box(0.15, 0.09, 0.004, P.paper, 0.02, 0.155, 0.148, { rx: -0.18, rz: 0.1, r: 0.001 });   // 露出一截的明信片
+  k.box(0.29, 0.2, 0.008, d, 0, -0.06, 0.151, { r: 0.006 }); k.add(cyl(0.013, 0.013, 0.014, 14, 0.002), P.brass, 0.11, -0.06, 0.15, { rx: HP });
+  k.box(0.13, 0.085, 0.004, P.ivory, -0.03, -0.06, 0.156, { r: 0.002 }); for (const s of [-1, 1]) k.box(0.076, 0.006, 0.003, m, -0.03 + s * 0.029, -0.048, 0.1585, { rz: s * 0.62, r: 0.001 });   // 信封圖案
+  return k;
+}
 export const alarmClock = () => { const k = new Kit(), m = mt(0xd23b2e, 0.2); k.add(cyl(0.062, 0.062, 0.05, 20, 0.008), m, 0, 0.018, -0.025, { rx: HP }); k.add(cyl(0.052, 0.052, 0.004, 20, 0), P.ivory, 0, 0.018, 0.0255, { rx: HP }); for (let i = 0; i < 12; i++) { const a = i / 6 * PI; k.box(0.003, 0.008, 0.002, P.dark, Math.sin(a) * 0.043, 0.018 + Math.cos(a) * 0.043, 0.0305, { rz: -a, r: 0.0005 }); } k.box(0.005, 0.03, 0.002, P.dark, 0.008, 0.028, 0.0315, { rz: -0.7, r: 0.0005 }); k.box(0.004, 0.038, 0.002, P.dark, -0.008, 0.034, 0.032, { rz: 0.4, r: 0.0005 }); for (const s of [-1, 1]) { k.add(ball(0.024, 10, 6, 0, 0.5), P.brass, s * 0.036, 0.074, 0, { rz: -s * 0.5 }); k.add(tube([[s * 0.03, -0.03, 0], [s * 0.042, -0.05, 0.008]], 0.006, 6), P.brass); } k.add(tube([[-0.03, 0.09, 0], [0, 0.115, 0], [0.03, 0.09, 0]], 0.004, 6, { curve: true }), P.brass); return k; };
 export const riceBowl = () => { const k = new Kit(); k.add(lathe([[0, 0], [0.035, 0], [0.036, 0.012], [0.07, 0.035], [0.1, 0.078], [0.104, 0.084], [0.098, 0.084], [0.064, 0.04], [0, 0.03]], 22), P.blueGlaze); k.add(lathe([[0.0785, 0.047], [0.0885, 0.062], [0.0885, 0.066]], 22), P.white); const r = seeded(77); k.add(ball(0.09, 18, 7, 0, 0.5, 0.062), P.white, 0, 0.074, 0); for (let i = 0; i < 60; i++) { const a = r() * PI * 2, t = Math.sqrt(r()) * 0.9, x = Math.sin(a) * t * 0.086, z = Math.cos(a) * t * 0.086, y = 0.074 + Math.sqrt(Math.max(0, 1 - t * t)) * 0.061; k.add(ball(0.0055, 5, 3, 0, 1, 0.0045), P.white, x, y, z, { sx: 1.7, ry: r() * 3 }); } for (const s of [-1, 1]) k.add(tube([[0.13, 0.01, s * 0.008 - 0.11], [0.13, 0.01, s * 0.012 + 0.12]], 0.0045, 5), P.redWood); return k; };
 export const fruitProp = () => { const k = new Kit(); fruitPlate(k, 0, 0, 0, 1.15, [0xf0862a, 0xd63a2c, 0x9cc044, 0xf2a53a]); return k; };
