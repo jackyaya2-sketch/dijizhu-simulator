@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>地基主模擬器 3D</title>
-  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=6257be89" media="(orientation: landscape)" />
-  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=6257be89" media="(orientation: portrait)" />
+  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=d575b995" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=d575b995" media="(orientation: portrait)" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     #modal-body, #modal-body * { touch-action: pan-y; }
@@ -237,6 +237,34 @@
     #dialog.done #dlg-next { opacity: 1; animation: bob 0.9s ease infinite; }
     @keyframes bob { 50% { transform: translateY(3px); } }
 
+    /* 主線的對話：泛黃舊紙、墨字、紅印章，上下電影黑邊，操作按鈕先收起來 */
+    #cine { position: fixed; inset: 0; z-index: 47; pointer-events: none; }
+    #cine::before, #cine::after { content: ''; position: absolute; left: 0; right: 0; height: calc(var(--bar) + 2px); background: #050305; transition: transform 0.45s ease; }
+    #cine::before { top: 0; transform: translateY(-101%); }
+    #cine::after { bottom: 0; transform: translateY(101%); }
+    :root { --bar: 9vh; }
+    .story-talk #cine::before, .story-talk #cine::after { transform: none; }
+    #hud, #quests, #action-cluster, #fabs, #joystick-zone, #sense { transition: opacity 0.3s ease; }
+    .story-talk :is(#hud, #quests, #action-cluster, #fabs, #joystick-zone, #sense, #status-bar, #hint-bar, #aim-pill, #crosshair) { opacity: 0 !important; }
+    .story-talk #cine { pointer-events: auto; cursor: pointer; }   /* 點畫面任何地方都能繼續，也不會按到藏起來的按鈕 */
+    #dialog.story, #modal.story #modal-body {
+      color: #2a1a10; border: 0; border-radius: 2px;
+      background: radial-gradient(ellipse at 12% 8%, rgba(150,92,34,0.34), transparent 42%), radial-gradient(ellipse at 92% 96%, rgba(120,66,22,0.42), transparent 46%), linear-gradient(175deg, #f3e4bf, #e3cb98);
+      box-shadow: 0 14px 40px rgba(0,0,0,0.7), inset 0 0 0 7px rgba(243,228,191,0.55), inset 0 0 0 8.5px rgba(122,40,24,0.75), inset 0 0 44px rgba(110,62,20,0.4);
+    }
+    #dialog.story { width: min(90vw, 640px); bottom: calc(var(--bar) + 14px + env(safe-area-inset-bottom)); padding: 26px 76px 18px 28px; }
+    #dialog.story #dlg-name { position: static; display: inline-block; padding: 0 2px 3px; margin-bottom: 7px; background: none; border: 0; border-bottom: 2px solid #9c2a1c; border-radius: 0; color: #8a2114; font-size: 17px; }
+    #dialog.story #dlg-text { color: #2a1a10; font-size: 21px; font-weight: 700; }
+    #dialog.story #dlg-foot { color: #7b4a26; }
+    #dlg-seal { display: none; }
+    #dialog.story #dlg-seal {
+      display: block; position: absolute; right: 22px; top: 22px; padding: 7px 4px; writing-mode: vertical-rl; transform: rotate(4deg);
+      font-family: var(--serif); font-size: 18px; font-weight: 900; line-height: 1.15; letter-spacing: 0.08em; color: #fbeccb; background: #a52a1a; border-radius: 3px; box-shadow: inset 0 0 0 2px #a52a1a, inset 0 0 0 3px rgba(251,236,203,0.75);
+    }
+    #modal.story .m-title { color: #8a2114; }
+    #modal.story .m-note { color: #4a2f1c; }
+    #modal.story .m-opt { background: linear-gradient(180deg, #8f2618, #6b180e); }
+
     #toast-box { position: fixed; left: 50%; top: 96px; transform: translateX(-50%); z-index: 50; pointer-events: none; display: flex; flex-direction: column; gap: 5px; align-items: center; }
     .toast {
       background: rgba(20,15,12,0.92); color: #fef3c7; font-weight: 700; font-size: 12.5px; padding: 6px 14px; border-radius: 4px;
@@ -321,7 +349,7 @@
     #offer-num, #offer-msg, #offer-name { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
     /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
     #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
-    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=6257be89) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
+    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=d575b995) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
     #modal.start::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16,9,5,0.86), rgba(16,9,5,0.62) 30%, rgba(16,9,5,0) 62%), linear-gradient(0deg, rgba(16,9,5,0.5), transparent 34%); }
     @keyframes drift { to { transform: scale(1.05) translate(-0.9%, -0.7%); } }
     #modal.start #modal-body {
@@ -336,7 +364,7 @@
     #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
     #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
     @media (orientation: portrait) {
-      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=6257be89); background-position: 42% 50%; }
+      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=d575b995); background-position: 42% 50%; }
       #modal.start::after { background: linear-gradient(0deg, rgba(16,9,5,0.92), rgba(16,9,5,0.5) 13%, transparent 26%), radial-gradient(ellipse 90% 15% at 50% 27%, rgba(16,9,5,0.72), transparent); }
       #modal.start #modal-body { width: 100%; height: 100%; margin: 0; text-align: center; }
       .s-title { position: absolute; left: 0; right: 0; top: 22%; font-size: min(12.4vw, 76px); }
@@ -432,6 +460,8 @@
 
       #dialog { bottom: calc(18px + var(--sb)); width: min(56vw, 470px); padding: 18px 18px 10px; }
       #dlg-text { font-size: 17px; }
+      #dialog.story { width: min(70vw, 600px); bottom: calc(var(--bar) + 8px); padding: 16px 68px 10px 24px; }
+      #dialog.story #dlg-text { font-size: 19px; }
       #oracle { top: 22%; padding: 8px 12px; }
       .m-opt { padding: 5px; margin-top: 6px; font-size: 13px; }
       .s-sub { margin-bottom: 14px; }
@@ -448,6 +478,7 @@
     /* ---------- 英文版：字比較長，字距收緊、該換行的地方換行 ---------- */
     [lang=en] { --serif: Georgia, "Times New Roman", "Songti TC", "Noto Serif TC", serif; }
     html[lang=en] body { font-family: system-ui, "Segoe UI", Roboto, "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif; }
+    html[lang=en] #dialog.story #dlg-seal { font-size: 12px; letter-spacing: 0.04em; padding: 8px 4px; }
     html[lang=en] :is(#banner-main, #banner-sub, #dlg-name, #dlg-text, .m-title, .m-grade, .m-sec, .m-btn, .bubble) { letter-spacing: 0.01em; }
     html[lang=en] :is(#status-bar, .bubble) { white-space: normal; width: max-content; text-align: center; line-height: 1.25; }
     html[lang=en] #status-bar { max-width: 92vw; border-radius: 16px; }
@@ -521,7 +552,9 @@
   </div>
   <div id="hint-bar" data-t>WASD 移動 · 拖曳轉視角 · 點東西或 E 互動 · F 揮拳 · R 行禮 · 按住 Shift 疾行</div>
 
+  <div id="cine"></div>
   <div id="dialog">
+    <div id="dlg-seal" data-t>主線</div>
     <div id="dlg-name"></div>
     <div id="dlg-text"></div>
     <div id="dlg-foot"><span id="dlg-page"></span><span id="dlg-next" data-t>點一下繼續 ▼</span></div>
@@ -539,41 +572,41 @@
 
   <script type="importmap">
   { "imports": {
-    "./js/acts.js": "./js/acts.js?v=6257be89",
-    "./js/art.js": "./js/art.js?v=6257be89",
-    "./js/build.js": "./js/build.js?v=6257be89",
-    "./js/core.js": "./js/core.js?v=6257be89",
-    "./js/decor.js": "./js/decor.js?v=6257be89",
-    "./js/donate.js": "./js/donate.js?v=6257be89",
-    "./js/en.js": "./js/en.js?v=6257be89",
-    "./js/enstory.js": "./js/enstory.js?v=6257be89",
-    "./js/figures.js": "./js/figures.js?v=6257be89",
-    "./js/foes.js": "./js/foes.js?v=6257be89",
-    "./js/forms.js": "./js/forms.js?v=6257be89",
-    "./js/fx.js": "./js/fx.js?v=6257be89",
-    "./js/guardian.js": "./js/guardian.js?v=6257be89",
-    "./js/i18n.js": "./js/i18n.js?v=6257be89",
-    "./js/kit.js": "./js/kit.js?v=6257be89",
-    "./js/lore.js": "./js/lore.js?v=6257be89",
-    "./js/models.js": "./js/models.js?v=6257be89",
-    "./js/nav.js": "./js/nav.js?v=6257be89",
-    "./js/nozoom.js": "./js/nozoom.js?v=6257be89",
-    "./js/people.js": "./js/people.js?v=6257be89",
-    "./js/player.js": "./js/player.js?v=6257be89",
-    "./js/powers.js": "./js/powers.js?v=6257be89",
-    "./js/save.js": "./js/save.js?v=6257be89",
-    "./js/shade.js": "./js/shade.js?v=6257be89",
-    "./js/stage.js": "./js/stage.js?v=6257be89",
-    "./js/storm.js": "./js/storm.js?v=6257be89",
-    "./js/story.js": "./js/story.js?v=6257be89",
-    "./js/tales.js": "./js/tales.js?v=6257be89",
-    "./js/taoist.js": "./js/taoist.js?v=6257be89",
-    "./js/tvstyles.js": "./js/tvstyles.js?v=6257be89",
-    "./js/ui.js": "./js/ui.js?v=6257be89",
-    "./js/visitors.js": "./js/visitors.js?v=6257be89",
-    "./js/world.js": "./js/world.js?v=6257be89"
+    "./js/acts.js": "./js/acts.js?v=d575b995",
+    "./js/art.js": "./js/art.js?v=d575b995",
+    "./js/build.js": "./js/build.js?v=d575b995",
+    "./js/core.js": "./js/core.js?v=d575b995",
+    "./js/decor.js": "./js/decor.js?v=d575b995",
+    "./js/donate.js": "./js/donate.js?v=d575b995",
+    "./js/en.js": "./js/en.js?v=d575b995",
+    "./js/enstory.js": "./js/enstory.js?v=d575b995",
+    "./js/figures.js": "./js/figures.js?v=d575b995",
+    "./js/foes.js": "./js/foes.js?v=d575b995",
+    "./js/forms.js": "./js/forms.js?v=d575b995",
+    "./js/fx.js": "./js/fx.js?v=d575b995",
+    "./js/guardian.js": "./js/guardian.js?v=d575b995",
+    "./js/i18n.js": "./js/i18n.js?v=d575b995",
+    "./js/kit.js": "./js/kit.js?v=d575b995",
+    "./js/lore.js": "./js/lore.js?v=d575b995",
+    "./js/models.js": "./js/models.js?v=d575b995",
+    "./js/nav.js": "./js/nav.js?v=d575b995",
+    "./js/nozoom.js": "./js/nozoom.js?v=d575b995",
+    "./js/people.js": "./js/people.js?v=d575b995",
+    "./js/player.js": "./js/player.js?v=d575b995",
+    "./js/powers.js": "./js/powers.js?v=d575b995",
+    "./js/save.js": "./js/save.js?v=d575b995",
+    "./js/shade.js": "./js/shade.js?v=d575b995",
+    "./js/stage.js": "./js/stage.js?v=d575b995",
+    "./js/storm.js": "./js/storm.js?v=d575b995",
+    "./js/story.js": "./js/story.js?v=d575b995",
+    "./js/tales.js": "./js/tales.js?v=d575b995",
+    "./js/taoist.js": "./js/taoist.js?v=d575b995",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=d575b995",
+    "./js/ui.js": "./js/ui.js?v=d575b995",
+    "./js/visitors.js": "./js/visitors.js?v=d575b995",
+    "./js/world.js": "./js/world.js?v=d575b995"
   } }
   </script>
-  <script type="module" src="./js/main.js?v=6257be89"></script>
+  <script type="module" src="./js/main.js?v=d575b995"></script>
 </body>
 </html>

@@ -5,7 +5,7 @@ import { THREE, state, player, SFX, dist2, addHaunt, addIncense, addMerit, gainM
 import { scene as world, POI, interactables, insideHouse, losClear, doorWalkers, setBedtime, setDayNight, setPower, setStorm, setTV, flickerRoom, sparks } from './world.js';
 import { MEMORIES } from './people.js';
 import { buildFlag } from './figures.js';
-import { owner, say, ownerGoTo, ownerAt, ownerPos, spawnVisitor, banish, stillHere, hitPlayer, removeVisitor, damageSpirit, go, wait, act, follow, leave, resetTasks, FOREVER, reveal, speak, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
+import { roomFor, owner, say, ownerGoTo, ownerAt, ownerPos, spawnVisitor, banish, stillHere, hitPlayer, removeVisitor, damageSpirit, go, wait, act, follow, leave, resetTasks, FOREVER, reveal, speak, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
 import { toast, banner, dialog, choose, codexParts } from './ui.js';
 import { bonusPower } from './powers.js';
 import { chase } from './foes.js';
@@ -17,6 +17,7 @@ import { T, show } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 const S = state.story;
+const tell = (who, lines, fn = null) => dialog.open(who, lines, fn, 'story');   // 主線的對話：用舊紙樣式，和平常的對話分得出來
 const MAIN = { main: true };   // 主線那一條任務說明的主人
 export const CHAPTERS = [
   { name: '敲門聲', gist: '一個拿黑令旗的女人來討命。神明說，這種事天地都不能攔。' },
@@ -158,13 +159,13 @@ function ch1Tick(dt) {
     }
   } else if (sc.step === 4 && sc.t > 1.8) {
     sc.step = 5;
-    dialog.open('拿黑旗的女人', ['閻王給我的令旗，天地都不能攔。', '今晚有神明擋著，我先走。', '……等等。', '你身上的味道，好熟。', '你…是誰？'], () => {
+    tell('拿黑旗的女人', ['閻王給我的令旗，天地都不能攔。', '今晚有神明擋著，我先走。', '……等等。', '你身上的味道，好熟。', '你…是誰？'], () => {
       banish(v, '……我會再來。'); sc.t = 0; sc.step = 6;
     });
   } else if (sc.step === 6 && sc.t > 3) {
     sc.step = 7; owner.run = false;
     say(owner, '走、走了嗎…');
-    dialog.open('土地公', ['看到那面黑旗了嗎？那叫黑令旗。', '生前冤死的人，向閻王請來討命的。', '有令旗在，神明也不能插手。', '奇怪，這家主人又沒做過壞事。', '去查查這間老房子吧。東西會說話。', '這個你拿著，下次才打得過。'], () => {
+    tell('土地公', ['看到那面黑旗了嗎？那叫黑令旗。', '生前冤死的人，向閻王請來討命的。', '有令旗在，神明也不能插手。', '奇怪，這家主人又沒做過壞事。', '去查查這間老房子吧。東西會說話。', '這個你拿著，下次才打得過。'], () => {
       owner.awakeSpot = null; owner.wanderT = 1;
       addIncense(sc.touched ? 4 : 10); addMerit(sc.touched ? 4 : 7);
       end(); finishChapter(1, sc_sub(sc_touch));
@@ -186,7 +187,7 @@ function reapersCome() {
   const bow = () => {
     a.onBow = b.onBow = a.onTalk = b.onTalk = null; judges.told = true;
     reveal(a); reveal(b);
-    dialog.open('七爺八爺', ['難得，還有家神記得行禮。', '我們兄弟，也是死在大雨裡的。', '說好在橋下等。我回去拿傘，他就真的一直等。', '水來了，他也不走。', '等人的那一個，最苦。', '很久以前，也有個孩子在這扇門外等。', '夜裡，去和室看看榻榻米。'], () => {
+    tell('七爺八爺', ['難得，還有家神記得行禮。', '我們兄弟，也是死在大雨裡的。', '說好在橋下等。我回去拿傘，他就真的一直等。', '水來了，他也不走。', '等人的那一個，最苦。', '很久以前，也有個孩子在這扇門外等。', '夜裡，去和室看看榻榻米。'], () => {
       addMerit(5); toast('⛓️ 七爺八爺記得你的禮數（功德+5）');
       resetTasks(a, wait(1.5), leave()); resetTasks(b, follow(() => (a.gone ? null : a.mesh.position), { dist: 1.3 }), leave());
       judges = null; S.step = 4; done(); refresh(); saveNow();
@@ -196,7 +197,7 @@ function reapersCome() {
 }
 hooks.stove = () => {
   if (S.ch !== 2 || S.step !== 2) return null;
-  dialog.open('灶神', ['這張照片…我記得。', '那年的颱風夜，有人來敲過門。', '這家人沒開。隔天，誰都不肯提。', '我只管廚房，門外的事，我不清楚。', '去問官差吧。七爺八爺晚上會經過。', '記得，先行禮。'], () => { S.step = 3; done(); refresh(); saveNow(); });
+  tell('灶神', ['這張照片…我記得。', '那年的颱風夜，有人來敲過門。', '這家人沒開。隔天，誰都不肯提。', '我只管廚房，門外的事，我不清楚。', '去問官差吧。七爺八爺晚上會經過。', '記得，先行禮。'], () => { S.step = 3; done(); refresh(); saveNow(); });
   return true;
 };
 
@@ -249,7 +250,7 @@ function enterDream() {
     [player.x, player.z, player.yaw] = [9, -15.5, Math.PI];
     setDayNight(true, true); setBedtime(false, true); stormOn(true);   // 夢裡一定是夜晚，屋裡亮著燈
     sc.step = 1; chapterCardSoft();
-    dialog.open('主人的夢', ['雨好大。', '你的手，好小。', '你的鞋子濕透了。', '前面那間房子，有燈。'], () => nextKnock());
+    tell('主人的夢', ['雨好大。', '你的手，好小。', '你的鞋子濕透了。', '前面那間房子，有燈。'], () => nextKnock());
     fade(false);
   }, 900);
 }
@@ -259,12 +260,12 @@ function dreamTick(dt) {
   sc.cold += dt; state.chill = Math.min(1, sc.cold / 75);
   const left = Math.max(0, Math.round((1 - state.chill) * 100));
   sc.bar = [T`🥶 越來越冷了…體溫 ${left}%`, left < 35 ? 'danger' : ''];
-  if (sc.wait > 0 && (sc.wait -= dt) <= 0) dialog.open('屋裡的聲音', sc.say, () => { sc.n++; nextKnock(); });
+  if (sc.wait > 0 && (sc.wait -= dt) <= 0) tell('屋裡的聲音', sc.say, () => { sc.n++; nextKnock(); });
   if (state.chill >= 1 && !dialog.active && !(sc.wait > 0)) lastSleep();   // 走不動了，一樣會走到這裡
 }
 function lastSleep() {
   sc.step = 2; sc.bar = null; dropSpot(); refresh(null);
-  dialog.open('你', ['腳沒有力氣了。', '坐一下就好。', '阿姊說，雨停了就來接我。', '先把鞋子脫下來，排好。', '等一下人家開門，才不會弄髒地板。', '……好睏。'], () => {
+  tell('你', ['腳沒有力氣了。', '坐一下就好。', '阿姊說，雨停了就來接我。', '先把鞋子脫下來，排好。', '等一下人家開門，才不會弄髒地板。', '……好睏。'], () => {
     fade(true);
     setTimeout(() => {
       state.lockIn = null; state.chill = 0; [player.x, player.z, player.yaw] = sc.back;
@@ -272,7 +273,7 @@ function lastSleep() {
       if (state.bedtime) { setBedtime(true, true); setTV(false); }
       fade(false); say(owner, '對不起…對不起…');
       S.step = 2; end(); refresh();
-      dialog.open('主人的夢', ['你回到了主人的床邊。', '他睡著，一直在流眼淚。', '「對不起…我們應該開門的…」', '大門口，好像多了什麼東西。']);
+      tell('主人的夢', ['你回到了主人的床邊。', '他睡著，一直在流眼淚。', '「對不起…我們應該開門的…」', '大門口，好像多了什麼東西。']);
     }, 1100);
   });
 }
@@ -341,8 +342,8 @@ function ch4Tick(dt) {
 }
 function flagRead() {
   const v = sc?.v, won = sc?.won;
-  dialog.open('阿蘭', ['別碰那面旗！那是我弟弟的——', '……你手上，怎麼有那塊青斑。', '阿福？', '你是阿福？', '阿姊去借傘，橋被水沖斷了。', '等我繞回來，你已經不在了。', '我找了你一百年。'], () => {
-    dialog.open('阿蘭', ['是他們不開門。', '你怎麼可以，在這裡替他們看家？', '……', '明天晚上，我會再來敲一次門。', '這一次，開不開，你來決定。'], () => {
+  tell('阿蘭', ['別碰那面旗！那是我弟弟的——', '……你手上，怎麼有那塊青斑。', '阿福？', '你是阿福？', '阿姊去借傘，橋被水沖斷了。', '等我繞回來，你已經不在了。', '我找了你一百年。'], () => {
+    tell('阿蘭', ['是他們不開門。', '你怎麼可以，在這裡替他們看家？', '……', '明天晚上，我會再來敲一次門。', '這一次，開不開，你來決定。'], () => {
       if (v && stillHere(v)) { SFX.ascend(); v.ascend = 1.6; }
       stormOff(); owner.awakeSpot = null; owner.wanderT = 1;
       addMerit(won ? 20 : 7);
@@ -357,7 +358,7 @@ function flagRead() {
 let godT = 0, god = null;
 const CONFESS = ['我騙了你。', '那年你在門外斷了氣，是我把你留下來的。', '我想，給你一個家顧，你就不會怨了。', '所以我沒告訴你，你顧的是誰的家。', '這家主人的阿祖，就是那個不敢開門的人。', '今晚她會來。', '開不開門，你說了算。誰都不會怪你。'];
 function confess(v) {
-  dialog.open('土地公', CONFESS, () => {
+  tell('土地公', CONFESS, () => {
     S.step = 2; done(); refresh(); saveNow();
     if (v && stillHere(v)) resetTasks(v, wait(2, { bark: '對不起啊，孩子。' }), leave());
     god = null;
@@ -380,7 +381,7 @@ function askDoor() {
     { ic: '🚪', label: '開門，讓她進來', sub: '一百年了，這扇門該開了', fn: () => endOpen() },
     { ic: '⚖️', label: '讓她討回公道', sub: '那家人該知道，自己欠了什麼', fn: () => endJustice() },
     { ic: '👊', label: '誰都不能動這個家', sub: '就算是姊姊，也不行', fn: () => endHold() },
-  ]);
+  ], 'story');
 }
 function ch5Tick(dt) {
   const v = sc.v;
@@ -421,7 +422,7 @@ function endOpen() {
 }
 function resetTasksOwner() { owner.awakeSpot = 'door'; owner.wanderT = FOREVER; owner.goal = null; }
 function endOpenTalk() {
-  dialog.open('阿蘭', ['他說…進來坐。', '一百年前，只要這一句就好了。', '阿福，門開了。', '你看，門開了。', '……令旗，我用不到了。', '阿姊可以留下來嗎？我幫你看門。'], () => {
+  tell('阿蘭', ['他說…進來坐。', '一百年前，只要這一句就好了。', '阿福，門開了。', '你看，門開了。', '……令旗，我用不到了。', '阿姊可以留下來嗎？我幫你看門。'], () => {
     const v = sc.v, first = isNew('open');
     if (first) { addHaunt(-30); addIncense(20); addMerit(30); }
     removeVisitor(v); closeEnding('open', first); moveIn();
@@ -433,9 +434,9 @@ function endJustice() {
   resetTasks(sc.v, go({ x: 5.2, z: -4.9 }, { speed: 1.7 }), act(x => drawFlag(x)), wait(FOREVER, { face: POI.sofaSeat }));
 }
 function endJusticeTalk() {
-  dialog.open('阿蘭', ['一百年前的颱風夜，有個孩子來敲門。', '你們說，他不是人。', '他叫阿福。他只是冷。'], () => {
-    dialog.open('主人', ['……阿祖臨走前，一直在說這件事。', '他說他每天晚上，都聽得到敲門聲。', '對不起。', '這間房子，我們沒有臉再住下去了。'], () => {
-      dialog.open('阿蘭', ['我不要他們的命。', '我只要他們，一輩子記得那扇門。', '阿福，阿姊累了，要先走了。', '這個給你。以後，換你照顧自己。'], () => {
+  tell('阿蘭', ['一百年前的颱風夜，有個孩子來敲門。', '你們說，他不是人。', '他叫阿福。他只是冷。'], () => {
+    tell('主人', ['……阿祖臨走前，一直在說這件事。', '他說他每天晚上，都聽得到敲門聲。', '對不起。', '這間房子，我們沒有臉再住下去了。'], () => {
+      tell('阿蘭', ['我不要他們的命。', '我只要他們，一輩子記得那扇門。', '阿福，阿姊累了，要先走了。', '這個給你。以後，換你照顧自己。'], () => {
         const v = sc.v, first = isNew('justice');
         if (first) { addMerit(10); bonusPower(9); }
         SFX.ascend(); v.ascend = 1.6;
@@ -450,7 +451,7 @@ function endJusticeTalk() {
 function endHold() {
   setDoorSpot(false); done();
   sc.step = 30; sc.left = 130; sc.t = 0;
-  dialog.open('阿蘭', ['……你選了他們。', '好。那就別怪阿姊。'], () => {
+  tell('阿蘭', ['……你選了他們。', '好。那就別怪阿姊。'], () => {
     hideOwnerAtShrine(); duel(sc.v, 820 + state.rank * 110);
     flickerRoom(null, 1.4); SFX.roar();
     refresh('📜 擋住她：打到她收手，或撐到最後');
@@ -458,7 +459,7 @@ function endHold() {
 }
 function endHoldTalk() {
   const v = sc.v, won = sc.won;
-  dialog.open('阿蘭', won ? ['……你長大了。', '以前打雷，你都躲在我背後。', '今天，我就先回去。', '可是我不會放棄。過幾天，我再來。'] : ['……夠了。', '再打下去，你會散掉的。', '我找了你一百年，不是要看你消失。', '過幾天，我再來。'], () => {
+  tell('阿蘭', won ? ['……你長大了。', '以前打雷，你都躲在我背後。', '今天，我就先回去。', '可是我不會放棄。過幾天，我再來。'] : ['……夠了。', '再打下去，你會散掉的。', '我找了你一百年，不是要看你消失。', '過幾天，我再來。'], () => {
     const first = isNew('hold');
     if (first) { addMerit(won ? 30 : 15); addIncense(10); }
     SFX.ascend(); v.ascend = 1.6;
@@ -474,7 +475,7 @@ const LAST = {
 };
 function epilogue() {
   const [who, lines] = LAST[S.ending];
-  dialog.open(who, [...lines, '主線到這裡結束了。之後每天，還會有新的故事上門。'], () => {
+  tell(who, [...lines, '主線到這裡結束了。之後每天，還會有新的故事上門。'], () => {
     if (S.offered) return;
     S.offered = true; saveNow();
     choose('🏮 謝謝你陪我們到最後', '喜歡這個故事的話，可以往客廳的賽錢箱投一點錢，支持我們繼續做下去。', [
@@ -554,7 +555,7 @@ function nightVisit(dt) {
     return;
   }
   const m = state.minutes, night = m < 180 ? state.dayCount : state.dayCount + 1;   // 過了半夜還算同一夜
-  if (!(m >= 1290 || m < 180) || S.night === night || (visitT -= dt) > 0 || !quiet() || state.visitors.length > 2) return;
+  if (!(m >= 1290 || m < 180) || S.night === night || (visitT -= dt) > 0 || !quiet() || !roomFor()) return;
   S.night = night; visitT = 40;
   const v = sister(9, -11);
   resetTasks(v, wait(FOREVER, { face: { x: 9, z: -8 } }));
@@ -584,7 +585,7 @@ export function storyTick(dt) {
   } else if (S.ch === 2) {
     if (S.step === 0 && day && ready() && quiet()) { chapterCard(2); setStep(1); }
     if (S.step === 1) placeMemento(0);
-    if (S.step === 3 && !judges && m >= 1140 && quiet() && state.visitors.length < 3) reapersCome();
+    if (S.step === 3 && !judges && m >= 1140 && quiet() && roomFor(2)) reapersCome();
     if (judges && !judges.told && (judges.a.gone || !stillHere(judges.a))) { if (!judges.b.gone) banish(judges.b); judges = null; }
     if (S.step === 4) { if (evening()) placeMemento(1); else takeMemento(1); }
   } else if (S.ch === 3) {
@@ -593,13 +594,13 @@ export function storyTick(dt) {
   } else if (S.ch === 4) {
     if (S.step === 0 && m >= 480 && m < 960 && ready() && quiet()) {
       setStep(1);
-      dialog.open('土地公', ['今晚的風，跟那年一樣。', '她一定會來。', '打不過，就躲。撐到風停也行。', '……有些事，我也該告訴你了。'], () => banner('🌀 颱風警報', 'bad', '今晚颱風登陸，會停電'));
+      tell('土地公', ['今晚的風，跟那年一樣。', '她一定會來。', '打不過，就躲。撐到風停也行。', '……有些事，我也該告訴你了。'], () => banner('🌀 颱風警報', 'bad', '今晚颱風登陸，會停電'));
     }
     if (S.step === 1 && (m >= 1170 || m < 300) && ownerSees() && owner.goal !== 'bath' && quiet()) ch4();
   } else if (S.ch === 5) {
     if (S.step === 0 && day && state.dayCount > S.day && quiet()) setStep(1);
     if (S.step === 1) {
-      if (!god && (godT -= dt) <= 0 && day && quiet() && state.visitors.length < 3) {
+      if (!god && (godT -= dt) <= 0 && day && quiet() && roomFor()) {
         godT = 30; god = spawnVisitor('deity'); state.codex.deity = true;
         resetTasks(god, go(POI.shrineSide, { speed: 2.2 }), wait(FOREVER, { face: { x: -4, z: -4 }, barks: ['孩子，過來。', '有件事，我瞞了你很久。'] }));
         god.onTalk = god.onBow = confess; god.onHit = x => { say(x, '打吧，是我不對。'); };

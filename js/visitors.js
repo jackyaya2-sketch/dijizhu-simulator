@@ -1998,13 +1998,21 @@ const WEIGHTS = {
   asleep: { thief: 2.4, wander: 2.6, evil: 2.2, deity: 0.9, flagOwner: 1, imp: 1.2, ancestor: 0.6, reaper: 1.2,
             hexer: 1.4, drunk: 0.8, water: 0.6, hungry: 0.9, fake: 0.5 },
 };
-let reaperWait = 180;   // 七爺八爺多久沒來了（秒）。第一次早一點來，之後最久隔 7 分鐘
+// 孤魂、惡靈、黑令旗（和說故事的客人）不處理就會一直待著：合起來只算 1 個名額，新訪客才進得來
+const LINGER = new Set(['wander', 'evil', 'flag', 'guest']), HOUSE_MAX = 5;
+function census() {
+  const all = state.visitors.filter(v => !v.resident), stay = all.filter(v => LINGER.has(v.type)).length;
+  return { all: all.length, stay, slots: all.length - stay + Math.min(1, stay) };
+}
+// 還容得下 k 位嗎：名額沒滿，屋裡總共也不超過 5 位
+export function roomFor(k = 1, max = 3) { const c = census(); return c.slots < max && c.all + k <= HOUSE_MAX; }
 export function directorTick() {
-  state.spawnT -= 1; reaperWait++;
+  state.spawnT -= 1;
   if (state.spawnT > 0) return;
   if (state.tao.active || state.story.scene || state.lockIn) { state.spawnT = 6; return; }   // 道士在場、主線正在演時不會有新訪客
-  const n = state.visitors.filter(v => !v.resident).length;
-  if (n >= state.lore.maxV) { state.spawnT = 6; return; }
+  const { all, stay, slots: n } = census(), big = state.lore.maxV > 3;
+  if (!roomFor(1, state.lore.maxV)) { state.spawnT = 6; return; }
+  const packed = stay >= (big ? 3 : 2);   // 賴著不走的已經夠多，先別再來這幾種
   state.spawnT = (rand(15, 24) + n * 5) * state.lore.spawnK;
   state.spawnCount++;
   if (state.spawnCount === 1) { spawnVisitor('delivery'); return; }
@@ -2013,16 +2021,16 @@ export function directorTick() {
   const hasFlag = state.visitors.some(v => v.side === 'flag');
   const prey = state.visitors.find(v => (v.side === 'wander' || v.side === 'evil') && stillHere(v) && v.aggro <= 0);
   const pool = Object.entries(WEIGHTS[mode]).filter(([type]) => {
+    if (packed && (type === 'flagOwner' || LINGER.has(type))) return false;
     if (type === 'flagOwner') return !hasFlag && state.story.ch > 1;
     if (IDENT[type]?.side === 'foe') return hooks.foeOk(type);
     if (type === 'streamer' && state.haunt < 40) return false;
-    if (type === 'reaper' && (!prey || n > 2)) return false;   // 屋裡有還沒被收走的鬼、又還有空位才來
+    if (type === 'reaper' && (!prey || all > 2)) return false;   // 屋裡有還沒被收走的鬼、又還有空位才來
     if (type === 'hexer' && state.lore.charm) return false;
-    const cap = state.lore.maxV > 3 && (type === 'wander' || type === 'hungry') ? 2 : 1;   // 中元：好兄弟一批一批來
+    const cap = big && (type === 'wander' || type === 'hungry') ? 2 : 1;   // 中元：好兄弟一批一批來
     return state.visitors.filter(v => v.type === type).length < cap;
   });
   if (!pool.length) return;
-  if (reaperWait > 420 && pool.some(([ty]) => ty === 'reaper')) { spawnReapers(prey); return; }   // 太久沒來，屋裡又有鬼：這次一定來
   // 節日、春聯、符包、托夢都會改變誰比較常來
   const wt = pool.map(([ty, w]) => [ty, w * hooks.weight(ty)]).filter(([, w]) => w > 0);
   if (!wt.length) return;
@@ -2033,11 +2041,10 @@ export function directorTick() {
   if (type === 'reaper') { spawnReapers(prey); return; }
   const v = spawnVisitor(type);
   // 壞人身後，有時跟著來討債的
-  if (v.side === 'bad' && !hasFlag && n <= 1 && Math.random() < 0.35) spawnVisitor('flag', { target: v });
+  if (v.side === 'bad' && !hasFlag && !packed && n <= 1 && all < HOUSE_MAX - 1 && Math.random() < 0.35) spawnVisitor('flag', { target: v });
 }
 
 function spawnReapers(prey) {
-  reaperWait = 0;
   const lead = spawnVisitor('reaper', { target: prey });
   spawnVisitor('reaper', { mate: lead });
   return lead;

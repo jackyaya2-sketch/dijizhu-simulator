@@ -6,7 +6,7 @@ import { THREE, state, SFX, rand, pick, addHaunt, addIncense, addMerit, gainMana
 import { scene, interactables } from './world.js';
 import { Kit, mt, ball, tube, CLOTH, WOOD } from './kit.js';
 import { live } from './shade.js';
-import { say, spawnVisitor, banish, stillHere, go, wait, resetTasks, FOREVER, reveal, judged, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
+import { roomFor, say, spawnVisitor, banish, stillHere, go, wait, resetTasks, FOREVER, reveal, judged, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
 import { toast, banner, dialog, choose, codexParts } from './ui.js';
 import { bonusPower } from './powers.js';
 import { T } from './i18n.js';
@@ -262,7 +262,7 @@ export function talesTick() {
   for (const id in spots) spots[id].obj.children[1].scale.setScalar(0.8 + Math.sin(performance.now() / 280) * 0.13);
   if (!c) {
     if (!G.next) G.next = state.dayCount + 1;
-    if (!free() || state.dayCount < G.next || state.tao.active || state.movingOut || state.visitors.length > 2) return;
+    if (!free() || state.dayCount < G.next || state.tao.active || state.movingOut || !roomFor()) return;
     G.at ||= Math.floor(rand(560, 1240));
     if (state.minutes >= G.at && state.minutes < 1320 && !state.visitors.some(v => v.side === 'foe' || v.side === 'sister')) { newTale(); guestCome(false); }
     return;

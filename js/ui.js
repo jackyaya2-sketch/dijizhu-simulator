@@ -1,6 +1,6 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
 import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES, power } from './core.js';
-import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE, MEMORIES } from './people.js';
+import { IDENT, GUIDE, STAT_GUIDE, CALM_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE, MEMORIES } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -131,13 +131,14 @@ export const dialog = {
     $('dialog').classList.toggle('done', this.shown >= line.length);
   },
   finish() { this.shown = this.acc = this.line().length; this.draw(); },   // 直接顯示整句
-  open(speaker, lines, onDone = null) {
+  open(speaker, lines, onDone = null, style = '') {   // style='story'：主線專用的舊紙樣式，上下加黑邊
     this.active = true;
     this.lines = lines; this.idx = 0; this.shown = 0; this.acc = 0;
     this.onDone = onDone;
     show($('dlg-name'), speaker);
     $('dlg-page').textContent = lines.length > 1 ? `1/${lines.length}` : '';
-    $('dialog').className = 'show';
+    $('dialog').className = `show ${style}`;
+    document.body.classList.toggle('story-talk', style === 'story');
     this.draw();
   },
   update(dt) {
@@ -159,6 +160,7 @@ export const dialog = {
     if (this.idx >= this.lines.length) {
       this.active = false;
       $('dialog').className = '';
+      document.body.classList.remove('story-talk');
       const cb = this.onDone; this.onDone = null;
       if (cb) cb();
       return;
@@ -168,7 +170,7 @@ export const dialog = {
     $('dlg-page').textContent = `${this.idx + 1}/${this.lines.length}`;
   },
 };
-$('dialog').addEventListener('pointerdown', e => { e.stopPropagation(); dialog.advance(); });
+for (const id of ['dialog', 'cine']) $(id).addEventListener('pointerdown', e => { e.stopPropagation(); dialog.advance(); });
 
 // ---------- 頭頂泡泡：路過偷聽到的短句 ----------
 export class Bubble {
@@ -222,14 +224,14 @@ export function openModal(html, onClose = null) {
 }
 
 // 幾個選項挑一個（托夢用）。選完才繼續遊戲
-export function choose(title, note, options, cls = '') {   // cls='cards'：三張卡片並排（選能力用）
+export function choose(title, note, options, cls = '') {   // cls='cards'：三張卡片並排（選能力用）；'story'：主線的舊紙樣式
   if (state.gameOver) return;
   let html = `<div class="m-title">${tr(title)}</div><div class="m-note">${tr(note)}</div>`;
   if (cls) html += `<div class="m-${cls}">`;
   options.forEach((o, i) => { html += `<button class="m-btn m-opt" data-i="${i}">${o.ic ? `<i>${o.ic}</i>` : ''}<span>${tr(o.label)}${o.sub ? `<small>${tr(o.sub)}</small>` : ''}${o.tag ? `<em>${tr(o.tag)}</em>` : ''}</span></button>`; });
   if (cls) html += '</div>';
   $('modal-body').innerHTML = html;
-  $('modal').className = 'show';
+  $('modal').className = `show ${cls}`;
   state.paused = true;
   $('modal-body').querySelectorAll('[data-i]').forEach(b => {
     b.onclick = () => {
@@ -252,6 +254,7 @@ export function openCodex() {
   const parts = codexParts.map(f => f());
   let html = `<div class="m-title">${tr('📖 地基主手札')}</div>` +
     parts.map((p, i) => section(p.name, p.items) + (p.btn ? `<button class="m-btn alt" data-part="${i}">${tr(p.btn.text)}</button>` : '')).join('') +
+    section('怎麼降低鬧鬼', CALM_GUIDE) +
     section('怎麼分辨', GUIDE) +
     section('家裡', HOME_GUIDE) +
     section('數值', STAT_GUIDE.map(([k, v]) => T`<b>${k}</b>：${v}`)) +

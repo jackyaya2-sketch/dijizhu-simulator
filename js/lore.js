@@ -242,7 +242,7 @@ export function readMemento(e) {
     takeMemento(i);
     if (!L.memories.includes(i)) L.memories.push(i);
     hooks.memento(i);
-  });
+  }, 'story');
 }
 
 // ====================================================================
