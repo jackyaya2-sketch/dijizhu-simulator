@@ -95,16 +95,19 @@ export const hooks = {
   // 以下由 lore.js 填入：升階、補拜提醒、擲筊、主人搬走、出場權重
   rankUp() {}, remind() { return false; }, oracle() { return false; }, moveOut() { hooks.gameOver('haunt'); }, weight() { return 1; },
   charm() {}, charmOut() {}, reno() {}, renoEnd() {},
+  scatter() {}, weaken() {},   // player.js 填入：被打散倒地、變虛弱
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開
 };
 
-// ---------- 位階：功德累積升階，每階強化能力 ----------
+// ---------- 位階：功德滿了升階，掉太多會降階 ----------
+// 掉到門檻以下 DEMOTE 點才降，免得剛升上去、扣個幾點就上上下下
+export const DEMOTE = 20;
 export const RANKS = [
   { at: 0, title: '見習地基主' },
-  { at: 40, title: '地基主' },
-  { at: 100, title: '資深地基主' },
-  { at: 180, title: '鎮宅地基主' },
-  { at: 280, title: '護宅正神' },
+  { at: 100, title: '地基主' },
+  { at: 280, title: '資深地基主' },
+  { at: 560, title: '鎮宅地基主' },
+  { at: 1000, title: '護宅正神' },
 ];
 
 export const WEEKDAYS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
@@ -114,14 +117,16 @@ export const state = {
   mana: 70, maxMana: 100, // 神力：所有行動的資源
   incense: 60,            // 香火：主人的信仰。決定神力回復量，歸零＝香火斷絕
   haunt: 8,               // 鬧鬼：到 100 主人搬家
-  merit: 0, rank: 0,      // 功德：累積升位階
+  merit: 0, rank: 0, topRank: 0,      // 功德：滿了升位階、掉太多降位階；topRank＝到過的最高位階
 
   dayIdx: 0, minutes: 8 * 60 + 10, dayCount: 1, isNight: false, bedtime: false,   // bedtime：主人睡著了，全屋關燈
   owner: { status: 'awake', home: true },
 
   phasing: false, sprinting: false,
   punchCd: 0, punchAnimT: 0, bowAnimT: 0,
-  hitsTaken: 0, weakTimer: 0, manifestTimer: 0, manifestSeenByOwner: false,
+  hitsTaken: 0, downT: 0, weakTimer: 0,   // downT：倒地到重新出現的動畫；weakTimer：大於 0 就只能用爬的
+  toAltar: false,   // 被打倒的：不看時間，爬到矮桌才恢復
+   manifestTimer: 0, manifestSeenByOwner: false,
   worshipReady: true, catLeft: 3, nearAltar: false,
   tvOn: true, tvBackT: 0, tvOddT: 0, tvWatch: null, pcOn: false, readLeft: 3,
   streak: 0,   // 連續幾次沒看走眼
@@ -187,11 +192,19 @@ export function addMerit(n) {
   while (state.rank < RANKS.length - 1 && state.merit >= RANKS[state.rank + 1].at) {
     state.rank++;
     state.maxMana += 20;
-    state.mana = state.maxMana;
+    if (state.rank > state.topRank) { state.topRank = state.rank; state.mana = state.maxMana; }   // 降下來再升回去不重複補滿
     SFX.holy();
     hooks.banner(T`升階・${RANKS[state.rank].title}`, 'good', '神力上限 +20　揮拳更強');
     hooks.rankUp(state.rank);
   }
+  while (state.rank > 0 && state.merit < RANKS[state.rank].at - DEMOTE) {
+    state.rank--;
+    state.maxMana -= 20;
+    state.mana = Math.min(state.mana, state.maxMana);
+    hooks.banner(T`降階・${RANKS[state.rank].title}`, 'bad', '功德掉太多了　神力上限 -20　揮拳變弱');
+  }
+  const floor = RANKS[state.rank].at;
+  if (state.rank > 0 && n < 0 && before >= floor && state.merit < floor) hooks.toast(T`⚠️ 功德低於「${RANKS[state.rank].title}」的門檻，再掉就會降階`);
   hooks.hud();
 }
 export const ownerSees = () => state.owner.home && state.owner.status === 'awake';

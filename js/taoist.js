@@ -4,9 +4,9 @@
 //   第三級：師父帶兩個徒弟分區搜索，藏身處也會被打開檢查
 import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
 import { scene, POI, STREET, HOUSE, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, setPapers, hideSpots } from './world.js';
-import { buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
+import { IDENT, buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
 import { toast, banner, flash, Bubble, setStatusBar } from './ui.js';
-import { owner, setDest, stepAgent, faceTo, say, extraBubbles, hitPlayer, banish, stillHere } from './visitors.js';
+import { owner, cat, setDest, stepAgent, faceTo, say, extraBubbles, hitPlayer, banish, stillHere } from './visitors.js';
 import { T } from './i18n.js';
 import { Puffs } from './fx.js';
 
@@ -60,7 +60,7 @@ function makeTaoist(role, i) {
     role, fig, mesh, cone, coneG, mark, range, half, bubble: new Bubble(),
     path: null, pi: 0, moving: false, mode: 'patrol', meter: 0, lostT: 0, atkCd: 0,
     route: [], ri: 0, waitT: 0, holdT: 0, hearT: 0, bellT: rand(5, 9), talT: 3, reT: 0,
-    last: null, foe: null, phase: Math.random() * 6, gone: false, pose: 'idle',
+    last: null, foe: null, met: ev.met, reply: null, phase: Math.random() * 6, gone: false, pose: 'idle',
   };
   taoists.push(t);
   extraBubbles.push(t);
@@ -89,7 +89,7 @@ function patrolPoints(rooms) { return POI.patrol.filter(p => rooms.includes(p.ro
 function startEvent(tier) {
   tao.pending = null;
   tao.active = tier;
-  ev = { tier, t: 0, spotted: false, failed: false, ended: false, entered: false };
+  ev = { tier, met: new Set(), t: 0, spotted: false, failed: false, ended: false, entered: false };
   SFX.bell();
   if (tier === 1) {
     const t = makeTaoist('master', 1);
@@ -202,34 +202,74 @@ function finishFoe(t) {
   t.foe = null;
 }
 
-// 巡視途中遇到靈體：反應各不相同，也是辨識的線索
-function reactSpirits(t) {
+// 巡視途中遇到屋裡的每一位都會開口，對方也會回話；說的話也是辨識的線索
+// 三個人一起來時，同一位只由先遇到的那個人搭話
+// how：greet 說兩句就走、bow 行禮、banish 請出去、fight 動手收掉。前一句是道士說的，後一句是對方回的
+const MEET = {
+  friend: ['greet', '施主別怕，我來看看風水。', '師父辛苦了，喝杯茶吧。'],
+  medium: ['greet', '你也看得到，對吧？', '看得到，可是他不壞啊。'],
+  delivery: ['greet', '走路小心，別踩到我的符。', '不好意思，外送借過！'],
+  repair: ['greet', '水管通了，煞氣也會少一半。', '蛤？我只會修水管啦。'],
+  neighbor: ['greet', '施主，做法事的時候別亂走。', '師父，這家真的有鬼喔？'],
+  thief: ['greet', '施主…你的神色怎麼這麼慌？', '沒、沒有啊，我走錯間。'],
+  scammer: ['greet', '貧道不投資，謝謝。', '師父，這個真的穩賺啦！'],
+  charlatan: ['greet', '這位道友，師承何處？', '呃…我、我趕時間。'],
+  streamer: ['greet', '別拍了，對神明不敬。', '各位，是真的道士耶！'],
+  kid: ['greet', '小朋友，你在跟誰說話？', '祕密，嘻嘻。'],
+  insurance: ['greet', '貧道命硬，不用保險。', '意外險也可以參考看看…'],
+  drunk: ['greet', '滿身酒氣…施主，這是你家嗎？', '嗝…你的帽子好高…'],
+  hexer: ['greet', '你身上怎麼有符灰的味道？', '你、你聞錯了。'],
+  deity: ['bow', '弟子拜見福德正神。', '嗯，辛苦你了。'],
+  ancestor: ['bow', '府上祖先，打擾了。', '有勞師父，顧好我的子孫。'],
+  reaper: ['bow', '差爺辛苦。', '公務在身，借過。'],
+  flag: ['bow', '冤有頭債有主，這我管不了。', '…知道就好，別插手。'],
+  peer: ['banish', '咦，隔壁的？這裡不是你家，請回。', '好啦好啦。'],
+  wander: ['banish', '塵歸塵，土歸土，去！', '我走、我走…'],
+  hungry: ['banish', '餓了等普渡，別搶人家的供品！', '人家真的很餓嘛…'],
+  evil: ['fight', '孽障，看劍！', '臭道士…少管閒事！'],
+  water: ['fight', '水裡的東西，也敢上岸害人！', '下來…陪我…'],
+  imp: ['fight', '誰家養的小鬼，還不束手就擒！', '嘻嘻，抓不到我～'],
+  fake: ['fight', '冒充神明，好大的膽子！', '放、放肆！本神…'],
+};
+const ID = new Map(Object.entries(IDENT).map(([id, d]) => [d, id]));
+function near(t, q, r) {
   const p = t.mesh.position;
+  return insideHouse(q.x, q.z) && dist2(p.x, p.z, q.x, q.z) < r && losClear(p.x, p.z, q.x, q.z);
+}
+function meet(t, who, how, line, answer) {
+  t.met.add(who);
+  faceTo(t, who.mesh.position);
+  say(t, line);
+  t.reply = answer ? { who, line: answer, t: 1.7, late: 0 } : null;
+  if (t.mode === 'patrol') { t.mode = how === 'fight' ? 'fight' : how === 'bow' ? 'bow' : 'greet'; t.holdT = how === 'fight' ? 4 : 3; }
+}
+// 對方等道士講完再回話；剛好正在講別的就稍等一下
+function tickReply(t, dt) {
+  const r = t.reply;
+  if (!r || (r.t -= dt) > 0) return;
+  if (r.who.lineQ && (r.late += dt) < 6) return;   // 正在跟別人談事情，講完再回
+  t.reply = null;
+  if (r.who.lineQ || (r.who.def && !stillHere(r.who))) return;
+  r.who.barkT = Math.max(r.who.barkT || 0, 5);   // 回完話先別急著自言自語
+  say(r.who, r.line);
+}
+function reactAll(t) {
+  const standing = t.mode !== 'patrol';   // 唸咒、放煙時站著不動，只動口
   for (const v of state.visitors) {
-    if (v.cls !== 'spirit' || v.taoSeen || !stillHere(v)) continue;
-    const q = v.mesh.position;
-    if (!insideHouse(q.x, q.z) || dist2(p.x, p.z, q.x, q.z) > 5 || !losClear(p.x, p.z, q.x, q.z)) continue;
-    v.taoSeen = true;
-    faceTo(t, q);
-    if (v.side === 'deity' || v.side === 'ancestor' || v.side === 'reaper') {
-      t.mode = 'bow'; t.holdT = 1.8;
-      say(t, v.side === 'deity' ? '弟子拜見福德正神。' : v.side === 'ancestor' ? '府上祖先，打擾了。' : '差爺辛苦。');
-    } else if (v.side === 'flag') {
-      t.mode = 'bow'; t.holdT = 0.1;
-      say(t, '冤有頭債有主，這我管不了。');
-    } else if (v.side === 'peer') {
-      say(t, '咦，隔壁的？這裡不是你家，請回。');
-      banish(v, '好啦好啦。');
-    } else if (v.side === 'wander' || v.side === 'hungry') {
-      say(t, '塵歸塵，土歸土，去！');
-      banish(v, '我走、我走…');
+    if (t.met.has(v) || v.fleeing || !stillHere(v) || !near(t, v.mesh.position, 5)) continue;
+    const [how, line, answer] = MEET[ID.get(v.def)] || [];
+    if (!how || (how === 'fight' && (standing || taoists.some(o => o.foe === v)))) continue;
+    meet(t, v, how, line, how === 'banish' ? null : answer);
+    if (how === 'banish') {
+      banish(v, answer);
       if (v.side === 'wander') toast('🧂 道士把孤魂趕走了，他的心願來不及完成');
-    } else {
-      t.mode = 'fight'; t.holdT = 4; t.foe = v;
-      say(t, '孽障，看劍！');
-    }
+    } else if (how === 'fight') t.foe = v;
     return;
   }
+  if (!t.met.has(owner) && owner.visible && near(t, owner.mesh.position, 4)) {
+    if (owner.lying) meet(t, owner, 'greet', '噓…屋主睡著了，小聲點。', null);
+    else meet(t, owner, 'greet', '施主放心，我四處看看。', '拜託師父了，我最近都不敢關燈睡。');
+  } else if (!t.met.has(cat) && near(t, cat.mesh.position, 3)) meet(t, cat, 'greet', '好貓。你看得到什麼，對吧？', '喵～');
 }
 
 // ---------- 每幀 ----------
@@ -237,6 +277,7 @@ function updateOne(t, dt, time) {
   const p = t.mesh.position;
   t.moving = false; t.pose = 'idle';
   t.atkCd -= dt;
+  tickReply(t, dt);
   let headWant = 0;
   doorWalkers.push(p);   // 離開時也要走門
   if (t.mode === 'leave') {
@@ -301,7 +342,7 @@ function updateOne(t, dt, time) {
       headWant = Math.sin(time * 2.4 + t.phase) * 1.1;
       if (t.waitT <= 0) backToPatrol(t);
     }
-  } else if (t.mode === 'bow' || t.mode === 'fight') {
+  } else if (t.mode === 'bow' || t.mode === 'fight' || t.mode === 'greet') {
     t.holdT -= dt;
     t.pose = t.mode === 'bow' ? 'bow' : 'talk';
     if (t.holdT <= 0) {
@@ -376,7 +417,7 @@ function updateOne(t, dt, time) {
         }
       }
     }
-    if (t.mode === 'patrol') reactSpirits(t);
+    if (t.mode === 'patrol') reactAll(t);
   }
 
   // 發現條：在視野裡越久越滿，越近越快
@@ -414,7 +455,7 @@ function updateSmoke(dt, time) {
     if (state.mana <= 0) {
       ev.failed = true;
       state.hiding = null; state.phasing = false;
-      state.weakTimer = 10;
+      state.weakTimer = 10; hooks.weaken();   // 逼出屋外後一樣只能爬
       player.x = 9; player.z = -12.5;
       addIncense(-5);
       SFX.phase(); flash('rgba(168,85,247,0.55)');

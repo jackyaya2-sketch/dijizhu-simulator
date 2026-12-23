@@ -2,7 +2,7 @@
 import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, addMerit, ownerSees, hooks } from './core.js';
 import {
   scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
-  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, cleanDirt, rocker, fishTank, sparks,
+  removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, scatterBurst, ROOMS, cleanDirt, rocker, fishTank, sparks,
 } from './world.js';
 import { buildGuardian } from './guardian.js';
 import { buildFist } from './acts.js';
@@ -312,6 +312,7 @@ function sprintBlock() {
 }
 
 function findTarget() {
+  if (state.downT > 0) return null;
   if (state.hiding) return state.hiding;
   if (state.sitting) return state.sitting;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
@@ -329,6 +330,13 @@ function findTarget() {
   return best;
 }
 
+// 爬行中還做得到的事
+const CRAWL_OK = new Set(['altar', 'cat', 'hide', 'offer', 'board', 'memento', 'stove', 'shrine']);
+function tooWeak() {
+  if (state.weakTimer <= 0) return false;
+  if (state.downT <= 0) { SFX.bad(); toast(state.toAltar ? '🐌 還沒恢復，先爬到地基主的矮桌' : '🐌 還沒恢復，只能用爬的'); }
+  return true;
+}
 let lastKey = '';
 function renderButtons() {
   const t = target;
@@ -395,6 +403,10 @@ function renderButtons() {
       sIc = '🙏'; sTx = '行禮';
     }
   }
+  if (state.weakTimer > 0) {   // 爬行中：只剩矮桌、藏身處這些不費力的事能做
+    if (!t || !CRAWL_OK.has(t.kind)) { ic = '🐌'; tx = state.downT > 0 ? '……' : '爬行中'; cls = ''; sIc = null; name = ''; hint = ''; }
+    if (t?.kind === 'altar') sIc = null;
+  }
   if (state.sprinting) { ic = '💨'; tx = '疾行中'; cls = ''; sIc = null; hint = '放開疾行才能互動，揮拳照樣可以'; }
   const key = `${ic}|${tx}|${cls}|${sIc}|${sTx}|${name}|${hint}`;
   if (key === lastKey) return;
@@ -415,6 +427,7 @@ function primary() {
   if (state.hiding) { toggleHide(); return; }
   if (state.sitting) { standUp(); return; }
   if (sprintBlock()) return;
+  if (state.weakTimer > 0 && !(target && CRAWL_OK.has(target.kind)) && tooWeak()) return;
   const t = target;
   if (held) {
     if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) {
@@ -525,7 +538,7 @@ function primary() {
   lastKey = '';
 }
 function second() {
-  if (dialog.active || state.hiding) return;
+  if (dialog.active || state.hiding || tooWeak()) return;
   if (sprintBlock()) return;
   const spot = hideNear();
   if (spot) { toggleHide(spot); return; }
@@ -542,7 +555,7 @@ function second() {
   }
 }
 function punch() {
-  if (dialog.active || state.punchCd > 0 || state.hiding) return;
+  if (dialog.active || state.punchCd > 0 || state.hiding || tooWeak()) return;
   state.punchCd = 0.45; state.punchAnimT = 1; state.shakeTime = Math.max(state.shakeTime, 0.08);
   SFX.punch();
   punchShout();
@@ -558,7 +571,7 @@ function punch() {
   if (best) punchTarget(best);
 }
 function manifest() {
-  if (dialog.active || state.manifestTimer > 0 || state.hiding) return;
+  if (dialog.active || state.manifestTimer > 0 || state.hiding || tooWeak()) return;
   if (sprintBlock()) return;
   if (!spendMana(30)) return;
   state.manifestTimer = 5;
@@ -598,12 +611,68 @@ btnSprint.addEventListener('pointercancel', sprintUp);
 btnSprint.addEventListener('lostpointercapture', sprintUp);
 window.addEventListener('blur', () => { sprintPtr = null; for (const k in keys) keys[k] = false; });
 tap($('btn-phase'), () => {
-  if (state.hiding) return;
+  if (state.hiding || tooWeak()) return;
   if (!state.phasing && state.mana < 5) { SFX.bad(); toast('神力不足，無法穿牆'); return; }
   state.phasing = !state.phasing;
   if (state.phasing) SFX.phase();
   updateHUD();
 });
+
+// ---------- 被打散 ----------
+// 倒下說話 → 化成光點消失 → 從家裡隨便一處地板冒出來 → 只能爬
+const DOWN = { lie: 3.2, fade: 2, gone: 0.5, back: 0.9 }, DOWN_T = DOWN.lie + DOWN.fade + DOWN.gone + DOWN.back;
+let downStage = 0, crawlK = 0;
+function weaken() {   // 手上的東西放回去，椅子、藏身處、穿牆、顯靈都中斷
+  if (held) dropHeld(true);
+  if (state.sitting) standUp(true);
+  state.hiding = null; state.phasing = false; state.sprinting = false; state.manifestTimer = 0; state.stunT = 0;
+  lastKey = '';
+}
+hooks.weaken = weaken;
+hooks.scatter = () => { weaken(); state.downT = DOWN_T; downStage = 0; };
+const byAltar = () => dist2(player.x, player.z, POI.altar.x, POI.altar.z) < 2.6 && losClear(player.x, player.z, POI.altar.x, POI.altar.z);
+const altarLeft = () => Math.max(1, Math.round(dist2(player.x, player.z, POI.altar.x, POI.altar.z) - 2.6));
+// 爬行時指出矮桌在哪裡：看得到就停在矮桌上方，不在畫面裡就退到邊緣用箭頭指方向
+const goalEl = document.createElement('div'), goalAt = new THREE.Vector3();
+goalEl.className = 'sense'; goalEl.textContent = '🍗'; $('sense').appendChild(goalEl);
+function placeGoal() {
+  const on = state.toAltar && state.downT <= 0 && !state.gameOver;
+  goalEl.style.display = on ? 'block' : 'none';
+  if (!on) return;
+  camera.updateMatrixWorld();
+  goalAt.set(POI.altar.x, 0.95, POI.altar.z).project(camera);
+  const { w, h } = view;
+  let x = (goalAt.x * 0.5 + 0.5) * w, y = (-goalAt.y * 0.5 + 0.5) * h, a = Math.PI;   // 看得到：箭頭朝下指著矮桌
+  if (goalAt.z <= -1 || goalAt.z >= 1 || Math.abs(goalAt.x) > (w > h ? 0.48 : 0.9) || Math.abs(goalAt.y) > 0.9) {
+    const dx = POI.altar.x - player.x, dz = POI.altar.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    a = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos);
+    x = w / 2 + Math.sin(a) * w * (w > h ? 0.24 : 0.36); y = h / 2 - Math.cos(a) * Math.max(60, h * 0.2);   // 不要壓到右邊的按鈕
+  }
+  goalEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(1.25)`;
+  goalEl.style.setProperty('--a', `${a.toFixed(3)}rad`);
+}
+function randomFloor() {   // 離現在的位置 9 公尺以上、離矮桌 8 公尺以上、沒有家具的地板
+  let best = null;
+  for (let i = 0; i < 200; i++) {
+    const [x0, x1, z0, z1] = ROOMS[Math.floor(Math.random() * ROOMS.length)].rect;
+    const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0);
+    if (!insideHouse(x, z) || !canStand(x, z, undefined, 0.5)) continue;
+    best = { x, z };
+    if (dist2(x, z, player.x, player.z) > 9 && dist2(x, z, POI.altar.x, POI.altar.z) > 8) break;
+  }
+  return best || POI.roam[0];
+}
+// 回傳 [倒下程度 0~1, 看得見的程度 0~1]
+function updateDown(dt) {
+  if (state.downT <= 0) return [0, 1];
+  state.downT = Math.max(0, state.downT - dt);
+  const t = DOWN_T - state.downT, outAt = DOWN.lie + DOWN.fade, inAt = outAt + DOWN.gone;
+  if (downStage === 0 && t >= DOWN.lie - 0.4) { downStage = 1; scatterBurst(player.x, player.z); SFX.phase(); }
+  if (downStage === 1 && t >= outAt) { downStage = 2; Object.assign(player, randomFloor()); faceK = 0; }
+  if (downStage === 2 && t >= inAt - 0.3) { downStage = 3; scatterBurst(player.x, player.z, true); }
+  if (state.downT <= 0) { mutter(['只剩一口氣了…先爬回矮桌。', '還、還在…矮桌在哪裡？']); lastKey = ''; }
+  return [t < inAt ? Math.min(1, t / 0.55) ** 2 : 0, t < DOWN.lie ? 1 : t < outAt ? 1 - (t - DOWN.lie) / DOWN.fade : t < inAt ? 0 : (t - inAt) / DOWN.back];
+}
 
 // ---------- 每幀 ----------
 export function updatePlayer(dt, t) {
@@ -630,12 +699,13 @@ export function updatePlayer(dt, t) {
     }
     ix = 0; iy = 0;
   }
-  if (state.hiding || state.stunT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
+  if (state.hiding || state.stunT > 0 || state.downT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
   const mag = Math.hypot(ix, iy);
   state.moving = mag > 0.05;
   // 封門符貼著的時候，走門或穿牆都出不了屋子
   const sealed = state.tao.sealed && insideHouse(player.x, player.z);
-  const ok = (x, z) => canStand(x, z, state.phasing ? null : wallBoxes) && !(sealed && !insideHouse(x, z));
+  const wide = state.weakTimer > 0 ? 0.24 : 0.36;   // 爬行時身體窄一點，過門不會卡在門框
+  const ok = (x, z) => canStand(x, z, state.phasing ? null : wallBoxes, wide) && !(sealed && !insideHouse(x, z));
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;
@@ -653,9 +723,18 @@ export function updatePlayer(dt, t) {
   }
 
   // 穿牆結束時如果還在牆壁裡，移到最近站得下的地方
-  if (!state.phasing && !state.sitting && !canStand(player.x, player.z, wallBoxes)) Object.assign(player, standSpot(player.x, player.z, ok));
+  if (!state.phasing && !state.sitting && !canStand(player.x, player.z, wallBoxes, wide)) Object.assign(player, standSpot(player.x, player.z, ok));
 
-  if (state.weakTimer > 0) state.weakTimer = Math.max(0, state.weakTimer - dt);
+  const [fall, seen] = updateDown(dt);
+  if (weakOn !== state.weakTimer > 0) document.body.classList.toggle('weak', weakOn = state.weakTimer > 0);   // 不能用的按鈕變暗
+  if (state.weakTimer > 0 && state.downT <= 0) {
+    if (!state.toAltar) state.weakTimer = Math.max(0, state.weakTimer - dt);
+    else if (byAltar()) {
+      state.toAltar = false; state.weakTimer = 0; lastKey = '';
+      SFX.holy(); flash('rgba(251,191,36,0.35)'); absorbBurst(14, true, player);
+      toast('✨ 靠著香火，恢復正常了');
+    }
+  }
   if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - dt);
   if (state.punchCd > 0) state.punchCd -= dt;
   if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 1.9);
@@ -667,7 +746,9 @@ export function updatePlayer(dt, t) {
   if (!state.tvOn && !state.bedtime && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
 
   const chasing = state.visitors.find(v => v.aggro > 0);
-  if (state.weakTimer > 0) setStatusBar(T`💚 療癒中（剩 ${Math.ceil(state.weakTimer)} 秒）`);
+  if (state.downT > 0) setStatusBar('💀 魂飛魄散中…', 'danger');
+  else if (state.weakTimer > 0 && state.toAltar) setStatusBar(T`🐌 爬到矮桌才會恢復（還有 ${altarLeft()} 公尺）`);
+  else if (state.weakTimer > 0) setStatusBar(T`🐌 只能用爬的（剩 ${Math.ceil(state.weakTimer)} 秒）`);
   else if (chasing) setStatusBar(chasing.side === 'flag' ? '🏴 黑令旗追擊中！逃到屋外等他冷靜' : '👹 惡靈纏上你了！打倒他', 'danger');
   else if (state.stunT > 0) setStatusBar('📜 被符咒定住了！', 'danger');
   else if (state.manifestTimer > 0) setStatusBar(T`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
@@ -701,7 +782,7 @@ export function updatePlayer(dt, t) {
   avatar.body.rotation.x = st?.lie ? -Math.PI / 2 : st?.rock ? -rocker.tilt.rotation.x : bow * 0.42 + slump * 0.16;   // 模型面向前方：正值是往前彎
   avatar.spin.rotation.y = (st?.lie ? 0 : Math.PI) + (rankT > 0 && rankT < 2.4 ? (1 - Math.cos(Math.min(1, (2.4 - rankT) / 1.4) * Math.PI)) * Math.PI : 0);   // 躺著時臉朝上、頭朝床頭
   avatar.body.rotation.z = weak ? Math.sin(t * 4.5) * 0.14 : giggle ? Math.sin(t * 34) * 0.025 : walk ? step * 0.045 : 0;
-  avatar.halo.visible = !st; avatar.item.visible = !st && !held;
+  avatar.halo.visible = !st && !weak; avatar.item.visible = !st && !held && !weak;
   // 右手拿碗或雞腿，舉在身體旁邊，從背後也看得到；左手出拳
   const R = avatar.armR.rotation, L = avatar.armL.rotation, cheer = rankT > 0 && rankT < 1.7 ? Math.min(1, (1.7 - rankT) * 4, rankT * 4) : 0;
   R.set(held ? -1.3 : st ? -0.9 : -0.8 + slump * 0.35 + swing * 0.25 - bow * 0.3, 0, held || st ? 0.12 : -0.95 + slump * 0.45); R.x -= cheer * 1.5;
@@ -722,6 +803,21 @@ export function updatePlayer(dt, t) {
   avatar.head.scale.setScalar(1.42 * (1 + flashK * 0.06)); au.uTint.value.setScalar(1 + flashK * 1.6);
   if (avatar.level === 4) { avatar.aura.rotation.z = t * 0.12; avatar.ribL.rotation.set(-swing * 0.2, 0, Math.sin(t * 1.9) * 0.09 + (walk ? 0.12 : 0)); avatar.ribR.rotation.set(-swing * 0.2, 0, -Math.sin(t * 1.9 + 0.6) * 0.09 - (walk ? 0.12 : 0)); }
 
+  // 倒地：往後躺平、手腳攤開；爬行：趴在地上，手輪流往前扒、腳往後蹬
+  crawlK += ((weak && !fall ? 1 : 0) - crawlK) * (fall ? 1 : Math.min(1, dt * 6));
+  fadeK = seen;
+  if (fall > 0) {
+    avatar.group.position.y = 0.12 * fall;
+    avatar.body.rotation.set(-Math.PI / 2 * fall, 0, 0); avatar.head.rotation.set(0.12 * fall, 0, Math.sin(t * 2.2) * 0.12);
+    R.set(-0.25, 0, -1.25 * fall); L.set(-0.25, 0, 1.25 * fall); avatar.footL.rotation.set(0, 0, 0.3 * fall); avatar.footR.rotation.set(0, 0, -0.3 * fall);
+  } else if (crawlK > 0.01) {
+    const c = Math.sin(t * 5.2) * (walk ? 1 : 0.06), k = crawlK;
+    avatar.group.position.y = 0.1 * k + Math.abs(c) * 0.012;
+    avatar.body.rotation.set(1.36 * k, 0, c * 0.1 * k); avatar.head.rotation.set(-0.95 * k + (walk ? 0 : 0.28), c * 0.12, 0);
+    R.set(-2.75 * k + c * 0.42, 0, -0.32 * k); L.set(-2.75 * k - c * 0.42, 0, 0.32 * k);
+    avatar.footL.rotation.set(c * 0.3, 0, 0.2 * k); avatar.footR.rotation.set(-c * 0.3, 0, -0.2 * k);
+  } else { avatar.footL.rotation.z = avatar.footR.rotation.z = avatar.head.rotation.y = 0; }
+
   if (held) {
     const off = new THREE.Vector3(0.3, 0.62 + Math.sin(t * 4.5) * 0.03, -0.55).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
     held.mesh.position.set(player.x + off.x, off.y, player.z + off.z);
@@ -732,8 +828,7 @@ export function updatePlayer(dt, t) {
   }
   updateThrown(dt);
 
-  state.nearAltar = dist2(player.x, player.z, POI.altar.x, POI.altar.z) < 2.6
-    && losClear(player.x, player.z, POI.altar.x, POI.altar.z);   // 隔著牆吸不到
+  state.nearAltar = byAltar();   // 隔著牆吸不到
   if (state.nearAltar && Math.random() < dt * 2.2) absorbBurst(1, false, player);
 
   target = findTarget();
@@ -742,7 +837,7 @@ export function updatePlayer(dt, t) {
 }
 
 let lunge = 0, swingLeg = 0;   // 揮拳時往前撲多遠、腿跨多開
-let rankT = 0, merryT = 0, slump = 0, lastMerit = state.merit, faceK = 0;
+let fadeK = 1, weakOn = false, lieK = 0, rankT = 0, merryT = 0, slump = 0, lastMerit = state.merit, faceK = 0;
 let camDistNow = 2.9, camLast = performance.now();
 const sight = Array.from({ length: 5 }, () => new THREE.Vector3());
 // 對準某個人的時候，「？？？」說明框貼在他身上（胸口的問號底下）；對準東西時回到畫面中央
@@ -761,11 +856,14 @@ export function updateCamera() {
   const now = performance.now(), dt = Math.min(0.1, (now - camLast) / 1000);
   camLast = now;
   // 升級、行禮的時候鏡頭繞到正面，看得到臉；走動就馬上轉回背後
-  const wantFace = !state.moving && (rankT > 0.35 || state.bowAnimT > 0.25) ? 1 : 0;
+  const lying = state.downT > 0 && downStage < 2;   // 倒地時也繞到正面、拉近，對準他
+  lieK = lying ? Math.min(1, lieK + dt * 2.5) : 0;
+  const wantFace = lying || (!state.moving && (rankT > 0.35 || state.bowAnimT > 0.25)) ? 1 : 0;
   faceK += clamp(wantFace - faceK, -dt * 2.6, dt * 2.2);
   const look = player.yaw + faceK * faceK * (3 - 2 * faceK) * (Math.PI - 0.5), bx = Math.sin(look), bz = Math.cos(look);
   let camDist = 2.9;
-  for (let d = 0.4; d <= 2.9; d += 0.25) {
+  if (lying) camDist = 2.9 - lieK * 1.1;
+  for (let d = 0.4; d <= camDist; d += 0.25) {
     if (wallAt(player.x + bx * d, player.z + bz * d, 0.2)) { camDist = Math.max(0.35, d - 0.3); break; }
   }
   // 靠牆時立刻拉近，離開牆後再慢慢退回，畫面不會跳
@@ -777,12 +875,16 @@ export function updateCamera() {
   const camH = clamp(player.y + 1.25 - player.pitch * 1.3, 0.7, maxH);
   // 坐著時身體朝椅子的方向，鏡頭照樣可以轉；躺著時腳在床尾
   const st = state.sitting?.seat, off = st?.lie ? 0.5 : 0;
-  avatar.group.position.x = player.x + (st ? Math.sin(st.yaw) * off : -Math.sin(player.yaw) * lunge);
-  avatar.group.position.z = player.z + (st ? Math.cos(st.yaw) * off : -Math.cos(player.yaw) * lunge);
+  // 趴著或躺著時身體長在腳的前面或後面，往回移一點，讓身體中間落在站的位置
+  const mid = st ? 0 : crawlK * 0.3 - (state.downT > DOWN.back && downStage < 2 ? 0.3 : 0);
+  avatar.group.position.x = player.x + (st ? Math.sin(st.yaw) * off : bx * mid - Math.sin(player.yaw) * lunge);
+  avatar.group.position.z = player.z + (st ? Math.cos(st.yaw) * off : bz * mid - Math.cos(player.yaw) * lunge);
+  if (fadeK <= 0.01) avatar.group.visible = false;
   avatar.group.rotation.y = st ? st.yaw : player.yaw;
-  avatar.mat.uniforms.uAlpha.value = clamp((camDist - 0.45) / 0.75, 0.1, 1);   // 鏡頭貼近時自己變淡，不擋視線
+  avatar.mat.uniforms.uAlpha.value = clamp((camDist - 0.45) / 0.75, 0.1, 1) * fadeK;   // 鏡頭貼近時自己變淡，不擋視線
   camera.position.set(player.x + bx * camDist + sx, camH + sy, player.z + bz * camDist);
-  camera.lookAt(player.x - bx * 4.5, Math.max(0.3, player.y + 0.15 + player.pitch * 3), player.z - bz * 4.5);
+  const ahead = 4.5 - lieK * 4.2;
+  camera.lookAt(player.x - bx * ahead, Math.max(0.3, player.y + 0.15 + player.pitch * 3) * (1 - lieK) + 0.42 * lieK, player.z - bz * ahead);
   // 鏡頭與地基主之間的東西淡出：看頭、腳、左右肩，以及鏡頭高度的正前方
   sight[0].set(player.x, 0.8, player.z);
   sight[1].set(player.x, 0.15, player.z);
@@ -790,6 +892,7 @@ export function updateCamera() {
   sight[3].set(player.x - bz * 0.4, 0.7, player.z + bx * 0.4);
   sight[4].set(player.x, camH, player.z);
   fadeOccluders(camera.position, sight, dt);
+  placeGoal();
   placePill();
 }
 

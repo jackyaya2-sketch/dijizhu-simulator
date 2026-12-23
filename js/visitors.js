@@ -305,7 +305,7 @@ function footstep(a, dt, loud) {
 // ====================================================================
 // 家貓橘子：看得見靈體，是最可靠的線索
 // ====================================================================
-const cat = buildCat();
+export const cat = buildCat();
 cat.bubble = new Bubble();
 cat.sayT = 3;
 cat.mesh = cat.group;
@@ -1203,26 +1203,24 @@ export function propLanded(pos, infused, prop = null) {
 // ====================================================================
 // 戰鬥
 // ====================================================================
+export const DOWN_MERIT = 20, DOWN_MANA = 30;
 export function hitPlayer(dmg) {
+  if (state.weakTimer > 0) { for (const v of state.visitors) if (v.aggro > 0) calm(v); return; }   // 倒地或爬行中不會再被打
   state.mana = Math.max(0, state.mana - dmg);
   state.hitsTaken += dmg;
   state.shakeTime = 0.28;
   SFX.hit();
   flash('rgba(220,38,38,0.42)');
   if (state.hitsTaken >= 30) {
-    // 重創：傳送到遠處、清除所有仇恨、療癒 10 秒
+    // 被打散：倒在地上慢慢消失，再從家裡隨便一處地板冒出來，只能用爬的，爬到矮桌才恢復（動畫在 player.js）
     state.hitsTaken = 0;
-    state.weakTimer = 10;
-    state.sprinting = false;
-    state.hiding = null;
+    state.weakTimer = 1; state.toAltar = true;
     for (const v of state.visitors) if (v.aggro > 0) calm(v);
-    const far = POI.roam.filter(p => dist2(p.x, p.z, player.x, player.z) > 9);
-    const dest = pick(far.length ? far : POI.roam);
-    player.x = dest.x; player.z = dest.z;
-    SFX.phase();
-    flash('rgba(168,85,247,0.55)');
-    addMerit(-5);
-    toast('💫 被打散了！功德 -5，療癒 10 秒（仇恨已清除）');
+    hooks.scatter();
+    me.bubble.say('我快魂飛魄散了');
+    state.mana = Math.max(0, state.mana - DOWN_MANA);
+    addMerit(-DOWN_MERIT);
+    toast(T`💀 被打倒了（功德-${DOWN_MERIT}　神力-${DOWN_MANA}）`);
   }
   hooks.hud();
 }
@@ -1877,7 +1875,7 @@ export function punchShout() {
 }
 export function updateBubbles(dt) {
   me.mesh.position.x = player.x; me.mesh.position.z = player.z;
-  placeBubble(me, dt, 1.15);
+  placeBubble(me, dt, state.downT > 0 ? 0.95 : state.weakTimer > 0 ? 0.75 : 1.15);
   for (const v of state.visitors) placeBubble(v, dt, v.bubH);
   for (const a of extraBubbles) placeBubble(a, dt, 2.2);
   placeBubble(owner, dt, owner.lying ? 0.9 : 2.14);

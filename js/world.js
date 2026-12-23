@@ -1170,6 +1170,17 @@ export function absorbBurst(count, strong, target) {
   }
 }
 
+// 魂飛魄散：身體化成光點往上飄走；back＝反過來聚攏回來
+export function scatterBurst(x, z, back = false) {
+  for (let i = 0; i < 46; i++) {
+    const a = Math.random() * Math.PI * 2, r = Math.random() * 0.42, up = 0.7 + Math.random() * 1.1, turn = (Math.random() - 0.5) * 2.4;
+    sparks.emit({
+      wait: Math.random() * (back ? 0.3 : 1.1), dur: back ? 0.8 : 1.3 + Math.random() * 0.8, size: 0.1 + Math.random() * 0.12, k: 0.9,
+      at: (t, v) => { const s = back ? 1 - t : t, q = r + s * 0.5; v.set(x + Math.sin(a + turn * s) * q, 0.14 + up * s, z + Math.cos(a + turn * s) * q); },
+    });
+  }
+}
+
 export function updateWorld(dt, t) {
   G.uTime.value = t;
   started = true;

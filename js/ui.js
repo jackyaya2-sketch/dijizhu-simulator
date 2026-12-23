@@ -1,5 +1,5 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
-import { state, RANKS, SFX, hooks, clockText, audio, PROFILES } from './core.js';
+import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES } from './core.js';
 import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE, MEMORIES } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
@@ -70,7 +70,12 @@ export function updateHUD() {
   show(os, fest ? T`${txt} 🏮${fest.name}` : txt); os.style.color = colr;
   const cur = RANKS[state.rank], next = RANKS[state.rank + 1];
   show($('rank-title'), cur.title);
-  if (next) {
+  const slip = state.rank > 0 && state.merit < cur.at;   // 低於門檻：改成紅色，剩多少就快降階
+  $('rank-row').classList.toggle('slip', slip);
+  if (slip) {
+    $('rank-fill').style.width = `${Math.max(0, (1 - (cur.at - state.merit) / DEMOTE) * 100)}%`;
+    $('rank-num').innerHTML = `<i>${tr('功德')} </i><span class="mini">⚠️</span>${Math.round(state.merit)}/${cur.at}`;
+  } else if (next) {
     $('rank-fill').style.width = `${Math.max(0, Math.min(100, ((state.merit - cur.at) / (next.at - cur.at)) * 100))}%`;
     $('rank-num').innerHTML = `<i>${tr('功德')} </i><span class="mini">📿</span>${Math.round(state.merit)}/${next.at}`;
   } else {
