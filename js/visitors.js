@@ -1211,8 +1211,13 @@ export function propLanded(pos, infused, prop = null) {
 // 戰鬥
 // ====================================================================
 export const DOWN_MERIT = 20, DOWN_MANA = 30;
-export function hitPlayer(dmg) {
-  if (state.weakTimer > 0) { for (const v of state.visitors) if (v.aggro > 0) calm(v); return; }   // 倒地或爬行中不會再被打
+// priest：道士打的。靈體不打爬行中的地基主，道士照打，而且一下就再倒一次
+export function hitPlayer(dmg, priest = false) {
+  if (state.weakTimer > 0) {
+    for (const v of state.visitors) if (v.aggro > 0) calm(v);
+    if (!priest || state.downT > 0) return;
+    state.hitsTaken = 30;
+  }
   if (state.lockIn) return;
   state.mana = Math.max(0, state.mana - dmg);
   state.hitsTaken += dmg;
@@ -1911,6 +1916,16 @@ export const extraBubbles = [];   // 道士等不在訪客名單裡的角色
 const PUNCH_LINES = ['超度你！', '超派鐵拳！', '吃我一拳！', '給我出去！', '這裡我罩的！', '香火之力！', '送你上路！', '地基主正拳！'];
 const me = { mesh: { position: { x: 0, y: 0, z: 0 } }, bubble: new Bubble(), last: '' };
 export function mutter(lines) { me.bubble.say(pick(lines)); }   // 地基主的自言自語
+// 爬行時一路喊餓：講完一句，隔一下再講下一句，不會連續講同一句
+const CRAWL_LINES = ['我好餓', '我要雞腿', '我快魂飛魄散了', '我....', '啊.....啊.....', '我的查克拉沒了....'];
+let moanT = 0;
+export function moan(dt) {
+  if (dialog.active || state.hiding || me.bubble.busy) { moanT = 0.6; return; }
+  if ((moanT -= dt) > 0) return;
+  me.last = pick(CRAWL_LINES.filter(l => l !== me.last));
+  me.bubble.say(me.last, 1.5);
+}
+export function hush() { if (CRAWL_LINES.includes(me.bubble.msg)) me.bubble.hold = Math.min(me.bubble.hold, 0.3); }   // 恢復了就不喊了
 export function punchShout() {
   me.last = pick(PUNCH_LINES.filter(l => l !== me.last));
   me.bubble.shout(me.last, 1.1);

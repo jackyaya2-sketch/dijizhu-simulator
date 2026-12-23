@@ -16,7 +16,7 @@ const CALL_DELAY = 30, CHANT = 10, SMOKE = 40, SEARCH_TIME = 90;
 const ZONES = [['entry', 'bath', 'balcony', 'kitchen'], ['living', 'study', 'bedroom'], ['guest', 'storage', 'tea']];
 const tao = state.tao;
 const taoists = [];
-let ev = null;
+let ev = null, safeT = 0;   // safeT：剛從地板冒出來時，道士還沒看到你的時間
 const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
 // ---------- 煙霧粒子 ----------
@@ -149,7 +149,7 @@ function endEvent(kind) {
 
 // ---------- 視線 ----------
 function sees(t) {
-  if (state.hiding || state.weakTimer > 0) return false;
+  if (state.hiding || safeT > 0) return false;   // 趴著爬也看得到
   const p = t.mesh.position, d = dist2(p.x, p.z, player.x, player.z);
   const room = roomAt(player.x, player.z);
   const k = room && !lightOn(room.id) ? 0.5 : 1;   // 關燈的房間，他只看得到一半遠
@@ -161,6 +161,22 @@ function sees(t) {
   }
   return losClear(p.x, p.z, player.x, player.z);
 }
+// 打人時喊的話，不會連續喊同一句
+const HIT_LINES = ['孽畜！', '哪裡走！', '著！', '急急如律令！', '看劍！'], CRAWL_HIT = ['孽畜！', '哪裡走！', '孽畜，還想爬！'];
+// 道士動手。回傳 true：把你打倒了
+function strike(t, dmg, lines = HIT_LINES) {
+  const crawling = state.weakTimer > 0;
+  const list = crawling ? CRAWL_HIT : lines;
+  t.hitLine = pick(list.length > 1 ? list.filter(l => l !== t.hitLine) : list);
+  t.bubble.shout(t.hitLine, 1.8);
+  t.swingT = 0.5;
+  hitPlayer(dmg, true);
+  if (state.downT <= 0) return false;
+  if (ev.tier === 3 && !crawling) { addIncense(-10); toast('💫 被道士打散了（香火-10）'); }   // 爬行中再被打，香火不重複扣
+  for (const o of taoists) if (o.mode === 'chase') backToPatrol(o);   // 道士以為收掉了
+  return true;
+}
+hooks.priestNear = (x, z) => taoists.some(t => dist2(t.mesh.position.x, t.mesh.position.z, x, z) < 10);
 function spotted(t) {
   ev.spotted = true;
   const medium = state.visitors.find(v => v.type === 'medium' && !v.gone && insideHouse(v.mesh.position.x, v.mesh.position.z));
@@ -181,9 +197,7 @@ function spotted(t) {
     t.meter = 0.2;
     if (t.atkCd > 0) return;
     t.atkCd = 3;
-    say(t, '退！');
-    hitPlayer(10);
-    toast('🧂 被鹽米灑到了（神力-10）');
+    if (!strike(t, 10, ['孽畜，退！', '哪裡走！'])) toast('🧂 被鹽米灑到了（神力-10）');
     return;
   }
   say(t, ['何方妖孽！', '哪裡跑！', '孽障，現形了！']);
@@ -316,13 +330,7 @@ function updateOne(t, dt, time) {
     t.lostT = vis ? 0 : t.lostT + dt;
     if (vis && d < 1.6 && t.atkCd <= 0) {
       t.atkCd = 1.3;
-      say(t, ['著！', '急急如律令！']);
-      hitPlayer(20);
-      if (state.weakTimer > 0) {   // 被打散：道士以為收掉了
-        if (ev.tier === 3) { addIncense(-10); toast('💫 被道士打散了（香火-10）'); }
-        for (const o of taoists) if (o.mode === 'chase') backToPatrol(o);
-        return;
-      }
+      if (strike(t, 20)) return;
     }
     // 師父會丟符把你定住
     if (t.role === 'master' && ev.tier === 3) {
@@ -384,13 +392,10 @@ function updateOne(t, dt, time) {
       if (t.waitT <= 0) {
         if (r.spot && state.hiding === r.spot.entry) {   // 打開藏身處，抓個正著
           state.hiding = null;
-          say(t, '躲在這裡！');
           SFX.drum();
           toast(T`🚪 ${r.spot.name}被打開了！`);
           ev.spotted = true;
-          hitPlayer(20);
-          if (state.weakTimer > 0) { if (ev.tier === 3) { addIncense(-10); toast('💫 被道士打散了（香火-10）'); } }
-          else taoists.forEach(chase);
+          if (!strike(t, 20, ['孽畜，躲在這裡！'])) taoists.forEach(chase);
           t.ri++;
           return;
         }
@@ -414,7 +419,7 @@ function updateOne(t, dt, time) {
       if (t.bellT <= 0) {
         t.bellT = 10;
         if (d < 14) SFX.bell();
-        if (d < 4 && !state.hiding && state.weakTimer <= 0) {
+        if (d < 4 && !state.hiding && safeT <= 0) {
           t.mode = 'look'; t.waitT = 3;
           setDest(t, player.x, player.z);
           say(t, '鈴響了…這附近有東西。');
@@ -439,6 +444,11 @@ function updateOne(t, dt, time) {
   t.fig.head.rotation.y += (headWant - t.fig.head.rotation.y) * Math.min(1, dt * 5);
   t.coneG.rotation.y = t.fig.head.rotation.y;
   animateFigure(t.fig, time, t.moving, t.pose, t.phase);
+  if (t.swingT > 0) {   // 舉劍往下劈
+    t.swingT -= dt;
+    const k = Math.max(0, t.swingT / 0.5);
+    t.fig.armR.rotation.set(-2.6 * k - 0.4, 0, 0); t.fig.body.rotation.x += 0.3 * Math.sin(k * Math.PI);
+  }
 }
 
 function updateSmoke(dt, time) {
@@ -496,6 +506,7 @@ export function updateTaoists(dt, time) {
     if (tao.pending.t <= 0) startEvent(tao.pending.tier);
     else if (tao.pending.t < 12) setStatusBar(T`☎️ 道士 ${Math.ceil(tao.pending.t)} 秒後到（${TIER_NAME[tao.pending.tier]}）`);
   }
+  safeT = state.downT > 0 ? 3 : Math.max(0, safeT - dt);
   if (!tao.active) return;
   tao.watched = false;
   if (!ev.ended) {

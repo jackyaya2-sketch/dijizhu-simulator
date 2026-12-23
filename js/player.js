@@ -9,7 +9,7 @@ import { buildFist } from './acts.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
   talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, catPrey, owner, ownerAt,
-  punchShout, zap, onScreen, chestOf, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter,
+  punchShout, zap, onScreen, chestOf, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter, moan, hush,
 } from './visitors.js';
 import { openDream, readMemento, askStove } from './lore.js';
 import * as donate from './donate.js';   // 整包拿：剛更新時手機可能還留著舊的 donate.js，指名要新功能會讓整個遊戲打不開
@@ -659,14 +659,14 @@ function placeGoal() {
   goalEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(1.25)`;
   goalEl.style.setProperty('--a', `${a.toFixed(3)}rad`);
 }
-function randomFloor() {   // 離現在的位置 9 公尺以上、離矮桌 8 公尺以上、沒有家具的地板
+function randomFloor() {   // 離現在的位置 9 公尺以上、離矮桌 8 公尺以上、道士不在附近、沒有家具的地板
   let best = null;
   for (let i = 0; i < 200; i++) {
     const [x0, x1, z0, z1] = ROOMS[Math.floor(Math.random() * ROOMS.length)].rect;
     const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0);
     if (!insideHouse(x, z) || !canStand(x, z, undefined, 0.5)) continue;
     best = { x, z };
-    if (dist2(x, z, player.x, player.z) > 9 && dist2(x, z, POI.altar.x, POI.altar.z) > 8) break;
+    if (dist2(x, z, player.x, player.z) > 9 && dist2(x, z, POI.altar.x, POI.altar.z) > 8 && !hooks.priestNear(x, z)) break;
   }
   return best || POI.roam[0];
 }
@@ -717,7 +717,7 @@ export function updatePlayer(dt, t) {
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;
-    const speed = state.weakTimer > 0 ? 1.6 : state.phasing ? 5.6 : (fast ? 6.2 * (1 + 0.2 * power('step')) : 3.7) * (1 - 0.5 * state.chill);
+    const speed = state.weakTimer > 0 ? 0.8 : state.phasing ? 5.6 : (fast ? 6.2 * (1 + 0.2 * power('step')) : 3.7) * (1 - 0.5 * state.chill);
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     const vx = (sin * ny + cos * nx) * speed * dt;
     const vz = (cos * ny - sin * nx) * speed * dt;
@@ -736,12 +736,14 @@ export function updatePlayer(dt, t) {
   const [fall, seen] = updateDown(dt);
   if (weakOn !== state.weakTimer > 0) document.body.classList.toggle('weak', weakOn = state.weakTimer > 0);   // 不能用的按鈕變暗
   if (state.weakTimer > 0 && state.downT <= 0) {
+    moan(dt);
     if (!state.toAltar) state.weakTimer = Math.max(0, state.weakTimer - dt);
     else if (byAltar()) {
       state.toAltar = false; state.weakTimer = 0; lastKey = '';
       SFX.holy(); flash('rgba(251,191,36,0.35)'); absorbBurst(14, true, player);
       toast('✨ 靠著香火，恢復正常了');
     }
+    if (state.weakTimer <= 0) hush();
   }
   if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - dt);
   if (state.punchCd > 0) state.punchCd -= dt;
@@ -821,7 +823,7 @@ export function updatePlayer(dt, t) {
     avatar.body.rotation.set(-Math.PI / 2 * fall, 0, 0); avatar.head.rotation.set(0.12 * fall, 0, Math.sin(t * 2.2) * 0.12);
     R.set(-0.25, 0, -1.25 * fall); L.set(-0.25, 0, 1.25 * fall); avatar.footL.rotation.set(0, 0, 0.3 * fall); avatar.footR.rotation.set(0, 0, -0.3 * fall);
   } else if (crawlK > 0.01) {
-    const c = Math.sin(t * 5.2) * (walk ? 1 : 0.06), k = crawlK;
+    const c = Math.sin(t * 2.6) * (walk ? 1 : 0.06), k = crawlK;
     avatar.group.position.y = 0.1 * k + Math.abs(c) * 0.012;
     avatar.body.rotation.set(1.36 * k, 0, c * 0.1 * k); avatar.head.rotation.set(-0.95 * k + (walk ? 0 : 0.28), c * 0.12, 0);
     R.set(-2.75 * k + c * 0.42, 0, -0.32 * k); L.set(-2.75 * k - c * 0.42, 0, 0.32 * k);
