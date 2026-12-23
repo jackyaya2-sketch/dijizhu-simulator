@@ -6,6 +6,7 @@ import { owner, ownerGoTo, ownerAt, say, banish, spawnVisitor, stillHere, go, wa
 import { toast, banner } from './ui.js';
 import { T } from './i18n.js';
 import { IDENT } from './people.js';
+import { gaze } from './gaze.js';
 
 // ---------- 雨 ----------
 const N = 900, rain = (() => {
@@ -97,7 +98,11 @@ function gone(how) {
   owner.awakeSpot = 'sofa'; owner.wanderT = 40;
   if (!stillHere(v)) return;
   if (how === 'hit') { addMerit(-3); toast('👋 他只是想躲雨…（功德-3）'); return; }
-  if (how === 'yes') {
+  gaze([v], () => settle(v, kind, how === 'yes'));
+}
+// 門外那個人聽到答案以後的反應
+function settle(v, kind, open) {
+  if (open) {
     if (kind === 'human') {
       reveal(v, '他只是來躲雨的人', 'good', '主人泡了熱茶給他　香火 +8　功德 +6');
       addIncense(8); addMerit(6); judged(v, true);

@@ -149,7 +149,7 @@ function newTale() {
 SCRIPTS.guest = v => {
   v.onTalk = v.onBow = meet;
   v.onHit = x => {
-    x.hurt = (x.hurt || 0) + 1; SFX.hit();
+    x.hurt = (x.hurt || 0) + 1;
     if (x.hurt < 2) { say(x, '別、別打，我只是來問事情。'); return; }
     addMerit(-5); judged(x, false); toast('💨 你把客人打跑了，沒人知道他說的是真是假（功德-5）');
     close(x);

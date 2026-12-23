@@ -4,6 +4,7 @@ import { state, SFX, hooks } from './core.js';
 import { openModal, dialog } from './ui.js';
 import { T, tr, getLang } from './i18n.js';
 import { saveNow } from './save.js';
+import { settled } from './gaze.js';
 
 const LINK = 'https://jackyaya2-sketch.github.io/dijizhu-simulator/';
 const NEAR = 17;   // 鬧鬼到這裡就來問：道士在 20 會來
@@ -67,10 +68,11 @@ export function inviteSOS() {
 export function askShare(kind) { if (kind !== 'pc') SFX[kind === 'phone' ? 'bell' : 'creak'](); ask(kind); }
 // 電腦打開後才問，一天問一次，不然每次拿它嚇人都會跳出來
 export function sharePC() {
-  if (state.pcAskDay === state.dayCount) return;
-  setTimeout(() => {
-    if (!state.pcOn || state.paused || state.gameOver || state.movingOut || dialog.active || state.story.scene || state.lockIn) return;
+  const later = () => {
+    if (state.pcAskDay === state.dayCount || !state.pcOn || state.paused || state.gameOver || state.movingOut || dialog.active || state.story.scene || state.lockIn) return;
+    if (!settled()) { setTimeout(later, 400); return; }   // 有人被電腦嚇到：先看完他的反應
     state.pcAskDay = state.dayCount;
     ask('pc');
-  }, 1500);
+  };
+  setTimeout(later, 1500);
 }

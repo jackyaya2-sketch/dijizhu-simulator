@@ -134,6 +134,7 @@ export const hooks = {
   charm() {}, charmOut() {}, reno() {}, renoEnd() {},
   scatter() {}, weaken() {},   // player.js 填入：被打散倒地、變虛弱
   priestNear() { return false; },   // taoist.js 填入：這個位置離道士太近
+  chased() { return false; }, heard() { return []; }, bothered() { return []; },   // 道士正在追你；這個聲音會引來哪些道士、會吵到哪個魔神仔
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開
   // 強敵、能力、主線、颱風、隨機故事（foes / powers / story / storm / tales 填入）
   foeHit() {}, loud() {}, powerUp() {}, moved() {}, stove() { return null; }, startle() { return false; },

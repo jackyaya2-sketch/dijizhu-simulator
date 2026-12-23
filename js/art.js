@@ -11,7 +11,7 @@ export function paint(i, w = 1, h = 1) {
   return at(x + (cw - pw) / 2, y + (ch - ph) / 2, pw, ph, 2);
 }
 export const SIGN = {
-  offer: at(1024, 576, 256, 128), notes: at(1280, 576, 384, 288), calendar: at(1664, 576, 160, 240), stove: at(1824, 576, 96, 128), talisman: at(1920, 576, 128, 320),
+  offer: at(1024, 576, 256, 128), notes: at(1280, 576, 384, 288), calendar: at(1664, 576, 160, 240), talisman: at(1920, 576, 128, 320),
   plaque: at(1472, 864, 288, 78), fu: at(1152, 704, 128, 128), ink: at(1888, 896, 160, 112),
   coupletL: at(1024, 704, 64, 320), coupletR: at(1088, 704, 64, 320), coupletT: at(1152, 880, 320, 64), seal: at(1760, 832, 128, 192),
 };
@@ -59,9 +59,6 @@ function signs() {
     text('初一', X + 80, Y + 72, 26, '#7a6a50', 700); text('15', X + 80, Y + 134, 88, '#b3261e'); text('宜祭祀', X + 48, Y + 202, 24, '#3b2a1a', 700); text('忌動土', X + 118, Y + 202, 24, '#3b2a1a', 700);
     box(X + 79, Y + 188, 2, 32, '#c9b48a');
   }
-  // 灶君
-  box(1824, 576, 96, 128, '#b91c1c'); g.strokeStyle = '#fbbf24'; g.lineWidth = 6; g.strokeRect(1829, 581, 86, 118);
-  text('灶', 1872, 614, 46, '#fde68a'); text('君', 1872, 666, 46, '#fde68a');
   // 符紙
   {
     const X = 1920, Y = 576;

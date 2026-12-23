@@ -3,6 +3,7 @@
 // 重點：外觀從共用池隨機抽，身分另外指定，所以不能靠衣服認人，只能看行為。
 import { THREE, pick, state } from './core.js';
 import { T, tr } from './i18n.js';
+import './cast.js';   // 主線人物的精緻造型
 
 // 人物模型在 figures.js（外觀從共用池隨機抽）
 export { randomLook, buildFigure, animateFigure, setFigureOpacity, restyle, buildCat } from './figures.js';
@@ -47,47 +48,55 @@ export function setLabel(sprite, text, color = '#e5e7eb') {
 // 身分資料
 //   cls：human / spirit    side：good / pass / bad / deity / wander / evil / flag
 //   look：外觀傾向（不是保證）  barks：頭頂泡泡短句（偷聽線索）
+//   pals：常常結伴來。p 機率、max 最多再帶幾位、who 帶的是誰、say 同行的人說的話。好人壞人都會帶人來，所以人多人少看不出好壞
 // ====================================================================
 export const IDENT = {
   friend: {
     cls: 'human', side: 'good', name: '來訪親友', icon: '🍊', speed: 1.9, nerve: 50,
     look: () => pick([{ carry: 'gift' }, { carry: 'gift', old: true }, {}]),
+    pals: { p: 0.8, max: 3, who: ['friend', 'friend', 'kid'], say: ['你家好寬敞', '伴手禮放這裡喔', '好久沒來了', '這茶好香', '小朋友別亂跑'] },
     tells: '會按門鈴、喊人；主人在家就坐下聊天，不在就放下伴手禮離開。',
     barks: { enter: ['有人在家嗎？', '我帶了水果來'], chat: ['最近身體好嗎', '孩子都大了吧', '有空來我家坐'], alone: ['不在啊…', '東西放門口好了'] },
   },
   medium: {
     cls: 'human', side: 'good', name: '陰陽眼朋友', icon: '🔮', speed: 1.8, nerve: 90, seesYou: true,
     look: () => pick([{ shirt: '紫衣' }, {}, { hairStyle: 'long' }]),
+    pals: { p: 0.4, max: 1, who: ['friend'], say: ['她說這屋子有神明', '你在跟誰打招呼？'] },
     tells: '是活人，卻會轉頭看你。對她互動，她會告訴你屋裡誰不是人。',
     barks: { enter: ['打擾了～', '這屋子…有人守著'], chat: ['你家氣場不錯', '神桌要常擦喔'], alone: ['…你好啊', '辛苦了'] },
   },
   delivery: {
     cls: 'human', side: 'pass', name: '外送員', icon: '🛵', speed: 2.3, nerve: 60,
     look: () => pick([{ hat: 'helmet', carry: 'box' }, { hat: 'helmet', carry: 'box' }, { hat: 'cap', carry: 'box' }]),
+    pals: { p: 0.3, max: 1, who: ['delivery'], say: ['這箱有點重', '小心門檻'] },
     tells: '快步走到玄關，放下東西就走，不會往屋裡去。',
     barks: { enter: ['外送喔！', '餐點放門口囉'], leave: ['趕下一單', '謝謝～'] },
   },
   repair: {
     cls: 'human', side: 'pass', name: '水電師傅', icon: '🔧', speed: 1.9, nerve: 70,
     look: () => pick([{ carry: 'toolbox', hat: 'cap' }, { carry: 'toolbox' }]),
+    pals: { p: 0.5, max: 1, who: ['repair'], say: ['師傅，扳手給你', '我去關水', '這個我會'] },
     tells: '直接走去浴室或廚房修東西，修完就離開。',
     barks: { enter: ['屋主叫我來修的', '水管在哪邊？'], work: ['這條有點漏', '鎖緊就好了', '墊片老化了'], leave: ['修好了喔'] },
   },
   neighbor: {
     cls: 'human', side: 'pass', name: '鄰居阿姨', icon: '🧐', speed: 1.6, nerve: 35,
     look: () => pick([{ hairStyle: 'bun', old: true }, { hairStyle: 'bun' }, { hairStyle: 'long' }]),
+    pals: { p: 0.6, max: 2, who: ['neighbor'], say: ['你看你看', '我就說吧', '他們家好乾淨', '走啦走啦'] },
     tells: '探頭探腦但不碰東西，看一圈就走。嚇到她會四處去講。',
     barks: { enter: ['門怎麼沒關？', '有人在嗎～'], work: ['這沙發新買的？', '神桌擦得真亮', '聽說這家怪怪的'], leave: ['改天再來'] },
   },
   thief: {
     cls: 'human', side: 'bad', name: '小偷', icon: '🥷', speed: 1.25, nerve: 60,
     look: () => pick([{}, { carry: 'toolbox', hat: 'cap' }, { carry: 'bag' }, { hat: 'cap' }, { hat: 'helmet', carry: 'box' }]),
+    pals: { p: 0.35, max: 1, who: ['thief'], say: ['我幫你把風', '快一點啦', '外面有沒有人？'] },
     tells: '只挑主人不在或睡著時來。不按門鈴、放輕腳步、東張西望，直奔臥室或書房的櫃子。',
     barks: { enter: ['…沒人吧', '（躡手躡腳）'], work: ['值錢的在哪…', '快、快', '這抽屜鎖著'], leave: ['得手了'] },
   },
   scammer: {
     cls: 'human', side: 'bad', name: '詐騙推銷', icon: '💼', speed: 1.9, nerve: 100,
     look: () => pick([{ carry: 'case', shirt: '白衣' }, { carry: 'case' }, { carry: 'bag' }]),
+    pals: { p: 0.4, max: 1, who: ['scammer'], say: ['我自己也有買', '大家都賺到錢了'] },
     tells: '挑主人在家時上門，纏著主人講話。靠近偷聽，滿口保證獲利、今天簽約。',
     barks: { enter: ['您好，打擾一下', '有個好消息'], chat: ['保證獲利', '今天簽有優惠', '只剩最後名額', '先匯訂金就好'], alone: ['沒人在？', '嘖'] },
   },
@@ -106,12 +115,14 @@ export const IDENT = {
   kid: {
     cls: 'human', side: 'good', name: '親戚的小孩', icon: '🧒', speed: 2.2, nerve: 90, seesYou: true,
     look: () => ({ scale: 0.62, hairStyle: pick(['short', 'bun']) }),
+    pals: { p: 0.6, max: 2, who: ['kid'], say: ['等我、等我！', '我也看到了', '他飄起來了耶'] },
     tells: '小孩子看得見你，會跟著你跑、指著你說話。對他行禮逗他笑。',
     barks: { enter: ['阿伯好～', '我來玩了'], chat: ['那裡有小小的地基主', '等等我嘛', '你的帽子好好笑', '嘻嘻'], leave: ['小地基主掰掰'] },
   },
   insurance: {
     cls: 'human', side: 'pass', name: '保險業務', icon: '📋', speed: 1.9, nerve: 100,
     look: () => pick([{ carry: 'case', shirt: '白衣' }, { carry: 'case' }, { carry: 'bag' }]),
+    pals: { p: 0.4, max: 1, who: ['insurance'], say: ['主管說不要勉強客人', '資料我來放'] },
     tells: '外表和詐騙推銷一模一樣，但他說的是「不勉強」「您參考看看」，主人不要他就走。別嚇他；主人擲筊問你時，聖筊陰筊都不會出事。',
     barks: { enter: ['您好，打擾一下', '耽誤您兩分鐘'], chat: ['不勉強的', '您參考看看', '資料留給您', '有需要再聯絡'], alone: ['不在家啊', '改天再來'], leave: ['謝謝，打擾了'] },
   },
@@ -129,13 +140,14 @@ export const IDENT = {
   },
   deity: {
     cls: 'spirit', side: 'deity', name: '土地公', icon: '🧓', speed: 1.3, hp: 75,
-    look: () => ({ old: true, hairStyle: pick(['thin', 'short']) }),
+    look: o => (o.story ? { fix: { cast: 'earth', shirtName: '紅衣', scale: 1 } } : { old: true, hairStyle: pick(['thin', 'short']) }),   // 平常微服出巡，只有主線最後才穿成神明的樣子
     tells: '微服出巡，看起來像普通老人。貓會趴下呼嚕，孤魂會鞠躬，惡靈會閃避。對他行禮。',
     barks: { idle: ['嗯…', '香火還行', '這家不錯', '呵呵'] },
   },
   wander: {
     cls: 'spirit', side: 'wander', name: '孤魂野鬼', icon: '🕯️', speed: 1.4, hp: 50,
     look: () => pick([{}, {}, { old: true }, { hat: 'helmet', carry: 'box' }, { carry: 'bag' }, { carry: 'toolbox' }]),
+    pals: { p: 0.4, max: 2, who: ['wander'], say: ['……', '我陪你等', '那裡好亮…'] },
     tells: '無害，只是有心願未了。對他互動，聽他說心願，幫他完成，他才會安心離開。',
     barks: { idle: ['……', '唉…'] },
   },
@@ -178,12 +190,13 @@ export const IDENT = {
   ancestor: {
     cls: 'spirit', side: 'ancestor', name: '祖先（公媽）', icon: '🪦', speed: 1.3, hp: 60,
     look: () => ({ old: true, hairStyle: pick(['bun', 'thin', 'short']) }),
+    pals: { p: 0.6, max: 1, who: ['ancestor'], say: ['孩子們都好', '我陪老伴回來看看'] },
     tells: '這家的祖先回來看子孫。穿過牆直接走到客廳神桌前，坐在蒲團上看著家裡。對他行禮；打他會大扣香火。',
     barks: { idle: ['都長這麼大了', '神桌擦得很乾淨', '好、好', '家裡平安就好'] },
   },
   reaper: {
     cls: 'spirit', side: 'reaper', name: '鬼差（七爺八爺）', icon: '⛓️', speed: 1.5, hp: 999,
-    look: o => (o.mate ? { shirt: '黑衣', hat: 'tall', hatColor: 0x111111, scale: 0.8 } : { shirt: '白衣', hat: 'tall', hatColor: 0xf8fafc, scale: 1.2 }),
+    look: o => ({ fix: o.mate ? { cast: 'eight', shirtName: '黑衣', scale: 0.8 } : { cast: 'seven', shirtName: '白衣', scale: 1.2 } }),
     tells: '一高一矮一起來，隔著牆也筆直走向屋裡的孤魂或惡靈，要把他帶走。對他行禮；孤魂的心願還沒完成時，行禮可以求寬限 60 秒。對他揮拳或拿東西砸他會被重罰。',
     barks: { idle: ['公務在身', '時辰快到了', '……'] },
   },
@@ -214,7 +227,7 @@ export const IDENT = {
   sister: {
     cls: 'spirit', side: 'sister', icon: '🏴', speed: 1.15, hp: 640, chaseText: '🏴 她衝著你來了！', fight: { sp: 3.7, dmg: 12, cd: 1.25 },
     get name() { return state.story.ch > 4 ? '阿蘭' : '拿黑旗的女人'; },   // 第四章才知道她是誰
-    look: () => ({ fix: { shirt: 0x3a5a86, shirtName: '藍衣', top: 'dress', prop: 1, pants: 0x27364f, legs: 'bare', shoes: 'slipper', skin: 0xdde3ea, hair: 0x14121a, hairStyle: 'long', eyes: 'dot', hat: null, carry: null, scale: 0.98, old: false, glasses: false, girth: 0.95, beard: false } }),
+    look: () => ({ fix: { cast: 'alan', shirtName: '藍衣', scale: 0.98 } }),
     tells: '拿著黑令旗，找了一百年的人。閻王准她討命，神明不能插手。',
     barks: { idle: ['……', '我找了好久…'] },
   },
@@ -340,6 +353,7 @@ export const HOME_GUIDE = [
   '<b>坐下休息</b>：沙發、椅子、床、蒲團都能坐或躺。坐著每 2 秒神力 +1，躺著或打坐每秒 +1。推搖桿就起身。',
   '<b>陪主人</b>：坐在醒著的主人旁邊 8 秒，他會覺得家裡很安心，香火 +3、功德 +1，一天一次。',
   '<b>鏡子</b>：玄關和浴室的鏡子只照得出活人。比一比附近站著幾位、鏡子裡有幾個人影，就知道有沒有靈體。',
+  '<b>結伴來的人</b>：客人常常兩三個一起來。嚇到其中一個，整夥都會跑，功過只算一次。也會有路過的好兄弟進來歇腳，歇夠了自己會走，打跑他們沒有功德。',
   '<b>神明桌</b>：每天可以請安一次，神力 +10、功德 +1。',
   '<b>連續沒看走眼</b>：趕對壞人、送對靈體，連續第 3 次起每次多得功德 +1、香火 +1；嚇錯好人就從頭算。',
   '<b>馬桶、鋼琴、搖椅</b>：自己沖水、自己響、自己搖都會嚇到活人，主人醒著在家也會算鬧鬼。沖水聲和琴聲還能把巡視的道士引過去。',

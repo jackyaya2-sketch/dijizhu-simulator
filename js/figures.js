@@ -24,7 +24,8 @@ const CAPS = [0x2f4a7c, 0xa8362e, 0x3a6a48, 0x33363c, 0xc79a4a];
 const SKIRTY = ['long', 'bun', 'bob', 'pony', 'perm', 'pigtails'];
 
 export function randomLook(t = {}) {
-  const shirt = t.shirt ? SHIRTS.find(s => s[1] === t.shirt) : pick(SHIRTS);
+  const spare = SHIRTS.filter(s => !t.worn?.includes(s[1]));   // worn：屋裡已經有人穿的顏色。盡量不撞衫，「穿紅衣的那位」才指得清楚
+  const shirt = t.shirt ? SHIRTS.find(s => s[1] === t.shirt) : pick(spare.length ? spare : SHIRTS);
   const old = t.old ?? chance(0.18), small = (t.scale || 1) < 0.7;
   const hairStyle = t.hairStyle || (old ? pick(OLD_STYLES) : small ? pick(['short', 'bob', 'pigtails', 'short']) : pick(HAIR_STYLES));
   const top = t.hat === 'tao' ? 'tao' : t.hat === 'tall' ? 'robe' : t.carry === 'case' ? 'shirt' : t.carry === 'toolbox' ? pick(['overall', 'tee', 'polo'])
@@ -50,7 +51,7 @@ export function randomLook(t = {}) {
 // 造型零件
 // ====================================================================
 // 通過各點的平滑曲線：[[y, 值], …]
-function curve1(pts) {
+export function curve1(pts) {
   return y => {
     let i = 0; while (i < pts.length - 2 && y > pts[i + 1][0]) i++;
     const [x1, b] = pts[i], [x2, c] = pts[i + 1], a = pts[i - 1] || pts[i], d = pts[i + 2] || pts[i + 1], h = x2 - x1, t = clamp((y - x1) / h);
@@ -59,11 +60,11 @@ function curve1(pts) {
   };
 }
 // 橫切面是橢圓的筒子（身體、裙子、袍子）；a0~a1＝包住的角度（0 是正前方），wave＝衣褶
-function barrel(ys, { sz = 0.84, nu = 20, nv = 9, a0 = 0, a1 = TAU, wave = null, k = 1 } = {}) {
+export function barrel(ys, { sz = 0.84, nu = 20, nv = 9, a0 = 0, a1 = TAU, wave = null, k = 1 } = {}) {
   const f = curve1(ys), y0 = ys[0][0], y1 = ys[ys.length - 1][0];
   return surf(nu, nv, (u, v) => { const y = lerp(y0, y1, v), a = lerp(a0, a1, u), r = f(y) * k * (wave ? wave(a, v) : 1); return [Math.sin(a) * r, y, Math.cos(a) * r * sz]; }, { axis: true, wu: 1.2, wv: 0.6 });
 }
-const ring = (y, r, t, { sz = 0.84, a0 = PI, a1 = PI + TAU, n = 18, flat = 1, seg = 5, drop = 0 } = {}) => tube(Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.sin(a) * r, y - drop * Math.max(0, Math.cos(a)), Math.cos(a) * r * sz]; }), t, seg, { caps: a1 - a0 < TAU - 0.01, flat });
+export const ring = (y, r, t, { sz = 0.84, a0 = PI, a1 = PI + TAU, n = 18, flat = 1, seg = 5, drop = 0 } = {}) => tube(Array.from({ length: n + 1 }, (_, i) => { const a = lerp(a0, a1, i / n); return [Math.sin(a) * r, y - drop * Math.max(0, Math.cos(a)), Math.cos(a) * r * sz]; }), t, seg, { caps: a1 - a0 < TAU - 0.01, flat });
 
 // ---------- 頭：上圓下寬的腮幫子。az＝左右角度（0 正前方），po＝從頭頂算下來的角度 ----------
 const dir = (az, po) => [Math.sin(az) * Math.sin(po), Math.cos(po), Math.cos(az) * Math.sin(po)];
@@ -73,7 +74,7 @@ export const onHead = (az, po, k = 1) => {
 };
 const arc = (n, fn) => Array.from({ length: n + 1 }, (_, i) => fn(i / n * 2 - 1));
 // 把最後加進去的一片改成由中心往外漸層（腮紅）
-function blush(k, az, po, ra, rb2, skin, c) {
+export function blush(k, az, po, ra, rb2, skin, c) {
   const g = surf(14, 3, (u, v) => { const a = u * TAU; return onHead(az + Math.sin(a) * ra * v, po + Math.cos(a) * rb2 * v, 1.008); });
   const b = k.p.length / 3; k.add(g, skin);
   const A = new THREE.Color(skin.c).convertLinearToSRGB(), B = new THREE.Color(c).convertLinearToSRGB();
@@ -218,7 +219,7 @@ function hatOn(k, look) {
 }
 
 // ---------- 手、腳 ----------
-const HAND = [0.084, -0.41, 0.036];
+export const HAND = [0.084, -0.41, 0.036];
 function hand(k, s, skin, [x, y, z] = HAND) {
   k.add(ball(0.056, 11, 8), skin, s * x, y, z, { sx: 0.82, sy: 1.06, sz: 0.98 }); k.add(ball(0.024, 8, 6), skin, s * (x - 0.036), y + 0.012, z + 0.034, { sy: 1.35 });
 }
@@ -389,8 +390,8 @@ function carryKit(kind, look) {   // 回傳 [零件組, 掛在哪裡, 位置]
 }
 
 // ---------- 柔和的陰影：下巴底下、腋下、兩腿中間暗一點 ----------
-const HEAD = 1.3, ARM = 0.945;   // 頭、肩膀的高度
-const BLOBS = [[0, HEAD, 0, 0.27], [0, 0.9, 0, 0.19], [0, 0.68, 0, 0.215], [0.11, 0.25, 0, 0.075], [-0.11, 0.25, 0, 0.075], [0.31, 0.74, 0.01, 0.065], [-0.31, 0.74, 0.01, 0.065]];
+export const HEAD = 1.3, ARM = 0.945;   // 頭、肩膀的高度
+export const BLOBS = [[0, HEAD, 0, 0.27], [0, 0.9, 0, 0.19], [0, 0.68, 0, 0.215], [0.11, 0.25, 0, 0.075], [-0.11, 0.25, 0, 0.075], [0.31, 0.74, 0.01, 0.065], [-0.31, 0.74, 0.01, 0.065]];
 export function softShade(k, px, py, pz, skip = [], list = BLOBS, floor = true, s = 1) {
   for (let i = 0, n = k.p.length / 3; i < n; i++) {
     const x = k.p[i * 3] * s + px, y = k.p[i * 3 + 1] * s + py, z = k.p[i * 3 + 2] * s + pz, nx = k.n[i * 3], ny = k.n[i * 3 + 1], nz = k.n[i * 3 + 2]; let a = 1;
@@ -421,30 +422,55 @@ function makeKits(look) {
   const c = look.carry && carryKit(look.carry, look);
   return { kits, carry: c, ax, hs };
 }
-const figMat = () => { const m = material('live', { skin: true, ghost: 0.001, solid: 0.6 }); m.userData.own = true; return m; };
+const figMat = map => { const m = material('live', { skin: true, ghost: 0.001, solid: 0.6, ...(map ? { map } : {}) }); m.userData.own = true; m.userData.keepMap = !!map; return m; };
+// 主線人物的精緻造型由 cast.js 填進來：CASTS[名字](look) → { kits, ax, hs, map, parts：會晃的配件, after：每幀最後補的動作 }
+export const CASTS = {};
+// 精緻造型比較花時間，算過一次就留著：下次出場直接用，畫面不會頓一下
+const STORE = new Map();
+function castOf(look) {
+  const key = look.cast + (look.profile || ''), kept = STORE.get(key);
+  if (kept) return kept;
+  const m = CASTS[look.cast](look), keep = k => { const g = k.geometry(); g.userData.shared = true; return g; };
+  const made = { ax: m.ax, hs: m.hs, map: m.map, after: m.after || null, geo: Object.fromEntries(Object.entries(m.kits).map(([n, k]) => [n, keep(k)])), parts: (m.parts || []).map(p => ({ name: p.name, on: p.on, at: p.at, geo: keep(p.kit) })) };
+  STORE.set(key, made);
+  return made;
+}
+export const prepare = look => { castOf(look); };
+function build(look) {
+  if (look.cast) return castOf(look);
+  const m = makeKits(look); return { ...m, geo: Object.fromEntries(Object.entries(m.kits).map(([n, k]) => [n, k.geometry()])) };
+}
+function hang(fig, r) {   // 辮子、鬍子、鐵鍊這些自己會晃的配件
+  for (const q of Object.values(fig.bits || {})) q.removeFromParent();
+  fig.bits = {}; fig.after = r.after || null;
+  for (const p of r.parts || []) { const q = new THREE.Group(); q.position.set(...p.at); q.add(new THREE.Mesh(p.geo, fig.mat)); fig[p.on].add(q); fig.bits[p.name] = q; }
+}
 export function buildFigure(look) {
   look = { top: 'open', legs: 'long', shoes: 'sneaker', eyes: 'dot', girth: 1, prop: 0, scale: 1, hatColor: 0x33363c, hatKind: 'cap', ...look };
   if (look.hat === 'tao' && !look.old) { look.tash = look.carry !== 'bell' && !look.beard; look.worry = look.carry === 'bell'; look.eyes = 'dot'; look.glasses = false; }
   if (look.hat === 'tao' && look.old) { look.beard = true; look.hairStyle = 'bald'; look.eyes = 'smile'; look.hairBack = true; }
   if (look.hat === 'tall') { const w = look.hatColor > 0x808080; Object.assign(look, { hairStyle: w ? 'long' : 'short', hair: 0x1c1b1d, beard: false, glasses: false, eyes: w ? 'dot' : 'smile', skin: w ? 0xf3e6d8 : 0xe3b48c, girth: w ? 0.92 : 1.2, legs: 'long', cheek: w ? 0xe88a86 : 0xdc6a55 }); }
-  const mat = figMat(), { kits, carry: c, ax, hs } = makeKits(look), mesh = k => new THREE.Mesh(k.geometry(), mat);
+  const made = build(look), mat = figMat(made.map), { geo, carry: c, ax, hs } = made, mesh = q => new THREE.Mesh(q, mat);
   const g = new THREE.Group(), body = new THREE.Group(), part = (k, x, y, z) => { const q = new THREE.Group(); q.position.set(x, y, z); q.add(mesh(k)); body.add(q); return q; };
   g.add(body);
-  const torso = mesh(kits.body); body.add(torso);
-  const legL = part(kits.legL, -0.105, 0.5, 0), legR = part(kits.legR, 0.105, 0.5, 0), armL = part(kits.armL, -ax, ARM, 0), armR = part(kits.armR, ax, ARM, 0), head = part(kits.head, 0, HEAD, 0);
+  const torso = mesh(geo.body); body.add(torso);
+  const legL = part(geo.legL, -0.105, 0.5, 0), legR = part(geo.legR, 0.105, 0.5, 0), armL = part(geo.armL, -ax, ARM, 0), armR = part(geo.armR, ax, ARM, 0), head = part(geo.head, 0, HEAD, 0);
   head.scale.setScalar(hs);
   let carry = null;
-  if (c) { carry = mesh(c[0]); carry.position.set(...c[2]); if (c[3]) carry.rotation.set(c[3].rx || 0, c[3].ry || 0, c[3].rz || 0); ({ body, armL, armR })[c[1]].add(carry); }
+  if (c) { carry = mesh(c[0].geometry()); carry.position.set(...c[2]); if (c[3]) carry.rotation.set(c[3].rx || 0, c[3].ry || 0, c[3].rz || 0); ({ body, armL, armR })[c[1]].add(carry); }
   body.scale.setScalar(look.scale || 1);
-  return { group: g, body, head, armL, armR, legL, legR, mats: [mat], mat, carry, look, torso, pre: null };
+  const fig = { group: g, body, head, armL, armR, legL, legR, mats: [mat], mat, carry, look, torso, pre: null };
+  if (look.cast) hang(fig, made);
+  return fig;
 }
 // 換一身打扮（換了新屋主）
 export function restyle(fig, change) {
   Object.assign(fig.look, change);
-  const { kits, ax } = makeKits(fig.look);
-  const swap = (m, k) => { m.geometry.dispose(); m.geometry = k.geometry(); };
-  swap(fig.torso, kits.body); for (const n of ['head', 'armL', 'armR', 'legL', 'legR']) swap(fig[n].children[0], kits[n]);
+  const made = build(fig.look), { geo, ax } = made;
+  const swap = (m, g) => { if (!m.geometry.userData.shared) m.geometry.dispose(); m.geometry = g; };
+  swap(fig.torso, geo.body); for (const n of ['head', 'armL', 'armR', 'legL', 'legR']) swap(fig[n].children[0], geo[n]);
   fig.armL.position.x = -ax; fig.armR.position.x = ax;
+  if (fig.look.cast) hang(fig, made);
 }
 // 半透明的人：先畫深度再上色，看起來是一整個透明公仔
 export function addPrepass(root, mat) {
@@ -549,6 +575,7 @@ export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
     f.armL.rotation.x = -1.0; f.armR.rotation.x = -1.0;
     f.armL.rotation.z = 0.5; f.armR.rotation.z = -0.5;
   }
+  f.after?.(f, t, moving, pose, phase);
 }
 
 // ====================================================================

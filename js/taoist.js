@@ -3,6 +3,7 @@
 //   第二級：在玄關放淨宅煙霧，要到屋外等煙散
 //   第三級：師父帶兩個徒弟分區搜索，藏身處也會被打開檢查
 import { inviteSOS } from './share.js';
+import { settled } from './gaze.js';
 import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
 import { scene, POI, STREET, HOUSE, doorWalkers, roomAt, insideHouse, losClear, lightOn, allLightsOn, setHaze, setSeal, setPapers, hideSpots } from './world.js';
 import { IDENT, buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
@@ -177,6 +178,7 @@ function strike(t, dmg, lines = HIT_LINES) {
   for (const o of taoists) if (o.mode === 'chase') backToPatrol(o);   // 道士以為收掉了
   return true;
 }
+hooks.chased = () => taoists.some(t => t.mode === 'chase');
 hooks.priestNear = (x, z) => taoists.some(t => dist2(t.mesh.position.x, t.mesh.position.z, x, z) < 10);
 function spotted(t) {
   ev.spotted = true;
@@ -279,10 +281,11 @@ function reactAll(t) {
     if (t.met.has(v) || v.fleeing || !stillHere(v) || !near(t, v.mesh.position, 5)) continue;
     const [how, line, answer] = MEET[ID.get(v.def)] || [];
     if (!how || (how === 'fight' && (standing || taoists.some(o => o.foe === v)))) continue;
+    if (how !== 'banish' && v.party?.some(x => t.met.has(x))) { t.met.add(v); continue; }   // 結伴來的，打一次招呼就好
     meet(t, v, how, line, how === 'banish' ? null : answer);
     if (how === 'banish') {
       banish(v, answer);
-      if (v.side === 'wander') toast('🧂 道士把孤魂趕走了，他的心願來不及完成');
+      if (v.side === 'wander' && v.wish && !v.pal) toast('🧂 道士把孤魂趕走了，他的心願來不及完成');
     } else if (how === 'fight') t.foe = v;
     return;
   }
@@ -491,7 +494,7 @@ function updateSmoke(dt, time) {
 export function updateTaoists(dt, time) {
   // 主人打電話請道士
   if (state.story.scene || state.lockIn) return;   // 主線正在演，道士晚點再來
-  if (!tao.active && !tao.pending && ownerSees() && !state.movingOut) {
+  if (!tao.active && !tao.pending && ownerSees() && !state.movingOut && settled()) {   // 有人剛被嚇到：等他反應完再說
     if (inviteSOS()) return;   // 快要請道士了：先問要不要邀請好友，讓鬧鬼歸零
     for (const k of [3, 2, 1]) {
       if (state.haunt < TH[k] || tao.done[k]) continue;
@@ -533,11 +536,9 @@ export function updateTaoists(dt, time) {
 export function taoDawn() { tao.done = {}; }
 
 // 東西落地的聲音會把巡視中的道士引過去
+hooks.heard = pos => taoists.filter(t => t.mode === 'patrol' && dist2(t.mesh.position.x, t.mesh.position.z, pos.x, pos.z) <= 14);
 hooks.noise = pos => {
-  for (const t of taoists) {
-    if (t.mode !== 'patrol') continue;
-    const p = t.mesh.position;
-    if (dist2(p.x, p.z, pos.x, pos.z) > 14) continue;
+  for (const t of hooks.heard(pos)) {
     t.mode = 'look'; t.waitT = 3.5;
     setDest(t, pos.x, pos.z);
     say(t, '什麼聲音？');

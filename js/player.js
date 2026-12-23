@@ -10,9 +10,10 @@ import { buildFist } from './acts.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
   talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, catPrey, owner, ownerAt,
-  punchShout, zap, onScreen, chestOf, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter, moan, hush,
+  smack, punchShout, zap, onScreen, chestOf, onMahjong, onRead, onClean, onPC, onTV, stillHere, onFlush, onPiano, onRock, lookMirror, sitTick, sitStart, mutter, moan, hush,
 } from './visitors.js';
 import { openDream, readMemento, askStove } from './lore.js';
+import { nudge, gazing, staring } from './gaze.js';
 import * as donate from './donate.js';   // 整包拿：剛更新時手機可能還留著舊的 donate.js，指名要新功能會讓整個遊戲打不開
 import { T, show } from './i18n.js';
 
@@ -23,7 +24,7 @@ const fist = buildFist();   // 揮拳時轟出去的金色大拳頭
 scene.add(fist.group);
 fist.onLand = (p, hit) => {
   sparks.burst(p.x, p.y, p.z, { n: hit ? 34 : 12, r: hit ? 1.5 : 0.8, up: 0.35, color: hit ? 0xffc23a : 0xffe2a0, size: hit ? 0.17 : 0.1, dur: 0.55 });
-  if (hit) { SFX.smash(); state.shakeTime = Math.max(state.shakeTime, 0.26); }
+  if (hit) { SFX.smash(); state.shakeTime = Math.max(state.shakeTime, 0.26); smack(hit); }   // 拳頭飛到了，他才往後彈
 };
 
 // ---------- 輸入 ----------
@@ -84,6 +85,7 @@ wrapEl.addEventListener('pointerdown', e => {
 });
 wrapEl.addEventListener('pointermove', e => {
   if (e.pointerId !== lookId) return;
+  nudge(Math.hypot(e.clientX - lastX, e.clientY - lastY));
   player.yaw -= (e.clientX - lastX) * 0.0055;
   player.pitch = clamp(player.pitch - (e.clientY - lastY) * 0.0045, -0.85, 0.75);
   lastX = e.clientX; lastY = e.clientY;
@@ -268,7 +270,7 @@ function reach(e, extra = 0) {
 // 點畫面上的東西：在範圍內就直接互動，不用先對準
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function tapPick(cx, cy) {
-  if (dialog.active || state.paused || state.gameOver) return;
+  if (dialog.active || state.paused || state.gameOver || gazing()) return;
   const objs = interactables.map(e => e.obj).filter(o => o.visible !== false);
   const r = wrapEl.getBoundingClientRect();   // 頁面被放大時整個遊戲會反向縮小，所以用實際位置換算
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
@@ -429,6 +431,7 @@ function renderButtons() {
 // ---------- 行動 ----------
 function primary() {
   if (dialog.active) { dialog.advance(); return; }
+  if (gazing()) return;   // 鏡頭正轉過去看人，等他反應完再動手
   if (state.hiding) { toggleHide(); return; }
   if (state.sitting) { standUp(); return; }
   if (sprintBlock()) return;
@@ -548,7 +551,7 @@ function primary() {
   lastKey = '';
 }
 function second() {
-  if (dialog.active || state.hiding || tooWeak()) return;
+  if (dialog.active || gazing() || state.hiding || tooWeak()) return;
   if (sprintBlock()) return;
   const spot = hideNear();
   if (spot) { toggleHide(spot); return; }
@@ -565,7 +568,7 @@ function second() {
   }
 }
 function punch() {
-  if (dialog.active || state.punchCd > 0 || state.hiding || tooWeak()) return;
+  if (dialog.active || gazing() || state.punchCd > 0 || state.hiding || tooWeak()) return;
   if (state.lockIn) { mutter(['手好冷，沒有力氣…']); return; }
   if (!spendMana(PUNCH_MANA)) { state.punchCd = 0.6; return; }   // 連按時不要一直跳提示
   state.punchCd = 0.45 * 0.7 ** power('double'); state.punchAnimT = 1; state.shakeTime = Math.max(state.shakeTime, 0.08);
@@ -583,7 +586,7 @@ function punch() {
   if (best) punchTarget(best);
 }
 function manifest() {
-  if (dialog.active || state.manifestTimer > 0 || state.hiding || tooWeak()) return;
+  if (dialog.active || gazing() || state.manifestTimer > 0 || state.hiding || tooWeak()) return;
   if (sprintBlock() || state.lockIn) return;
   if (!spendMana(30)) return;
   state.manifestTimer = 5;
@@ -696,9 +699,12 @@ export function updatePlayer(dt, t) {
   if (keys.KeyS || keys.ArrowDown) iy += 1;
   if (keys.KeyA) ix -= 1;
   if (keys.KeyD) ix += 1;
+  if (keys.ArrowLeft || keys.ArrowRight) nudge(99);
   if (keys.ArrowLeft) player.yaw += 2 * dt;
   if (keys.ArrowRight) player.yaw -= 2 * dt;
-  if (state.stunT > 0) state.stunT = Math.max(0, state.stunT - dt);
+  const wait = gazing(), live = wait ? 0 : dt;   // 鏡頭轉過去看人的時候先站住，倒數也先停
+  if (wait) { ix = 0; iy = 0; }
+  if (state.stunT > 0) state.stunT = Math.max(0, state.stunT - live);
   if (state.sitting) {
     const s = state.sitting.seat;
     sitT += dt;
@@ -707,8 +713,8 @@ export function updatePlayer(dt, t) {
     else if (owner.visible && dist2(owner.mesh.position.x, owner.mesh.position.z, s.x, s.z) < 0.7) {
       standUp(); mutter(['哎呀，讓座讓座。', '主人要坐，你趕緊讓開。']);   // 主人一屁股坐下來
     } else {
-      sitTick(dt);
-      if (s.rock && (rockT += dt) > 6) { rockT = 0; onRock(s); }
+      sitTick(live);
+      if (s.rock && (rockT += live) > 6) { rockT = 0; onRock(s); }
     }
     ix = 0; iy = 0;
   }
@@ -750,18 +756,19 @@ export function updatePlayer(dt, t) {
     }
     if (state.weakTimer <= 0) hush();
   }
-  if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - dt);
+  if (state.manifestTimer > 0) state.manifestTimer = Math.max(0, state.manifestTimer - live);
   if (state.punchCd > 0) state.punchCd -= dt;
   if (state.punchAnimT > 0) state.punchAnimT = Math.max(0, state.punchAnimT - dt * 1.9);
   fist.update(dt);
   if (state.bowAnimT > 0) state.bowAnimT = Math.max(0, state.bowAnimT - dt * 1.4);
 
   // 靈騷：電視關掉 5 秒後自己打開
-  state.tvOddT = Math.max(0, state.tvOddT - dt);
-  if (!state.tvOn && !state.bedtime && !state.blackout && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
+  state.tvOddT = Math.max(0, state.tvOddT - live);
+  if (!wait && !state.tvOn && !state.bedtime && !state.blackout && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
 
   const chasing = state.visitors.find(v => v.aggro > 0);
-  if (state.downT > 0) setStatusBar('💀 魂飛魄散中…', 'danger');
+  if (wait) { /* 停住的時候，上面那行字先不換 */ }
+  else if (state.downT > 0) setStatusBar('💀 魂飛魄散中…', 'danger');
   else if (state.weakTimer > 0 && state.toAltar) setStatusBar(T`🐌 爬到矮桌才會恢復（還有 ${altarLeft()} 公尺）`);
   else if (state.weakTimer > 0) setStatusBar(T`🐌 只能用爬的（剩 ${Math.ceil(state.weakTimer)} 秒）`);
   else if (hooks.bar()) setStatusBar(...hooks.bar());
@@ -779,7 +786,7 @@ export function updatePlayer(dt, t) {
   if (wasIn !== state.lockIn) { wasIn = state.lockIn; avatar.dress(lv, weak); rankT = 0; }   // 夢裡是當年那個孩子的樣子
   if (rankT > 0) rankT = Math.max(0, rankT - dt);
   if (lv > avatar.level) {      // 升級：鏡頭先轉到正面，轉一圈的時候換裝
-    if (!rankT) rankT = 3.4; else if (rankT < 1.7) avatar.dress(lv, weak);
+    if (rankT) { if (rankT < 1.7) avatar.dress(lv, weak); } else if (!staring()) rankT = 3.4;   // 先讓你看完眼前那個人的反應
   } else if (lv < avatar.level) avatar.dress(lv, weak);
   if (avatar.weak !== weak && avatar.level === lv) avatar.dress(lv, weak);
   const au = avatar.mat.uniforms, flashK = rankT > 0 ? Math.max(0, 1 - Math.abs(rankT - 1.7) / 0.7) : 0;
@@ -859,13 +866,17 @@ let camDistNow = 2.9, camLast = performance.now();
 const sight = Array.from({ length: 5 }, () => new THREE.Vector3());
 // 對準某個人的時候，「？？？」說明框貼在他身上（胸口的問號底下）；對準東西時回到畫面中央
 const pill = $('aim-pill');
-let pillOn = false;
+let pillOn = false, pillKey = '', pillHalf = 90, fab = null;   // 說明框一半有多寬、右邊按鈕在哪裡：字或畫面大小變了才重量
 function placePill() {
+  document.body.classList.toggle('staring', staring());   // 正在看某個人的反應：準心和說明牌先收起來，不要擋到他
   const v = target?.kind === 'visitor' && !held && !state.hiding && !state.sitting ? target.visitor : null;
   camera.updateMatrixWorld();
   const at = v && onScreen(v, chestOf(v), 0.98);
   if (at) {
-    pill.style.left = `${clamp(at.x, 90, view.w - 90).toFixed(1)}px`; pill.style.top = `${clamp(at.y + 24, 60, view.h - 90).toFixed(1)}px`; pill.style.bottom = 'auto';
+    const key = `${view.w}x${view.h}${pill.textContent}`, f = $('fabs');
+    if (key !== pillKey) { pillKey = key; pillHalf = pill.offsetWidth / 2; fab = f.offsetWidth ? { x: f.offsetLeft, y0: f.offsetTop - 52, y1: f.offsetTop + f.offsetHeight + 6 } : null; }
+    const y = at.y + 24, side = fab && y > fab.y0 && y < fab.y1 ? fab.x - 8 - pillHalf : view.w - 90;   // 不要壓到疾行、穿牆按鈕
+    pill.style.left = `${clamp(at.x, 90, side).toFixed(1)}px`; pill.style.top = `${clamp(at.y + 24, 60, view.h - 90).toFixed(1)}px`; pill.style.bottom = 'auto';
     pillOn = true;
   } else if (pillOn) { pill.style.left = pill.style.top = pill.style.bottom = ''; pillOn = false; }
 }
@@ -875,7 +886,7 @@ export function updateCamera() {
   // 升級、行禮的時候鏡頭繞到正面，看得到臉；走動就馬上轉回背後
   const lying = state.downT > 0 && downStage < 2;   // 倒地時也繞到正面、拉近，對準他
   lieK = lying ? Math.min(1, lieK + dt * 2.5) : 0;
-  const wantFace = lying || (!state.moving && (rankT > 0.35 || state.bowAnimT > 0.25)) ? 1 : 0;
+  const wantFace = lying || (!state.moving && !staring() && (rankT > 0.35 || state.bowAnimT > 0.25)) ? 1 : 0;   // 對著人行禮時要看他的反應，不看自己
   faceK += clamp(wantFace - faceK, -dt * 2.6, dt * 2.2);
   const look = player.yaw + faceK * faceK * (3 - 2 * faceK) * (Math.PI - 0.5), bx = Math.sin(look), bz = Math.cos(look);
   let camDist = 2.9;

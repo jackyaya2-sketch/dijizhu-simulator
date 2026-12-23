@@ -4,7 +4,7 @@
 import { THREE } from './core.js';
 
 // ---------- 材料：顏色 c、粗糙度 r、金屬感 m、紋路 d、自發光 e、lamp＝燈具（跟著房間的開關亮） ----------
-export const WOOD = 1, CLOTH = 2, SPECK = 3, WEAVE = 4, TILE = 5, JADE = 6, BOARD = 7, BRICK = 8, ROOF = 9, MOSAIC = 10, PAVER = 11, PIC = 12, BREEZE = 13;   // PIC＝用貼圖（畫、招牌、地毯、木地板）
+export const WOOD = 1, CLOTH = 2, SPECK = 3, WEAVE = 4, TILE = 5, JADE = 6, BOARD = 7, BRICK = 8, ROOF = 9, MOSAIC = 10, PAVER = 11, PIC = 12, BREEZE = 13, EMB = 15;   // PIC＝用貼圖（畫、招牌、地毯、木地板）、EMB＝布上的刺繡（圖上透明的地方露出布的顏色）
 export const mt = (c, r = 0.6, o = {}) => ({ c, r, m: 0, d: 0, e: 0, ...o });
 export const P = {
   wood: mt(0xe0bd8c, 0.5, { d: WOOD }), darkWood: mt(0xbd9264, 0.5, { d: WOOD }), lightWood: mt(0xf0d9b2, 0.5, { d: WOOD }),

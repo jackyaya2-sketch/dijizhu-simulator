@@ -396,6 +396,16 @@ export function doorShut(ax, az, bx, bz) {
     return from * to <= 0 || (Math.abs(to) < 0.25 && Math.abs(to) < Math.abs(from));
   });
 }
+// 站在 a 看不看得到 b：牆和關著的門都會擋住
+export function sightClear(ax, az, bx, bz) {
+  return losClear(ax, az, bx, bz) && !doors.some(d => {
+    if (d.open > 0.6) return false;
+    const from = d.along ? az - d.z : ax - d.x, to = d.along ? bz - d.z : bx - d.x;
+    if (from * to >= 0) return false;   // 兩個人在門的同一邊
+    const k = from / (from - to), at = d.along ? ax + (bx - ax) * k - d.x : az + (bz - az) * k - d.z;
+    return Math.abs(at) < d.half;
+  });
+}
 export function updateDoors(dt) {
   for (const d of doors) {
     let want = false;

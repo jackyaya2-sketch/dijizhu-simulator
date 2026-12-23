@@ -3,14 +3,16 @@
 import { THREE, state, SFX, pick, addHaunt, addIncense, addMerit, spendMana, hooks, ownerSees, PROFILES } from './core.js';
 import { scene, POI, interactables, registerProp, removeProp, roomName, insideHouse } from './world.js';
 import { toast, banner, dialog, flash, choose, updateHUD } from './ui.js';
-import { owner, say, ownerGoTo, ownerAt, resetOwner, spawnVisitor, banish } from './visitors.js';
+import { owner, say, ownerGoTo, ownerAt, resetOwner, spawnVisitor, banish, stillHere } from './visitors.js';
 import { MEMORIES } from './people.js';
 import { T, show } from './i18n.js';
 import { Kit } from './kit.js';
 import { SIGN } from './art.js';
+import { stoveArt } from './cast.js';
 import { liveArt } from './stage.js';
 import { live } from './shade.js';
 import { charmPacket, memento } from './figures.js';
+import { gaze } from './gaze.js';
 
 const $ = id => document.getElementById(id);
 const L = state.lore;
@@ -30,11 +32,11 @@ hooks.oracle = o => {
 };
 function answer(kind) {
   const o = L.oracle;
-  if (!o) return;
-  closeOracle();
+  if (!o || o.told) return;
+  o.told = true; $('oracle').className = '';
   SFX.clatter();
   toast(kind === 'yes' ? '🌗 聖筊：一正一反' : kind === 'no' ? '🌑 陰筊：兩面都蓋著' : '😄 笑筊：兩面朝上，主人看不懂');
-  if (o[kind]) o[kind]();
+  gaze(o[kind] ? [o.who, owner] : [], () => { L.oracle = null; o[kind]?.(); });   // 看著他們聽到答案以後的反應
 }
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
 tap($('oracle-yes'), () => answer('yes'));
@@ -249,7 +251,7 @@ export function readMemento(e) {
 // 灶神：貼在瓦斯爐上方，記一家功過，也看得到屋裡有幾位不是人
 // ====================================================================
 {
-  const paper = new THREE.Mesh(new Kit().box(0.36, 0.48, 0.02, { c: 0x6d4a2c, r: 0.6, m: 0, d: 1, e: 0 }, 0, 0, 0.008).pic(0.32, 0.43, SIGN.stove, 0, 0, -0.0045, Math.PI, { r: 0.5, e: 0.1 }).geometry(), liveArt);
+  const art = stoveArt(), paper = new THREE.Mesh(new Kit().box(0.36, 0.47, 0.02, { c: 0x6d4a2c, r: 0.6, m: 0, d: 1, e: 0 }, 0, 0, 0.008).pic(0.32, 0.43, art.rect, 0, 0, -0.0045, Math.PI, { r: 0.5, e: 0.14 }).geometry(), art.mat); art.mat.uniforms.uTint.value.setScalar(2.1);   // 抽油煙機底下暗，補亮一點
   paper.position.set(-7.1, 1.5, 16.35);
   scene.add(paper);
   interactables.push({ kind: 'stove', obj: paper, name: '灶神', r: 2.6 });
@@ -271,12 +273,13 @@ export function askStove() {
 // 換屋主：主人搬走後換新住戶，第三任再搬走才結束
 // ====================================================================
 const NEXT = { 2: () => pick(['night', 'family']), 3: () => 'student' };
-const LOOK = {   // 每一任屋主的長相
-  office: { shirt: 0x5179b0, shirtName: '藍衣', top: 'open', prop: 0, pants: 0xa08a68, legs: 'long', hair: 0x26221f, hairStyle: 'short', glasses: false, skin: 0xf4cfa8, girth: 1 },
-  night: { shirt: 0x836aa8, shirtName: '紫衣', top: 'tee', prop: 2, pants: 0x33363c, legs: 'long', hair: 0x1c1b1d, hairStyle: 'side', glasses: true, skin: 0xf6d9ba },
-  family: { shirt: 0x5f9468, shirtName: '綠衣', top: 'polo', prop: 0, pants: 0x3f4a5a, legs: 'long', hair: 0x3a2a20, hairStyle: 'short', glasses: false, skin: 0xeabf94, girth: 1.1 },
-  student: { shirt: 0xdb8343, shirtName: '橘衣', top: 'tee', prop: 1, pants: 0x2d4a78, legs: 'short', hair: 0x26221f, hairStyle: 'short', glasses: true, skin: 0xf4cfa8, girth: 0.95 },
+const LOOK = {   // 每一任屋主的長相（衣服、髮型在 cast.js）
+  office: { shirt: 0x5f7fa8, shirtName: '藍衣', pants: 0xb09a76, hair: 0x26221f, skin: 0xf4cfa8, girth: 1 },
+  night: { shirt: 0x6b5490, shirtName: '紫衣', pants: 0x56575c, hair: 0x1f1d21, skin: 0xf6dfcb, girth: 1 },
+  family: { shirt: 0x4f7d5e, shirtName: '綠衣', pants: 0x3c4a68, hair: 0x5a4030, skin: 0xeec49a, girth: 1.06 },
+  student: { shirt: 0xd0763f, shirtName: '橘衣', pants: 0x5a7ba3, hair: 0x26221f, skin: 0xf4cfa8, girth: 0.95 },
 };
+for (const [k, v] of Object.entries(LOOK)) Object.assign(v, { cast: 'owner', profile: k });
 hooks.moveOut = () => {
   if (L.ownerNo >= 3) { hooks.gameOver('haunt'); return; }
   L.ownerNo++;
@@ -318,7 +321,7 @@ export function loreTick(dt) {
   if (o) {
     o.t -= dt;
     $('oracle-fill').style.width = `${Math.max(0, o.t / o.max * 100)}%`;
-    if (o.who && (o.who.gone || o.who.fleeing)) closeOracle();
+    if (o.who && (!stillHere(o.who) || o.who.fleeing)) closeOracle();   // 他被趕走了，不用再問
     else if (!ownerSees()) closeOracle();
     else if (o.t <= 0) answer('none');
   }

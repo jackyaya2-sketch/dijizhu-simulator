@@ -2,6 +2,7 @@
 import { state, SFX, hooks, pick, power, nextPower, gainMana, addMerit } from './core.js';
 import { choose, dialog, toast, codexParts } from './ui.js';
 import { T } from './i18n.js';
+import { staring } from './gaze.js';
 
 // fight：打架用得到的。每次至少會出現一個，才有辦法把打不贏的鬼變成打得贏
 export const POWERS = {
@@ -56,7 +57,7 @@ function offer() {
   }), 'cards');
 }
 export function powersTick(dt) {
-  if (!due && !state.powerBonus) return;
+  if ((!due && !state.powerBonus) || staring()) return;   // 先看完眼前那個人的反應，再換裝、選能力
   if ((delay -= dt) > 0 || dialog.active || state.paused || state.gameOver || state.lore.oracle || state.lockIn || state.downT > 0) return;
   if (state.visitors.some(v => v.aggro > 0) && delay > -20) return;   // 打到一半不打斷
   offer();

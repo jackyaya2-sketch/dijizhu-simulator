@@ -166,6 +166,12 @@ void main() {
     rough = clamp(rough * (1.5 - dot(tx.rgb, vec3(0.8))), 0.06, 1.0);
     #endif
     #endif
+  } else if (type > 14.5) {   // 刺繡：布的顏色照舊，繡線從圖上來；金屬感只給繡線
+    #ifdef MAP
+    vec4 tx = texture2D(map, vUv2); float e = clamp(tx.a * 1.07 - 0.07, 0.0, 1.0);
+    float weave = emis > 0.02 ? 1.0 : 0.6 + 0.55 * texture2D(uDetail, vUv2 * 5.0).g;   // 畫在臉上的（帶一點點自發光）沒有布紋
+    alb = mix(alb * weave, tx.rgb * uTint, e); metal *= e; rough = mix(emis > 0.02 ? 0.5 : 0.88, rough, e);
+    #endif
   } else if (type < 0.5) {}
   else if (type < 1.5) { float w = texture2D(uDetail, vUv2 * vec2(0.9, 2.6)).r; alb *= 0.62 + w * 0.56; rough += 0.12 * (1.0 - w); }
   else if (type < 2.5) { alb *= 0.6 + 0.55 * texture2D(uDetail, vUv2 * 5.0).g; }

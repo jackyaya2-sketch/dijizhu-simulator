@@ -243,7 +243,7 @@ export function buildFist() {
       mat.uniforms.uAlpha.value = fade; glow.material.opacity = 0.62 * fade;
       trail.forEach((q, i) => { const k = clamp(e - (i + 1) * 0.17); q.visible = t > wait && p < 1 && k > 0.02; spot(k, q); q.scale.setScalar(lerp(0.35, 1.75, k)); });
       swing.visible = t < 0.4; arcMat.uniforms.uP.value = clamp(t / 0.36);
-      if (p >= 1 && !popped) { popped = true; if (hit) { boom.material.map = drawPow(); boom.material.needsUpdate = true; } me.onLand?.(to, !!hit); }
+      if (p >= 1 && !popped) { popped = true; if (hit) { boom.material.map = drawPow(); boom.material.needsUpdate = true; } me.onLand?.(to, hit); }
       const q = clamp((t - wait - OUT) / 0.34); ring.visible = popped && q < 1; ring.position.copy(to); ring.scale.setScalar(0.7 + 3.0 * q); ring.material.opacity = (1 - q) * (hit ? 1 : 0.45);
       boom.visible = popped && !!hit && q < 1; if (boom.visible) { boom.position.set(to.x, to.y + 0.75, to.z); boom.scale.setScalar(1.1 * (1 + 0.5 * Math.sin(Math.min(1, q * 3) * PI) * 0.6)); boom.material.opacity = 1 - sm(0.72, 1, q); }
     },

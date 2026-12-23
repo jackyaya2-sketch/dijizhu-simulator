@@ -11,6 +11,7 @@ import { tigerForm, moshinForm } from './forms.js';
 import { toast, banner } from './ui.js';
 import { bonusPower } from './powers.js';
 import { T } from './i18n.js';
+import { gaze } from './gaze.js';
 
 IDENT.fierce.form = f => evilForm(f, { big: 1.45, rag: 0x7a0c12 });
 IDENT.tiger.form = tigerForm;
@@ -67,14 +68,15 @@ export function chase(v, dt, dP) {
   v.mesh.rotation.y = lerpAngle(v.mesh.rotation.y, Math.atan2(player.x - pos.x, player.z - pos.z), Math.min(1, dt * 10));
   if (dP < 1.8 && v.atkCd <= 0) { v.atkCd = f.cd * (slow ? 1.6 : 1); v.slashT = 1; v.flagSwing = 1; hitPlayer(v.dmg); }
 }
-function rage(v, line) {
+const rage = (v, line) => gaze([v], () => {
   if (!stillHere(v)) return;
   if (!v.revealed) { reveal(v, v.def.shout, 'bad', v.def.advice); judged(v, false); }
   if (line) say(v, line);
   v.aggro = 999; v.lost = 0; v.atkCd = 1.1; v.chase = chase;
   SFX.roar();
-}
-function down(v) {
+});
+const down = v => gaze([v], () => {
+  if (v.gone) return;
   const first = !state.foes[v.type], p = v.mesh.position;
   state.foes[v.type] = (state.foes[v.type] || 0) + 1;
   addMerit(17); addIncense(8);
@@ -84,7 +86,7 @@ function down(v) {
   removeVisitor(v);
   if (first) bonusPower(3);
   hooks.moved();
-}
+}, { lead: 0.22, last: true });   // 等最後那一拳飛到
 // 還沒識破就先打中＝先手，算看對
 function firstHit(v) {
   if (v.revealed) return;
@@ -119,7 +121,7 @@ SCRIPTS.fierce = v => {
     const hot = byShrine(x);
     if (hot) { dmg *= 3; tip('🔥 神明桌的紅光燙著她，傷害三倍！'); sparks.burst(x.mesh.position.x, 1.2, x.mesh.position.z, { n: 22, r: 1.1, up: 0.6, color: 0xff3a14, size: 0.18, dur: 0.6 }); }
     else if (src !== 'blast') tip('🧊 像打在冰塊上。把她引到客廳的神明桌旁邊');
-    x.hp -= dmg; SFX.hit();
+    x.hp -= dmg;
     if (x.hp <= 0) { down(x); return; }
     if (x.aggro <= 0) rage(x, '……！');
   };
@@ -143,7 +145,7 @@ SCRIPTS.tiger = v => {
       tip('🫖 滾燙的茶潑中她了，她最怕燙！');
       sparks.burst(x.mesh.position.x, 1.2, x.mesh.position.z, { n: 30, r: 1.2, up: 0.8, color: 0xdff4ff, size: 0.22, dur: 0.8 });
     } else if (src !== 'blast') tip('🐯 皮太厚了。她怕燙，拿茶壺或茶具丟她');
-    x.hp -= dmg; SFX.hit();
+    x.hp -= dmg;
     if (x.hp <= 0) { down(x); return; }
     if (x.aggro <= 0) pounce(x);
   };
@@ -192,10 +194,13 @@ function scareOff(x, line) {
   if (first) bonusPower(3);
   hooks.moved();
 }
+const leading = () => state.visitors.find(x => x.type === 'moshin' && x.leading && stillHere(x));
+const inEarshot = pos => dist2(owner.mesh.position.x, owner.mesh.position.z, pos.x, pos.z) < 16;
+hooks.bothered = pos => (leading() && inEarshot(pos) ? [leading()] : []);
 hooks.loud = pos => {
-  const v = state.visitors.find(x => x.type === 'moshin' && x.leading && stillHere(x)), p = owner.mesh.position;
+  const v = leading();
   if (!v) return;
-  if (dist2(p.x, p.z, pos.x, pos.z) < 16) scareOff(v, '吵死了！吵死了！');
+  if (inEarshot(pos)) scareOff(v, '吵死了！吵死了！');
   else toast('🔔 太遠了，主人沒聽到。靠近他一點再弄');
 };
 const oldBar = hooks.bar;

@@ -4,7 +4,8 @@ import { THREE, state, player, SFX, audio, gainMana, addHaunt, power } from './c
 import { scene, camera, renderer, updateWorld, setDayNight, endFlicker, easeLoad } from './world.js';
 import { updateHUD, dialog, toast, banner, openCodex, showSummary, showStart, back } from './ui.js';
 import { getLang, setLang } from './i18n.js';
-import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
+import { updateVisitors, holdStill, updateBubbles, directorTick, onDawn } from './visitors.js';
+import { gazeTick, gazing } from './gaze.js';
 import { updatePlayer, updateCamera } from './player.js';
 import { updateTaoists, taoDawn } from './taoist.js';
 import { updateWall } from './donate.js';
@@ -12,6 +13,7 @@ import { loreTick, loreSecond, loreDawn, loreMorning } from './lore.js';
 import { powersTick, powersDawn } from './powers.js';
 import { foesTick, foesDawn } from './foes.js';
 import { stormTick, stormDawn } from './storm.js';
+import { prepare } from './figures.js';
 import { storyTick, storyDawn, startStory } from './story.js';
 import { talesTick, talesDawn } from './tales.js';
 import { saveNow, saveTick, startSaving, loadSave, savedDay, backToDawn, clearSave } from './save.js';
@@ -104,6 +106,24 @@ $('btn-skip').onclick = () => {
 const clock = new THREE.Clock();
 let simT = 0, acc = 0;
 function modes(dt) { loreTick(dt); foesTick(dt); stormTick(dt, simT); storyTick(dt); talesTick(); powersTick(dt); saveTick(dt); }
+// 世界往前走一格。有人受到影響、鏡頭正轉過去看他的時候，大家都站著不動，時間也不走
+function advance(dt) {
+  simT += dt;
+  if (state.shakeTime > 0) state.shakeTime -= dt;
+  gazeTick(dt);
+  updatePlayer(dt, simT);
+  const wait = gazing();
+  if (wait) holdStill(dt, simT);
+  else { updateVisitors(dt, simT); updateTaoists(dt, simT); modes(dt); }
+  updateWorld(dt, simT);
+  updateWall(dt);
+  if (wait) return;
+  acc += dt;
+  while (acc >= 1) { acc -= 1; secondTick(); }
+}
+// 主線人物做工細，第一次要花一點時間準備：趁標題或視窗開著、畫面不動的時候先做好，出場才不會頓一下
+const AHEAD = ['seven', 'eight', 'alan', 'earth'];
+let still = 0;
 function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.08);
@@ -111,18 +131,7 @@ function frame() {
   dialog.update(dt);
   // 對話、視窗開著時整個世界暫停，可以慢慢讀
   const frozen = dialog.active || state.paused || state.gameOver;
-  if (!frozen) {
-    simT += dt;
-    if (state.shakeTime > 0) state.shakeTime -= dt;
-    updatePlayer(dt, simT);
-    updateVisitors(dt, simT);
-    updateTaoists(dt, simT);
-    modes(dt);
-    updateWorld(dt, simT);
-    updateWall(dt);
-    acc += dt;
-    while (acc >= 1) { acc -= 1; secondTick(); }
-  } else endFlicker();
+  if (!frozen) advance(dt); else { endFlicker(); if (AHEAD.length && ++still % 80 === 0) prepare({ cast: AHEAD.shift() }); }
   updateCamera();
   updateBubbles(frozen ? 0 : dt);
   renderer.render(scene, camera);
@@ -157,10 +166,7 @@ window.__step = (n = 60, dt = 1 / 30) => {
   for (let i = 0; i < n; i++) {
     if (dialog.active) { dialog.update(dt); continue; }
     if (state.paused || state.gameOver) break;
-    simT += dt;
-    updatePlayer(dt, simT); updateVisitors(dt, simT); updateTaoists(dt, simT); modes(dt); updateWorld(dt, simT); updateWall(dt);
-    acc += dt;
-    while (acc >= 1) { acc -= 1; secondTick(); }
+    advance(dt);
   }
 };
 frame();

@@ -6,7 +6,14 @@ import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18
 const $ = id => document.getElementById(id);
 
 // ---------- 提示與閃光 ----------
+// 鏡頭正對著某個人、看他有什麼反應的時候，判定和加減分先交給 later，晚一點才出來，不要蓋住他（gaze.js）
+let later = null;
+export function lagText(fn, how) {
+  later = how;
+  try { fn(); } finally { later = null; }
+}
 export function toast(msg, stay = 0) {
+  if (later) { later(() => toast(msg, stay)); return; }
   const box = $('toast-box');
   while (box.children.length >= 3) box.firstChild.remove();
   const d = document.createElement('div');
@@ -26,6 +33,7 @@ export function flash(color = 'rgba(255,230,150,0.45)') {
 const bannerQueue = [];
 let bannerBusy = false;
 export function banner(text, tone = 'neutral', sub = '', wait = 0) {   // wait＝晚幾毫秒才出來，而且不要黑底
+  if (later) { later(() => banner(text, tone, sub, wait && 1)); return; }
   bannerQueue.push({ text, tone, sub, wait });
   if (!bannerBusy) nextBanner();
 }
@@ -178,7 +186,18 @@ export class Bubble {
     this.el = document.createElement('div');
     this.el.className = 'bubble';
     $('bubbles').appendChild(this.el);
-    this.msg = ''; this.shown = 0; this.acc = 0; this.hold = 0;
+    this.msg = ''; this.shown = 0; this.acc = 0; this.hold = 0; this.lift = 0; this.box = null; this.boxOf = '';
+  }
+  // 整句說完時有多寬多高：人多時用來把疊在一起的泡泡錯開。一句話只量一次
+  size() {
+    const text = tr(this.msg);
+    if (this.boxOf !== text) {
+      const s = this.el.style, was = this.el.textContent;
+      s.display = 'block'; this.el.textContent = text;
+      this.box = [this.el.offsetWidth, this.el.offsetHeight]; this.boxOf = text;
+      this.el.textContent = was;
+    }
+    return this.box;
   }
   say(msg, hold = null) {
     this.msg = msg; this.shown = 0; this.acc = 0;
@@ -191,6 +210,7 @@ export class Bubble {
     this.shown = Infinity;
   }
   get busy() { return this.hold > 0; }
+  cut() { this.shown = Infinity; this.hold = Math.min(this.hold, 0.2); }   // 話講到一半停住
   // sx, sy：螢幕座標；visible：是否在鏡頭前且夠近
   update(dt, sx, sy, visible) {
     if (this.hold <= 0) { this.el.style.display = 'none'; return; }

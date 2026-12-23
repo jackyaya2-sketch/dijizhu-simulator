@@ -5,10 +5,11 @@ import { THREE, state, player, SFX, dist2, addHaunt, addIncense, addMerit, gainM
 import { scene as world, POI, interactables, insideHouse, losClear, doorWalkers, setBedtime, setDayNight, setPower, setStorm, setTV, flickerRoom, sparks } from './world.js';
 import { MEMORIES } from './people.js';
 import { buildFlag } from './figures.js';
-import { roomFor, owner, say, ownerGoTo, ownerAt, ownerPos, spawnVisitor, banish, stillHere, hitPlayer, removeVisitor, damageSpirit, go, wait, act, follow, leave, resetTasks, FOREVER, reveal, speak, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
+import { roomFor, guestsGo, owner, say, ownerGoTo, ownerAt, ownerPos, spawnVisitor, banish, stillHere, hitPlayer, removeVisitor, damageSpirit, go, wait, act, follow, leave, resetTasks, FOREVER, reveal, speak, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
 import { toast, banner, dialog, choose, codexParts } from './ui.js';
 import { bonusPower } from './powers.js';
 import { chase } from './foes.js';
+import { noGaze } from './gaze.js';
 import { stormOn, stormOff, lightning } from './storm.js';
 import { placeMemento, takeMemento, newOwner, nextProfile } from './lore.js';
 import { saveNow } from './save.js';
@@ -67,7 +68,7 @@ const done = () => { shown = null; finishQuest(MAIN); };
 // ---------- 開演、收場 ----------
 let sc = null;   // { name, t, step, tick, … }
 function begin(name, o) {
-  saveNow();
+  saveNow(); guestsGo();
   S.scene = name; sc = { name, t: 0, step: 0, ...o };
 }
 function end() { S.scene = null; sc = null; owner.run = false; state.spawnT = Math.max(state.spawnT, 12); saveNow(); }
@@ -302,7 +303,7 @@ function duel(v, hp) {
     if (nearOwner(x, 4) && (x.gnaw += dt) > 8) { x.gnaw = 0; addIncense(-1); addHaunt(1); say(owner, ['好冷…', '不要過來…']); toast('🥶 她在主人身邊，寒氣一直滲進來（香火-1）'); }
   };
   v.onHit = (x, dmg) => {
-    x.hp -= dmg; SFX.hit();
+    x.hp -= dmg;
     if (x.hp <= 0) { x.beaten = true; x.hp = 1; x.aggro = 0; x.stun = 9; return; }
     rage();
   };
@@ -506,7 +507,7 @@ function moveIn() {
     const p = x.mesh.position, foe = state.visitors.find(o => o.aggro > 0 && o !== x && stillHere(o) && insideHouse(o.mesh.position.x, o.mesh.position.z));
     if (foe && !x.helping) { x.helping = true; say(x, '誰敢欺負我弟弟！'); resetTasks(x, follow(() => (stillHere(foe) && foe.aggro > 0 ? foe.mesh.position : null), { dist: 1.2, speed: 3.6 }), act(y => { y.helping = false; home(); })); }
     x.atk -= dt;
-    if (foe && x.atk <= 0 && dist2(p.x, p.z, foe.mesh.position.x, foe.mesh.position.z) < 2.2) { x.atk = 1.4; x.flagSwing = 1; SFX.punch(); damageSpirit(foe, 22, 'blast'); }
+    if (foe && x.atk <= 0 && dist2(p.x, p.z, foe.mesh.position.x, foe.mesh.position.z) < 2.2) { x.atk = 1.4; x.flagSwing = 1; SFX.punch(); noGaze(() => damageSpirit(foe, 22, 'blast')); }
   };
 }
 // 結局「硬擋到底」：每隔四天，她晚上再來一次
@@ -601,7 +602,7 @@ export function storyTick(dt) {
     if (S.step === 0 && day && state.dayCount > S.day && quiet()) setStep(1);
     if (S.step === 1) {
       if (!god && (godT -= dt) <= 0 && day && quiet() && roomFor()) {
-        godT = 30; god = spawnVisitor('deity'); state.codex.deity = true;
+        godT = 30; god = spawnVisitor('deity', { story: true }); state.codex.deity = true;
         resetTasks(god, go(POI.shrineSide, { speed: 2.2 }), wait(FOREVER, { face: { x: -4, z: -4 }, barks: ['孩子，過來。', '有件事，我瞞了你很久。'] }));
         god.onTalk = god.onBow = confess; god.onHit = x => { say(x, '打吧，是我不對。'); };
       }
