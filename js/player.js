@@ -1,5 +1,5 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
-import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, addHaunt, addMerit, ownerSees, hooks, power } from './core.js';
+import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power } from './core.js';
 import {
   scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
   removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, scatterBurst, ROOMS, cleanDirt, rocker, fishTank, sparks,
@@ -562,6 +562,7 @@ function second() {
 function punch() {
   if (dialog.active || state.punchCd > 0 || state.hiding || tooWeak()) return;
   if (state.lockIn) { mutter(['手好冷，沒有力氣…']); return; }
+  if (!spendMana(PUNCH_MANA)) { state.punchCd = 0.6; return; }   // 連按時不要一直跳提示
   state.punchCd = 0.45 * 0.7 ** power('double'); state.punchAnimT = 1; state.shakeTime = Math.max(state.shakeTime, 0.08);
   SFX.punch();
   punchShout();

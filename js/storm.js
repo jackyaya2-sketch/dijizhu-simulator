@@ -99,12 +99,12 @@ function gone(how) {
   if (how === 'hit') { addMerit(-3); toast('👋 他只是想躲雨…（功德-3）'); return; }
   if (how === 'yes') {
     if (kind === 'human') {
-      reveal(v, '他只是來躲雨的人', 'good', '主人泡了熱茶給他　香火 +8　功德 +12');
-      addIncense(8); addMerit(12); judged(v, true);
+      reveal(v, '他只是來躲雨的人', 'good', '主人泡了熱茶給他　香火 +8　功德 +6');
+      addIncense(8); addMerit(6); judged(v, true);
       resetTasks(v, go({ x: 9, z: -6.4 }), wait(1.5, { bark: '謝謝！真的得救了' }), go({ x: 2.4, z: -3.6 }), wait(16, { barks: ['雨下成這樣…', '這茶好暖', '你們家感覺好安心'] }), leave({ bark: '雨小一點了，謝謝你們' }));
     } else if (kind === 'ghost') {
-      reveal(v, '他不是人，但他只是冷', 'holy', '有人替他開了門　功德 +18　香火 +3');
-      addMerit(18); addIncense(3); judged(v, true);
+      reveal(v, '他不是人，但他只是冷', 'holy', '有人替他開了門　功德 +9　香火 +3');
+      addMerit(9); addIncense(3); judged(v, true);
       resetTasks(v, go({ x: 7.4, z: -5.4 }), wait(FOREVER, { pose: 'bow' }));
       speak(v, ['…門開了。', '走了好久，第一次有人開門。', '謝謝，我不冷了。'], () => { SFX.ascend(); v.ascend = 1.6; });
     } else {
@@ -117,8 +117,8 @@ function gone(how) {
     return;
   }
   if (kind === 'evil') {
-    reveal(v, '沒開門是對的！', 'good', '門外的東西抓了抓門板，走了　功德 +15');
-    addMerit(15); judged(v, true); banish(v, '…嘖。');
+    reveal(v, '沒開門是對的！', 'good', '門外的東西抓了抓門板，走了　功德 +7');
+    addMerit(7); judged(v, true); banish(v, '…嘖。');
   } else if (kind === 'human') {
     reveal(v, '他是真的來躲雨的…', 'bad', '他淋著雨走了　功德 -8　香火 -3');
     addMerit(-8); addIncense(-3); judged(v, false); banish(v); resetTasks(v, leave({ bark: '…沒人在嗎。' }));

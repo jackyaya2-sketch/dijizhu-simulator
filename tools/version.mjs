@@ -13,7 +13,8 @@ const v = hash.digest('hex').slice(0, 8);
 const block = `<script type="importmap">\n  { "imports": {\n${js.filter(f => f !== 'js/main.js').map(f => `    "./${f}": "./${f}?v=${v}"`).join(',\n')}\n  } }\n  </script>\n  <script type="module" src="./js/main.js?v=${v}"></script>`;
 const old = fs.readFileSync(page, 'utf8'), find = /(?:<script type="importmap">[\s\S]*?<\/script>\s*)?<script type="module" src="\.\/js\/main\.js[^"]*"><\/script>/;
 if (!find.test(old)) { console.error('3d.html 裡找不到載入 js/main.js 的那一行'); process.exit(1); }
-const now = old.replace(find, block);
+// 開場圖也帶版本號，不然換了圖，玩過的人還會看到舊的
+const now = old.replace(find, block).replace(/(title-(?:wide|tall)\.jpg)(?:\?v=\w+)?/g, `$1?v=${v}`);
 if (process.argv.includes('--check')) { console.log(now === old ? `版本號正確：${v}` : '版本號過期了，請執行 node tools/version.mjs'); process.exit(now === old ? 0 : 1); }
 fs.writeFileSync(page, now);
 console.log(`版本號：${v}`);

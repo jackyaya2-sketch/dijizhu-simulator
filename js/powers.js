@@ -19,7 +19,7 @@ export const POWERS = {
   rich:   { ic: '🕯️', name: '香火旺', max: 2, note: '每 4 秒多回 1 點神力' },
   calm:   { ic: '🍵', name: '安家', max: 2, note: '鬧鬼漲得比較慢，少兩成' },
   eye:    { ic: '❗', name: '辨煞', max: 1, note: '屋裡有強敵時，他身上的「？」會變成紅色' },
-  luck:   { ic: '🧧', name: '積德', max: 3, note: '每天清晨自動得到功德 5' },
+  luck:   { ic: '🧧', name: '積德', max: 3, note: '每天清晨自動得到功德 2' },
   mana:   { ic: '🔋', name: '神力上限', max: 99, note: '神力上限 +30，並且補滿' },
 };
 
@@ -63,7 +63,7 @@ export function powersTick(dt) {
 }
 export function powersDawn() {
   state.doll = true;
-  if (power('luck')) { addMerit(5 * power('luck')); toast(T`🧧 積德：功德 +${5 * power('luck')}`); }
+  if (power('luck')) { addMerit(2 * power('luck')); toast(T`🧧 積德：功德 +${2 * power('luck')}`); }
 }
 codexParts.push(() => {
   const got = Object.keys(POWERS).filter(id => power(id));

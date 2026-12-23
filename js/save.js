@@ -1,6 +1,6 @@
 // 存檔：每 20 秒、每天清晨、離開畫面時，自動存在這支手機（瀏覽器）裡。不需要帳號，也不會傳到別的地方。
 // 另外留一份「今天清晨」，遊戲結束時可以回到那個早上。
-import { state, player, hooks, clamp } from './core.js';
+import { state, player, hooks, clamp, RANKS, DEMOTE } from './core.js';
 import { setDayNight } from './world.js';
 import { FESTS, wearProfile, restoreCharm } from './lore.js';
 
@@ -17,7 +17,7 @@ let on = false, t = 0;
 function pack() {
   const L = state.lore;
   return JSON.stringify({
-    v: 1, at: Date.now(), top: take(state, TOP), lore: { ...take(L, LORE), festival: L.festival?.name || null, charm: !!L.charm },
+    v: 1, mk: 2, at: Date.now(), top: take(state, TOP), lore: { ...take(L, LORE), festival: L.festival?.name || null, charm: !!L.charm },
     tao: state.tao.done, story: { ...state.story, scene: null }, tales: state.tales, me: [player.x, player.z, player.yaw],
   });
 }
@@ -41,6 +41,8 @@ export function loadSave() {
   if (!s) return false;
   const L = state.lore;
   Object.assign(state, take(s.top, TOP));
+  // 功德門檻後來加高五成：舊存檔的功德照比例換算，位階才不會一打開就掉
+  if (!s.mk) state.merit = Math.max(Math.round(state.merit * 1.5), RANKS[state.rank].at - (state.rank ? DEMOTE : 0));
   Object.assign(L, take(s.lore, LORE));
   L.festival = FESTS.find(f => f.name === s.lore.festival) || null;
   state.tao.done = s.tao || {};

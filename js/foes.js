@@ -77,10 +77,10 @@ function rage(v, line) {
 function down(v) {
   const first = !state.foes[v.type], p = v.mesh.position;
   state.foes[v.type] = (state.foes[v.type] || 0) + 1;
-  addMerit(35); addIncense(8);
+  addMerit(17); addIncense(8);
   SFX.shriek(); SFX.good();
   sparks.burst(p.x, 1.2, p.z, { n: 80, r: 2.6, up: 1, color: 0xff5a3a, size: 0.24, dur: 1.3 });
-  banner(T`打贏${v.def.name}了！`, 'good', first ? '第一次打贏，送你一個新能力　功德 +35　香火 +8' : '功德 +35　香火 +8');
+  banner(T`打贏${v.def.name}了！`, 'good', first ? '第一次打贏，送你一個新能力　功德 +17　香火 +8' : '功德 +17　香火 +8');
   removeVisitor(v);
   if (first) bonusPower(3);
   hooks.moved();
@@ -185,8 +185,8 @@ function scareOff(x, line) {
   finishQuest(x);
   state.foes.moshin = (state.foes.moshin || 0) + 1;
   const first = state.foes.moshin === 1;
-  reveal(x, '把魔神仔嚇跑了！', 'good', first ? '第一次打贏，送你一個新能力　功德 +25　香火 +5' : '主人醒了　功德 +25　香火 +5');
-  addMerit(25); addIncense(5); judged(x, true);
+  reveal(x, '把魔神仔嚇跑了！', 'good', first ? '第一次打贏，送你一個新能力　功德 +12　香火 +5' : '主人醒了　功德 +12　香火 +5');
+  addMerit(12); addIncense(5); judged(x, true);
   if (led) say(owner, '嗯？我怎麼站在這裡…');
   banish(x, line);
   if (first) bonusPower(3);

@@ -379,7 +379,7 @@ function updateCatFight(dt, t) {
     if (paw.t > 2.2) {
       v.mauled = null; paw.from = cp.clone(); pawTo('drop');
       h.x = POI.sofaSide.x; h.z = POI.sofaSide.z;
-      const m = paw.sent ? 8 : 2; addMerit(m); if (paw.sent) judged(v, true);
+      const m = paw.sent ? 4 : 1; addMerit(m); if (paw.sent) judged(v, true);
       reveal(v, '是走錯門的醉漢', 'good', paw.sent ? T`你派橘子把他抓跑了　功德 +${m}` : T`橘子自己把他抓跑了　功德 +${m}`);
       v.fleeing = true; say(v, '救命啊！我不敢了！'); resetTasks(v, leave({ speed: 4.4, pose: 'panic' }));
     }
@@ -567,8 +567,8 @@ function judged(v, ok) {
   // 連續沒看走眼：第 3 次起每次多一點獎勵，看錯一次就歸零
   state.streak = ok ? state.streak + 1 : 0;
   if (ok && state.streak >= 3) {
-    addMerit(2); addIncense(1);
-    toast(T`🔥 連續 ${state.streak} 次沒看走眼（功德+2　香火+1）`);
+    addMerit(1); addIncense(1);
+    toast(T`🔥 連續 ${state.streak} 次沒看走眼（功德+1　香火+1）`);
   }
 }
 const shirtOf = v => v.fig.look.shirtName;
@@ -593,8 +593,8 @@ function peacefulDone(v) {
   const untouched = !v.revealed && !v.scared;
   reveal(v);
   if (untouched) {
-    addMerit(2); judged(v, true);
-    toast(T`${v.def.icon} 只是${v.def.name}，沒打擾他是對的（功德+2）`);
+    addMerit(1); judged(v, true);
+    toast(T`${v.def.icon} 只是${v.def.name}，沒打擾他是對的（功德+1）`);
   }
 }
 const ownerGone = () => !ownerSees();
@@ -654,16 +654,16 @@ function reaperTake(x) {
   if (!stillHere(tg)) {
     say(x, '已經了結？甚好。');
     if (tg.saved || tg.touched) {   // 是你完成心願或親手趕走的才算；自己走掉、被道士收走的不算
-      addMerit(3);
-      toast('⛓️ 你趕在鬼差之前把事情了結了（功德+3）');
+      addMerit(1);
+      toast('⛓️ 你趕在鬼差之前把事情了結了（功德+1）');
     }
   } else if (tg.side === 'wander') {
     banish(tg, '我還沒……');
     toast('⛓️ 鬼差把孤魂帶走了，心願來不及完成');
   } else {
     banish(tg, '不、不要！');
-    addMerit(5);
-    toast('⛓️ 鬼差把髒東西押走了（功德+5）');
+    addMerit(2);
+    toast('⛓️ 鬼差把髒東西押走了（功德+2）');
   }
   state.codex.reaper = true;
   q(x, wait(1.5), leave());
@@ -717,8 +717,8 @@ function pitch(v, lose) {
           y.answered = true;
           say(owner, '地基主說不行，請回吧。');
           if (y.side === 'bad') {
-            reveal(y, '擋下來了！', 'good', T`${y.def.name}被主人請出門　功德 +10`);
-            addMerit(10); judged(y, true);
+            reveal(y, '擋下來了！', 'good', T`${y.def.name}被主人請出門　功德 +5`);
+            addMerit(5); judged(y, true);
           } else {
             reveal(y);
             toast(T`${y.def.icon} 他只是${y.def.name}，被請走了`);
@@ -863,7 +863,7 @@ const SCRIPTS = {
     q(v, go(POI.entryIn), wait(2, { bark: b.enter }), go(POI.livingPeek), stop(), go(pick(POI.roam)), stop(), go(pick(POI.roam)), stop(), act(x => {
       reveal(x);
       if (x.caught) { judged(x, false); banner('影片被上傳了…', 'bad', T`靈異直播主拍到 ${x.caught} 次怪事`); }
-      else { addHaunt(-5); addMerit(4); judged(x, true); banner('他是靈異直播主', 'good', '什麼都沒拍到，掃興地走了　鬧鬼 -5　功德 +4'); }
+      else { addHaunt(-5); addMerit(2); judged(x, true); banner('他是靈異直播主', 'good', '什麼都沒拍到，掃興地走了　鬧鬼 -5　功德 +2'); }
       q(x, leave({ bark: x.caught ? b.caught : b.leave }));
     }));
   },
@@ -959,8 +959,8 @@ const SCRIPTS = {
       v.mesh.position.z -= 1.5;
       q(v, follow(() => (tg.gone ? null : tg.mesh.position), { dist: 1.7, tick: flagHumanTick }), act(x => {
         if (x.attacked) return;
-        addMerit(15); judged(x, true); state.codex.flag = true;
-        toast('🏴 冤有頭債有主，他跟著仇人走了（功德+15）');
+        addMerit(7); judged(x, true); state.codex.flag = true;
+        toast('🏴 冤有頭債有主，他跟著仇人走了（功德+7）');
       }), leave());
     }
   },
@@ -1022,8 +1022,8 @@ export function scare(v, amount, cry, seen = false) {
       resetTasks(v, leave({ speed: 4.2 }));
     } else {
       say(v, '蛤…這不是我家？歹勢歹勢…');
-      reveal(v, '是走錯門的醉漢', 'good', '把他吵醒送走了　功德 +6');
-      addMerit(6); judged(v, true);
+      reveal(v, '是走錯門的醉漢', 'good', '把他吵醒送走了　功德 +3');
+      addMerit(3); judged(v, true);
       resetTasks(v, wait(1.5), leave({ pose: 'drunk' }));
     }
     return;
@@ -1082,8 +1082,8 @@ function flee(v, o = {}) {
     return;
   }
   if (v.side === 'bad') {
-    reveal(v, T`果然是${v.def.name}！`, 'good', '趕出去了　功德 +12');
-    addMerit(12); judged(v, true);
+    reveal(v, T`果然是${v.def.name}！`, 'good', '趕出去了　功德 +6');
+    addMerit(6); judged(v, true);
   } else {
     const hd = addHaunt(v.type === 'neighbor' ? 22 : 10);   // 他會到處去講，主人在不在家都算
     reveal(v, T`糟了…他是${v.side === 'good' ? '好人' : '路人'}！`, 'bad', T`${v.def.name}被嚇跑　香火 -8　功德 -5　鬧鬼 +${hd}`);
@@ -1187,10 +1187,10 @@ export function sitTick(dt) {
   if (companyT < 8) return;
   companyT = 0;
   state.companyLeft--;
-  addIncense(3); addMerit(2);
+  addIncense(3); addMerit(1);
   SFX.good();
   say(owner, '今天家裡感覺特別安心');
-  toast('☕ 你靜靜陪主人坐了一會兒（香火+3　功德+2）');
+  toast('☕ 你靜靜陪主人坐了一會兒（香火+3　功德+1）');
 }
 export function onPC() {
   spookRoom('study', '電腦怎麼自己開了！');
@@ -1301,9 +1301,9 @@ export function damageSpirit(v, dmg, src = null) {
     v.hp -= dmg;
     SFX.hit(); flash('rgba(251,191,36,0.28)');
     if (v.hp <= 0) {
-      addMerit(8); addIncense(2);
+      addMerit(4); addIncense(2);
       SFX.good();
-      toast('👶 把小鬼趕跑了（功德+8　香火+2）');
+      toast('👶 把小鬼趕跑了（功德+4　香火+2）');
       removeVisitor(v);
     } else {
       say(v, '好痛！');
@@ -1316,9 +1316,9 @@ export function damageSpirit(v, dmg, src = null) {
     v.hp -= dmg;
     SFX.hit(); flash('rgba(56,189,248,0.3)');
     if (v.hp <= 0) {
-      addMerit(12); addIncense(2);
+      addMerit(6); addIncense(2);
       SFX.good();
-      toast('💧 把水鬼打回水裡了（功德+12　香火+2）');
+      toast('💧 把水鬼打回水裡了（功德+6　香火+2）');
       removeVisitor(v);
     } else say(v, '咕嚕…');
     return;
@@ -1332,8 +1332,8 @@ export function damageSpirit(v, dmg, src = null) {
     return;
   }
   if (v.side === 'fake') {
-    reveal(v, '識破！是冒牌神明', 'good', '假借神名騙香火的邪祟　功德 +15');
-    addMerit(15); judged(v, true);
+    reveal(v, '識破！是冒牌神明', 'good', '假借神名騙香火的邪祟　功德 +7');
+    addMerit(7); judged(v, true);
     SFX.hit(); flash('rgba(251,191,36,0.28)');
     banish(v, '可惡…被看穿了！');
     return;
@@ -1371,16 +1371,16 @@ export function damageSpirit(v, dmg, src = null) {
   let d = dmg;
   if (!v.revealed) {
     d *= 2;
-    reveal(v, '識破！是惡靈！', 'good', '先手一擊，傷害加倍　功德 +5');
-    addMerit(5); judged(v, true);
+    reveal(v, '識破！是惡靈！', 'good', '先手一擊，傷害加倍　功德 +2');
+    addMerit(2); judged(v, true);
   }
   v.hp -= d; v.aggro = 999;
   SFX.hit(); flash('rgba(251,191,36,0.28)');
   refreshLabel(v);
   if (v.hp <= 0) {
-    addMerit(18); addIncense(5); gainMana(10);
+    addMerit(9); addIncense(5); gainMana(10);
     SFX.good();
-    toast('💥 擊退惡靈（功德+18　香火+5）');
+    toast('💥 擊退惡靈（功德+9　香火+5）');
     sparks.burst(v.mesh.position.x, 1.1, v.mesh.position.z, { n: 60, r: 2.1, up: 0.9, color: 0xa050ff, size: 0.2, dur: 1.1 }); SFX.shriek();
     removeVisitor(v);
   }
@@ -1461,8 +1461,8 @@ export function talkTo(v) {
   if (v.side === 'peer') {
     speak(v, v.revealed ? [mediumHint(v)] : ['我是隔壁那戶的地基主。', '順路來看看。', mediumHint(v)], () => {
       if (v.revealed) return;
-      reveal(v, '是隔壁的地基主', 'good', '同行來串門子　功德 +4');
-      addMerit(4); judged(v, true);
+      reveal(v, '是隔壁的地基主', 'good', '同行來串門子　功德 +2');
+      addMerit(2); judged(v, true);
     });
     return;
   }
@@ -1502,8 +1502,8 @@ export function bowTo(v) {
   if (v.cls === 'human') {
     if (v.type === 'kid') {
       if (v.revealed) { say(v, '嘻嘻'); return; }
-      reveal(v, '是親戚的小孩', 'good', '小孩子看得見你　香火 +3　功德 +3');
-      addIncense(3); addMerit(3); judged(v, true);
+      reveal(v, '是親戚的小孩', 'good', '小孩子看得見你　香火 +3　功德 +1');
+      addIncense(3); addMerit(1); judged(v, true);
       say(v, '嘻嘻，地基主好！');
       return;
     }
@@ -1519,8 +1519,8 @@ export function bowTo(v) {
   if (v.side === 'evil') { ambush(v, '行禮時被偷襲'); return; }
   if (v.side === 'ancestor') {
     if (v.revealed) { say(v, '乖。'); return; }
-    reveal(v, '是這家的祖先！', 'holy', '公媽回來看子孫　功德 +10　香火 +5');
-    addMerit(10); addIncense(5); judged(v, true);
+    reveal(v, '是這家的祖先！', 'holy', '公媽回來看子孫　功德 +5　香火 +5');
+    addMerit(5); addIncense(5); judged(v, true);
     SFX.holy();
     speak(v, ['乖，這個家多虧你。', '辛苦了。']);
     return;
@@ -1529,8 +1529,8 @@ export function bowTo(v) {
     if (v.fed) return;
     if (v.ate) { say(v, '嗝。'); return; }   // 供品已經被他吃光了
     v.fed = true;
-    reveal(v, '是餓鬼', 'neutral', '分他一口，他道謝離開　功德 +10　神力 -10');
-    state.mana = Math.max(0, state.mana - 10); addMerit(10); judged(v, true);
+    reveal(v, '是餓鬼', 'neutral', '分他一口，他道謝離開　功德 +5　神力 -10');
+    state.mana = Math.max(0, state.mana - 10); addMerit(5); judged(v, true);
     resetTasks(v, wait(FOREVER, { pose: 'bow' }));
     speak(v, ['…謝謝。', '好久沒吃到熱的了。'], () => { SFX.ascend(); v.ascend = 1.6; });
     return;
@@ -1554,9 +1554,9 @@ export function bowTo(v) {
   if (v.side === 'reaper') {
     const lead = v.prey ? v : v.mate;
     if (!v.revealed) {
-      reveal(v, '是鬼差！', 'neutral', '七爺八爺辦公事，別擋路　功德 +4');
+      reveal(v, '是鬼差！', 'neutral', '七爺八爺辦公事，別擋路　功德 +2');
       if (v.mate) reveal(v.mate);
-      addMerit(4); judged(v, true);
+      addMerit(2); judged(v, true);
     }
     if (lead && lead.prey && stillHere(lead.prey) && lead.prey.questOn && !lead.graceUsed) {
       lead.graceUsed = true; lead.grace = 60;
@@ -1567,7 +1567,7 @@ export function bowTo(v) {
   }
   if (v.side !== 'deity') { markKnown(v, 'spirit'); say(v, '…？'); return; }
   if (v.revealed) { say(v, '嗯。'); return; }
-  const gain = first ? 17 : 12;
+  const gain = first ? 8 : 6;
   reveal(v, '啊！他是神明！', 'holy', T`${first ? '一眼認出　' : ''}功德 +${gain}　神力全滿`);
   addMerit(gain); judged(v, true);
   state.mana = state.maxMana;
@@ -1652,9 +1652,9 @@ function completeWish(v) {
   finishQuest(v);
   resetTasks(v, wait(FOREVER, { pose: 'bow' }));
   speak(v, WISHES[v.wish].done, () => {
-    addMerit(22); addIncense(3);
+    addMerit(11); addIncense(3);
     state.daily.wishes++; v.judged = true;   // 灶神記成一件心願，不再另外算「看對了」
-    toast('🙏 心願已了，他安心離開了（功德+22　香火+3）', DONE_MS);
+    toast('🙏 心願已了，他安心離開了（功德+11　香火+3）', DONE_MS);
     SFX.ascend(); flash('rgba(253,224,71,0.3)');
     dropQuest(v);
     v.ascend = 1.6;
@@ -1670,9 +1670,9 @@ export function giveItem(v, prop) {
 }
 
 function settleDebt(v) {
-  addMerit(30); addIncense(5); judged(v, true);
+  addMerit(15); addIncense(5); judged(v, true);
   finishQuest(v);
-  toast('🏴 舊債已了，冤魂收起令旗離開（功德+30　香火+5）', DONE_MS);
+  toast('🏴 舊債已了，冤魂收起令旗離開（功德+15　香火+5）', DONE_MS);
   SFX.ascend(); flash('rgba(129,140,248,0.4)');
   dropQuest(v);
   resetTasks(v, wait(FOREVER, { pose: 'bow' }));

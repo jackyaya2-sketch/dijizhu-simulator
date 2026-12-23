@@ -166,14 +166,14 @@ function ch1Tick(dt) {
     say(owner, '走、走了嗎…');
     dialog.open('土地公', ['看到那面黑旗了嗎？那叫黑令旗。', '生前冤死的人，向閻王請來討命的。', '有令旗在，神明也不能插手。', '奇怪，這家主人又沒做過壞事。', '去查查這間老房子吧。東西會說話。', '這個你拿著，下次才打得過。'], () => {
       owner.awakeSpot = null; owner.wanderT = 1;
-      addIncense(sc.touched ? 4 : 10); addMerit(sc.touched ? 8 : 15);
+      addIncense(sc.touched ? 4 : 10); addMerit(sc.touched ? 4 : 7);
       end(); finishChapter(1, sc_sub(sc_touch));
     });
     sc_touch = sc.touched;
   }
 }
 let sc_touch = false;
-const sc_sub = touched => (touched ? '主人沒事　功德 +8　香火 +4' : '主人平安　功德 +15　香火 +10');
+const sc_sub = touched => (touched ? '主人沒事　功德 +4　香火 +4' : '主人平安　功德 +7　香火 +10');
 
 // ====================================================================
 // 第二章：舊東西
@@ -187,7 +187,7 @@ function reapersCome() {
     a.onBow = b.onBow = a.onTalk = b.onTalk = null; judges.told = true;
     reveal(a); reveal(b);
     dialog.open('七爺八爺', ['難得，還有家神記得行禮。', '我們兄弟，也是死在大雨裡的。', '說好在橋下等。我回去拿傘，他就真的一直等。', '水來了，他也不走。', '等人的那一個，最苦。', '很久以前，也有個孩子在這扇門外等。', '夜裡，去和室看看榻榻米。'], () => {
-      addMerit(10); toast('⛓️ 七爺八爺記得你的禮數（功德+10）');
+      addMerit(5); toast('⛓️ 七爺八爺記得你的禮數（功德+5）');
       resetTasks(a, wait(1.5), leave()); resetTasks(b, follow(() => (a.gone ? null : a.mesh.position), { dist: 1.3 }), leave());
       judges = null; S.step = 4; done(); refresh(); saveNow();
     });
@@ -345,8 +345,8 @@ function flagRead() {
     dialog.open('阿蘭', ['是他們不開門。', '你怎麼可以，在這裡替他們看家？', '……', '明天晚上，我會再來敲一次門。', '這一次，開不開，你來決定。'], () => {
       if (v && stillHere(v)) { SFX.ascend(); v.ascend = 1.6; }
       stormOff(); owner.awakeSpot = null; owner.wanderT = 1;
-      addMerit(won ? 40 : 15);
-      end(); finishChapter(4, won ? '打掉了令旗　功德 +40' : '撐過了颱風夜　功德 +15');
+      addMerit(won ? 20 : 7);
+      end(); finishChapter(4, won ? '打掉了令旗　功德 +20' : '撐過了颱風夜　功德 +7');
     });
   });
 }
@@ -423,7 +423,7 @@ function resetTasksOwner() { owner.awakeSpot = 'door'; owner.wanderT = FOREVER; 
 function endOpenTalk() {
   dialog.open('阿蘭', ['他說…進來坐。', '一百年前，只要這一句就好了。', '阿福，門開了。', '你看，門開了。', '……令旗，我用不到了。', '阿姊可以留下來嗎？我幫你看門。'], () => {
     const v = sc.v, first = isNew('open');
-    if (first) { addHaunt(-30); addIncense(20); addMerit(60); }
+    if (first) { addHaunt(-30); addIncense(20); addMerit(30); }
     removeVisitor(v); closeEnding('open', first); moveIn();
   });
 }
@@ -437,7 +437,7 @@ function endJusticeTalk() {
     dialog.open('主人', ['……阿祖臨走前，一直在說這件事。', '他說他每天晚上，都聽得到敲門聲。', '對不起。', '這間房子，我們沒有臉再住下去了。'], () => {
       dialog.open('阿蘭', ['我不要他們的命。', '我只要他們，一輩子記得那扇門。', '阿福，阿姊累了，要先走了。', '這個給你。以後，換你照顧自己。'], () => {
         const v = sc.v, first = isNew('justice');
-        if (first) { addMerit(20); bonusPower(9); }
+        if (first) { addMerit(10); bonusPower(9); }
         SFX.ascend(); v.ascend = 1.6;
         closeEnding('justice', first);
         state.lore.moved = (state.lore.moved || 0) + 1;   // 不是被你嚇走的，不算進「嚇走三任」
@@ -460,7 +460,7 @@ function endHoldTalk() {
   const v = sc.v, won = sc.won;
   dialog.open('阿蘭', won ? ['……你長大了。', '以前打雷，你都躲在我背後。', '今天，我就先回去。', '可是我不會放棄。過幾天，我再來。'] : ['……夠了。', '再打下去，你會散掉的。', '我找了你一百年，不是要看你消失。', '過幾天，我再來。'], () => {
     const first = isNew('hold');
-    if (first) { addMerit(won ? 60 : 30); addIncense(10); }
+    if (first) { addMerit(won ? 30 : 15); addIncense(10); }
     SFX.ascend(); v.ascend = 1.6;
     closeEnding('hold', first);
   });
@@ -524,8 +524,8 @@ function roundTick(dt) {
   if (!v.beaten && sc.left > 0) return;
   const won = !!v.beaten;
   sc.step = 2; sc.bar = null; v.each = null; v.aggro = 0; v.stun = 0; v.chase = null;
-  if (won) { addMerit(35); addIncense(8); banner('擋下來了！', 'good', '功德 +35　香火 +8'); say(v, '……下次，我不會手軟。'); }
-  else { addMerit(10); banner('她收手了', 'neutral', '功德 +10'); say(v, '有沒有好好吃飯啊你。'); }
+  if (won) { addMerit(17); addIncense(8); banner('擋下來了！', 'good', '功德 +17　香火 +8'); say(v, '……下次，我不會手軟。'); }
+  else { addMerit(5); banner('她收手了', 'neutral', '功德 +5'); say(v, '有沒有好好吃飯啊你。'); }
   SFX.ascend(); v.ascend = 1.6;
   owner.awakeSpot = null; owner.wanderT = 1;
   end();
@@ -548,7 +548,7 @@ function nightVisit(dt) {
     if (!stillHere(v)) { visit = null; return; }
     if (!visit.said && dist2(p.x, p.z, player.x, player.z) < 3.6) {
       visit.said = true;
-      speak(v, WHISPER[(S.whisper = (S.whisper || 0) + 1) % WHISPER.length], x => { SFX.ascend(); x.ascend = 1.6; addMerit(3); toast('🏴 你聽完了她說的話（功德+3）'); });
+      speak(v, WHISPER[(S.whisper = (S.whisper || 0) + 1) % WHISPER.length], x => { SFX.ascend(); x.ascend = 1.6; addMerit(1); toast('🏴 你聽完了她說的話（功德+1）'); });
     }
     if (visit.t > 45 && !v.lineQ) { v.ascend = 1.6; visit = null; }
     return;
@@ -617,10 +617,10 @@ export function storyTick(dt) {
   refresh();
 }
 hooks.memento = i => {
-  addMerit(5);
+  addMerit(2);
   if (i === 0) setStep(2);
-  else if (i === 1) { done(); addMerit(10); finishChapter(2, '原來那晚，有個孩子來敲過門　功德 +15'); saveNow(); }
-  else if (i === 2) { done(); addMerit(15); finishChapter(3, '你想起自己是誰了　功德 +20'); saveNow(); }
+  else if (i === 1) { done(); addMerit(5); finishChapter(2, '原來那晚，有個孩子來敲過門　功德 +7'); saveNow(); }
+  else if (i === 2) { done(); addMerit(7); finishChapter(3, '你想起自己是誰了　功德 +9'); saveNow(); }
   else flagRead();
 };
 hooks.startle = () => {

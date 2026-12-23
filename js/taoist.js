@@ -134,7 +134,7 @@ function endEvent(kind) {
   } else if (spotted) {
     banner('道士：此宅不乾淨', 'bad', T`主人嚇壞了　鬧鬼 +${addHaunt(10)}`);
   } else {
-    addHaunt(-25); addMerit(10); banner('道士：查無異狀', 'good', '三個人都沒找到你　鬧鬼 -25　功德 +10');
+    addHaunt(-25); addMerit(5); banner('道士：查無異狀', 'good', '三個人都沒找到你　鬧鬼 -25　功德 +5');
   }
   tao.sealed = false; setSeal(false); setPapers(false);
   tao.smokeT = 0; tao.smokeR = 0; tao.watched = false;

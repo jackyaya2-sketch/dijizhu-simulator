@@ -144,10 +144,10 @@ export const hooks = {
 export const DEMOTE = 20;
 export const RANKS = [
   { at: 0, title: '見習地基主' },
-  { at: 100, title: '地基主' },
-  { at: 280, title: '資深地基主' },
-  { at: 560, title: '鎮宅地基主' },
-  { at: 1000, title: '護宅正神' },
+  { at: 150, title: '地基主' },
+  { at: 420, title: '資深地基主' },
+  { at: 840, title: '鎮宅地基主' },
+  { at: 1500, title: '護宅正神' },
 ];
 
 export const WEEKDAYS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
@@ -206,10 +206,11 @@ export const player = { x: 2.15, z: 12.6, yaw: 0.7, pitch: -0.05, y: 0.75 };
 
 // ---------- 數值規則 ----------
 export const power = id => state.powers[id] || 0;
+export const PUNCH_MANA = 3;   // 每揮一拳要的神力，沒打中也算
 export function punchDamage() { return 25 + state.rank * 5 + power('fist') * 12; }
 // 功德每到一個門檻就能選一個新能力；升階的那幾次剛好也在裡面
-export const POWER_AT = [40, 100, 180, 280, 410, 560, 760, 1000];
-export const nextPower = () => POWER_AT[state.powerNo] ?? 1000 + (state.powerNo - POWER_AT.length + 1) * 250;
+export const POWER_AT = [60, 150, 270, 420, 615, 840, 1140, 1500];
+export const nextPower = () => POWER_AT[state.powerNo] ?? 1500 + (state.powerNo - POWER_AT.length + 1) * 375;
 
 export function gainMana(n) {
   state.mana = clamp(state.mana + n, 0, state.maxMana);

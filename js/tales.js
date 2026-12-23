@@ -192,21 +192,21 @@ function meet(v) {
 function readClue(i) {
   const c = G.cur, cl = claimOf(c)[i ? 'b' : 'a'];
   drop(`clue${i}`); SFX.reveal();
-  dialog.open(cl[0], [cl[c.truth + 1]], () => { if (!c.got.includes(i)) c.got.push(i); addMerit(2); task(); });
+  dialog.open(cl[0], [cl[c.truth + 1]], () => { if (!c.got.includes(i)) c.got.push(i); addMerit(1); task(); });
 }
 function decide(v, k) {
   const c = G.cur, cl = claimOf(c), right = k === c.truth;
   finishQuest(GUEST); judged(v, right); G.done++;
   if (right) {
-    addMerit(25); addIncense(4);
-    dialog.open(WHO[c.who].name, [cl.end[c.truth]], () => banner('你看得很清楚', 'good', '功德 +25　香火 +4'));
+    addMerit(12); addIncense(4);
+    dialog.open(WHO[c.who].name, [cl.end[c.truth]], () => banner('你看得很清楚', 'good', '功德 +12　香火 +4'));
   } else if (c.truth === 2 && k === 0) {
     addIncense(-6);
     banner('他騙了你！', 'bad', T`他一拿到東西就笑了　鬧鬼 +${addHaunt(12)}　香火 -6`);
   } else if (k === 2) {
     addMerit(-10); banner('你錯怪他了', 'bad', '他低著頭走出去　功德 -10');
   } else if (c.truth === 1) {
-    addMerit(5); banner('他還是一臉迷糊', 'neutral', '拿了東西，卻想不起來為什麼　功德 +5');
+    addMerit(2); banner('他還是一臉迷糊', 'neutral', '拿了東西，卻想不起來為什麼　功德 +2');
   } else {
     addMerit(-3); banner(c.truth === 2 ? '他冷笑了一聲' : '他搖了搖頭', 'bad', c.truth === 2 ? '「記錯？隨你怎麼想。」　功德 -3' : '「我沒有記錯…」　功德 -3');
   }
@@ -248,8 +248,8 @@ function takeRelic() {
   drop('relic'); G.hide = null; G.relics.push(i);
   SFX.good();
   dialog.open(name, [line], () => {
-    addMerit(6); gainMana(10);
-    if (G.relics.length < RELICS.length) { toast(T`📦 老物件 ${G.relics.length}/${RELICS.length}（功德+6　神力+10）`); return; }
+    addMerit(3); gainMana(10);
+    if (G.relics.length < RELICS.length) { toast(T`📦 老物件 ${G.relics.length}/${RELICS.length}（功德+3　神力+10）`); return; }
     addIncense(10); bonusPower(4);
     banner('十二件老物件，收齊了', 'holy', '這個家的事，你都記得了　香火 +10　送你一個新能力');
   });

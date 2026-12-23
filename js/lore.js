@@ -177,9 +177,9 @@ hooks.charm = pos => {
 hooks.charmOut = prop => {
   removeProp(prop);
   L.charm = null;
-  addMerit(8);
+  addMerit(4);
   SFX.ward(); flash('rgba(52,211,153,0.4)');
-  toast('🧧 符包丟出屋外，化成一縷黑煙（功德+8）');
+  toast('🧧 符包丟出屋外，化成一縷黑煙（功德+4）');
 };
 
 // ====================================================================
@@ -195,9 +195,9 @@ hooks.remind = () => {
   r.done = true;
   say(owner, '啊！動工忘了先拜地基主！');
   ownerGoTo('altar', 14);
-  addIncense(12); addMerit(4);
+  addIncense(12); addMerit(2);
   SFX.good();
-  toast('🙏 主人趕緊到矮桌前補拜（香火+12　功德+4）');
+  toast('🙏 主人趕緊到矮桌前補拜（香火+12　功德+2）');
   return true;
 };
 hooks.renoEnd = () => {
