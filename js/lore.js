@@ -20,8 +20,8 @@ const L = state.lore;
 // ====================================================================
 function closeOracle() { L.oracle = null; $('oracle').className = ''; }
 hooks.oracle = o => {
-  if (L.oracle || !ownerSees() || state.tao.active) return false;
-  L.oracle = { ...o, t: 10 };
+  if (L.oracle || !ownerSees() || state.tao.active || state.story.scene) return false;
+  L.oracle = { t: 10, ...o }; L.oracle.max = L.oracle.t;
   show($('oracle-q'), o.q);
   $('oracle').className = 'show';
   SFX.clatter(); setTimeout(SFX.clatter, 220);
@@ -93,7 +93,7 @@ export function openDream() {
 // ====================================================================
 // 節日：每三天一個，改變誰會上門
 // ====================================================================
-const FESTS = [
+export const FESTS = [
   { name: '清明', sub: '祖先回家看子孫，記得行禮', w: { ancestor: 6 }, big: true },
   { name: '端午', sub: '門口掛了艾草，邪祟不敢靠近', w: { evil: 0.2, imp: 0.2, water: 0.2, fake: 0.3 }, big: true },
   { name: '中元', sub: '鬼門開，好兄弟一批一批來，大供品也引來餓鬼', w: { wander: 3, hungry: 4, evil: 1.5, water: 1.5, reaper: 2 }, maxV: 5, spawnK: 0.6, big: true },
@@ -206,7 +206,7 @@ hooks.renoEnd = () => {
 };
 
 // ====================================================================
-// 身世：每升一階，屋裡出現一件舊物
+// 身世：四件舊物，跟著主線一件一件出現
 // ====================================================================
 const mems = [];
 const memGlow = (() => {   // 一團柔和的金光
@@ -215,11 +215,11 @@ const memGlow = (() => {   // 一團柔和的金光
   return new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 })();
 const memPool = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2), memFlat = new THREE.MeshBasicMaterial({ map: memGlow.map, color: 0xb08a50, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
-hooks.rankUp = rank => {
-  const i = rank - 1, m = MEMORIES[i];
-  if (!m || mems[i]) return;
+export function placeMemento(i, at = MEMORIES[i].at) {
+  const m = MEMORIES[i];
+  if (mems[i]) return;
   const g = new THREE.Group();
-  g.position.set(m.at[0], 0.1, m.at[1]);
+  g.position.set(at[0], 0.1, at[1]);
   g.add(new THREE.Mesh(memento(i).geometry(), live));
   const pool = new THREE.Mesh(memPool, memFlat), glow = new THREE.Sprite(memGlow);   // 地上一圈光，加上面一小團
   pool.position.y = -0.085; glow.position.y = 0.2; glow.scale.setScalar(0.62);
@@ -228,18 +228,20 @@ hooks.rankUp = rank => {
   const entry = { kind: 'memento', obj: g, name: m.name, r: 2.2, mem: i };
   interactables.push(entry);
   mems[i] = { g, glow, entry };
-  setTimeout(() => toast(T`✨ ${roomName(m.at[0], m.at[1])}有東西在發光，好像是很久以前的舊物`), 2600);
-};
+}
+export function takeMemento(i) {   // 收起來（時間不對就看不見，或已經讀完）
+  if (!mems[i]) return;
+  scene.remove(mems[i].g);
+  const k = interactables.indexOf(mems[i].entry);
+  if (k >= 0) interactables.splice(k, 1);
+  mems[i] = null;
+}
 export function readMemento(e) {
   const i = e.mem, m = MEMORIES[i];
   dialog.open(m.name, m.lines, () => {
-    scene.remove(mems[i].g);
-    const k = interactables.indexOf(e);
-    if (k >= 0) interactables.splice(k, 1);
-    L.memories.push(i);
-    addMerit(5);
-    if (i === MEMORIES.length - 1) banner('想起來了', 'holy', '你守的，一直是自己的家');
-    else toast('📖 想起了一點事（功德+5），手札的「身世」更新了');
+    takeMemento(i);
+    if (!L.memories.includes(i)) L.memories.push(i);
+    hooks.memento(i);
   });
 }
 
@@ -253,6 +255,7 @@ export function readMemento(e) {
   interactables.push({ kind: 'stove', obj: paper, name: '灶神', r: 2.6 });
 }
 export function askStove() {
+  if (hooks.stove()) return;   // 主線要問的事
   if (L.stoveLeft <= 0) { toast('灶神：今天問夠了，自己看。'); return; }
   L.stoveLeft--;
   const d = state.daily;
@@ -269,6 +272,7 @@ export function askStove() {
 // ====================================================================
 const NEXT = { 2: () => pick(['night', 'family']), 3: () => 'student' };
 const LOOK = {   // 每一任屋主的長相
+  office: { shirt: 0x5179b0, shirtName: '藍衣', top: 'open', prop: 0, pants: 0xa08a68, legs: 'long', hair: 0x26221f, hairStyle: 'short', glasses: false, skin: 0xf4cfa8, girth: 1 },
   night: { shirt: 0x836aa8, shirtName: '紫衣', top: 'tee', prop: 2, pants: 0x33363c, legs: 'long', hair: 0x1c1b1d, hairStyle: 'side', glasses: true, skin: 0xf6d9ba },
   family: { shirt: 0x5f9468, shirtName: '綠衣', top: 'polo', prop: 0, pants: 0x3f4a5a, legs: 'long', hair: 0x3a2a20, hairStyle: 'short', glasses: false, skin: 0xeabf94, girth: 1.1 },
   student: { shirt: 0xdb8343, shirtName: '橘衣', top: 'tee', prop: 1, pants: 0x2d4a78, legs: 'short', hair: 0x26221f, hairStyle: 'short', glasses: true, skin: 0xf4cfa8, girth: 0.95 },
@@ -276,8 +280,19 @@ const LOOK = {   // 每一任屋主的長相
 hooks.moveOut = () => {
   if (L.ownerNo >= 3) { hooks.gameOver('haunt'); return; }
   L.ownerNo++;
-  L.profile = NEXT[L.ownerNo]();
+  newOwner(NEXT[L.ownerNo]());
   const pf = PROFILES[L.profile];
+  dialog.open('換屋主', [
+    '前屋主搬走了。',
+    '街坊開始說這間屋子不太乾淨。',
+    T`新住戶是${pf.name}。${pf.note}`,
+    '房子沒有賣掉，還是同一個家族的人接著住。',
+    L.ownerNo === 3 ? T`這是第 ${L.ownerNo + (L.moved || 0)} 任。他再搬走，這裡就成了凶宅。` : '入厝那天，他拜了地基主。',
+  ], () => banner(T`第 ${L.ownerNo + (L.moved || 0)} 任屋主・${pf.name}`, 'neutral', '鬧鬼 20　香火 50　重新開始'));
+};
+// 換一個人住進來（主線的結局也會用，那時不算趕走一任）
+export function newOwner(profile) {
+  L.profile = profile;
   state.movingOut = false;
   state.haunt = 20;
   state.incense = 50;   // 入厝有拜地基主
@@ -288,13 +303,12 @@ hooks.moveOut = () => {
   for (const v of [...state.visitors]) if (v.side === 'flag' && v.target === 'owner') banish(v);   // 舊屋主欠的債，跟著他走
   resetOwner(LOOK[L.profile]);
   updateHUD();
-  dialog.open('換屋主', [
-    '前屋主搬走了。',
-    '街坊開始說這間屋子不太乾淨。',
-    T`新住戶是${pf.name}。${pf.note}`,
-    L.ownerNo === 3 ? '這是第三任。他再搬走，這裡就成了凶宅。' : '入厝那天，他拜了地基主。',
-  ], () => banner(T`第 ${L.ownerNo} 任屋主・${pf.name}`, 'neutral', '鬧鬼 20　香火 50　重新開始'));
-};
+}
+export const nextProfile = () => pick(['office', 'night', 'family'].filter(p => p !== L.profile));
+// 讀取進度時：把屋主換成當時那一位
+export function wearProfile() { if (LOOK[L.profile]) resetOwner(LOOK[L.profile]); }
+// 進度裡有符包，放回床底
+export function restoreCharm() { hooks.charm(POI.bedSide); }
 
 // ====================================================================
 // 每幀與每秒
@@ -303,7 +317,7 @@ export function loreTick(dt) {
   const o = L.oracle;
   if (o) {
     o.t -= dt;
-    $('oracle-fill').style.width = `${Math.max(0, o.t * 10)}%`;
+    $('oracle-fill').style.width = `${Math.max(0, o.t / o.max * 100)}%`;
     if (o.who && (o.who.gone || o.who.fleeing)) closeOracle();
     else if (!ownerSees()) closeOracle();
     else if (o.t <= 0) answer('none');
@@ -314,7 +328,7 @@ export function loreSecond() {
   if (L.remind && L.remind.v.gone) L.remind = null;
   if (state.owner.status === 'away') L.incenseDue = false;   // 沒空上香就出門了
   if (state.owner.status !== 'asleep') L.dreamUsed = false;   // 托夢一晚一次，他起床後才能再托
-  if (L.oracle || state.tao.active || state.movingOut || owner.goal === 'bath' || !ownerSees()) return;
+  if (L.oracle || state.tao.active || state.movingOut || state.story.scene || owner.goal === 'door' || owner.goal === 'bath' || !ownerSees()) return;
   // 主人要到矮桌前做的事：起床先上香，醒著一陣子後再擲筊問你吃飽沒
   const job = L.incenseDue ? burnIncense : !L.askedMeal && L.offered ? askMeal : null;
   if (!job) { L.going = false; return; }
@@ -343,4 +357,4 @@ function burnIncense() {
 L.offered = true; L.mealT = 60; L.mealAsk = 0;
 
 // 測試用
-window.__lore = { dawn: loreDawn, morning: loreMorning, rankUp: r => hooks.rankUp(r), FESTS, askMeal };
+window.__lore = { dawn: loreDawn, morning: loreMorning, place: placeMemento, FESTS, askMeal };

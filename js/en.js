@@ -1,7 +1,9 @@
 // 英文對照表：左邊是程式裡的中文原句，右邊是英文版顯示的字。
 // 要改英文用字，只改右邊；{0}、{1} 是遊戲中會變的數字或名字，要保留。
 // 改了中文原句，這裡左邊也要改成一模一樣，不然英文版會顯示中文。
+import STORY from './enstory.js';
 export default {
+  ...STORY,
   // 畫面上固定的字（EN 是切換按鈕：中文版顯示 EN，英文版顯示 中文）
   '餐廳廚房': 'Kitchen',
   '👀 主人醒著': '👀 Owner awake',
@@ -46,7 +48,7 @@ export default {
   '道士看得見你，記得躲好。': 'Priests can see you. Hide well.',
   '主人擲筊問你時，要回答。': 'When the owner tosses moon blocks to ask you something, answer.',
   '對了，客廳電視旁邊有個賽錢箱。': 'One more thing: there is an offering box beside the living room TV.',
-  '投錢支持開發者，還能留一句話在電視上播。': 'If you want to support the people who make this game, you can tip there.',
+  '投錢支持開發者，名字和想說的話會上電視。': 'If you want to support the people who make this game, you can tip there.',
 
   // 位階、星期、屋主類型
   '見習地基主': 'Novice Guardian',
@@ -181,7 +183,7 @@ export default {
   '享用供品': 'Eat',
   '吸收中': 'Absorbing',
   '{0}站在旁邊每秒神力 +{1}': '{0}Power +{1} per second while you stand here',
-  '今日供品：{0}　': "Today's offering: {0}.",
+  '今日供品：{0}　': "Today's offering: {0}. ",
   '鎮煞 30': 'Ward 30',
   '托夢': 'Dream',
   '走進他的夢裡化解舊債': "Enter the owner's dream to settle an old debt",
@@ -353,7 +355,7 @@ export default {
   '前屋主搬走了。': 'The last owner has moved out.',
   '街坊開始說這間屋子不太乾淨。': 'The neighbors whisper that this house is haunted.',
   '新住戶是{0}。{1}': 'New in the house: {0}. {1}',
-  '這是第三任。他再搬走，這裡就成了凶宅。': 'This is the third owner. If they leave too, the house is cursed for good.',
+  '這是第 {0} 任。他再搬走，這裡就成了凶宅。': 'This is owner No. {0}. If this one leaves too, the house will be known as haunted.',
   '入厝那天，他拜了地基主。': 'On moving day, they made offerings to you.',
   '第 {0} 任屋主・{1}': 'Owner No. {0} · {1}',
   '鬧鬼 20　香火 50　重新開始': 'Haunt 20 · Incense 50 · A fresh start',
@@ -1074,14 +1076,14 @@ export default {
   '賽錢箱的留言怎麼上電視': 'How offering box messages get on the TV',
   '怎麼留言': 'How to leave a message',
   '走到旁邊的賽錢箱按「投錢」，會打開付款頁。這是真的付款，用來支持遊戲開發者。': 'Go to the offering box next to this board and press "Donate" to open the payment page. This is a real payment that supports the developer.',
-  '<b>在台灣</b>：用 LINE Pay 付款，NT$100 起。付完回到遊戲，會跳出格子讓你寫一句話，送出後馬上上電視。': '<b>In Taiwan</b>: pay with LINE Pay, from NT$100. Come back to the game after paying and a box pops up for your message. It goes on the TV as soon as you send it.',
+  '<b>在台灣</b>：用 LINE Pay 付款，NT$100 起。付完回到遊戲，會跳出格子讓你寫一句話和署名，送出後馬上上電視。': '<b>In Taiwan</b>: pay with LINE Pay, from NT$100. When you come back to the game, a box pops up for your message and name. They go on the TV right away.',
   '<b>在台灣</b>：先寫好想說的話再去付款，付款成功後馬上上電視。': '<b>In Taiwan</b>: write your message first, then pay. It goes on the TV as soon as the payment is done.',
   '<b>在國外</b>：用 PayPal 從 Ko-fi 贊助。把話寫在 Ko-fi 上並選公開，過幾分鐘會上電視。': '<b>Outside Taiwan</b>: tip with PayPal on Ko-fi. Write your message there and make it public. It reaches the TV in a few minutes.',
   '<b>在國外</b>：可以用 PayPal 從 Ko-fi 贊助，但這條路的留言目前還不會上電視。': '<b>Outside Taiwan</b>: you can tip with PayPal on Ko-fi, but messages sent that way do not show on the TV yet.',
   '不想留言也可以，只贊助就好。': 'You can also tip without leaving a message.',
   '怎麼播': 'How it plays',
   '留言會在所有玩家的客廳電視輪流播 24 小時。金額高的先播，同金額的話新的先播。': "Messages take turns on every player's living room TV for 24 hours. Larger tips play first. For equal tips, newer ones play first.",
-  '最多 40 字，英文字母兩個算一個字。有網址或難聽的字會請你改掉再送。': 'Up to 80 letters. If your message has links or offensive words, you will be asked to change it.',
+  '留言最多 40 字，署名最多 10 字，英文字母兩個算一個字。有網址或難聽的字會請你改掉再送。': 'Up to 80 letters, plus a name of up to 20 letters. If there are links or offensive words, you will be asked to change them.',
   '金額只決定電視上的樣式和每次播幾秒，不會換到遊戲裡的好處。': 'The amount only decides the TV style and how many seconds it plays each time. It gives no in-game benefits.',
   '電視樣式': 'TV styles',
   '超過 NT${0}': 'Over NT${0}',
@@ -1121,9 +1123,9 @@ export default {
   '不留言': 'No message',
   '送上電視': 'Put it on TV',
   '這筆贊助已經留過言了，謝謝你！': 'This tip already has a message. Thank you!',
-  '留言裡有不能播出的字或網址，請改一下再送。': 'Your message has words or links that cannot be shown. Please change it and try again.',
+  '留言或署名裡有不能播出的字或網址，請改一下再送。': 'Your message or name has words or links that cannot be shown. Please change it and try again.',
   '現在送不出去，請再按一次「送上電視」。': 'Could not send it. Please press "Put it on TV" again.',
-  '留言裡有不能播出的字或網址，請改一下再試。沒有扣款。': 'Your message has words or links that cannot be shown. Please change it and try again. You were not charged.',
+  '留言或署名裡有不能播出的字或網址，請改一下再試。沒有扣款。': 'Your message or name has words or links that cannot be shown. Please change it and try again. You were not charged.',
   '按太多次了，請過幾分鐘再試。沒有扣款。': 'Too many tries. Please wait a few minutes. You were not charged.',
   // 開放式客廳、家具互動
   '家裡': 'Your home',
@@ -1232,6 +1234,12 @@ export default {
   '自填金額': 'Your own amount',
   '{0}：每次播 {1} 秒': '{0}: {1} seconds each time',
   '你的留言': 'Your message',
+  '你的名字': 'Your name',
+  '署名': 'Your name',
+  '署名（可以不填，最多 10 字）': 'Your name (optional, up to 20 letters)',
+  '—— {0} 敬贈': '— {0}',
+  '感謝 {0} 贊助': 'Thank you, {0}!',
+  '可以只寫名字，電視會播「感謝某某贊助」。': 'You can also leave just your name. The TV then says thank you to you.',
   '平安符': 'Amulet',
   '紅紙': 'Red Paper',
   '光明燈': 'Blessing Lanterns',

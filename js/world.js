@@ -190,10 +190,22 @@ function applySky() {
   const n = napK * napK * (3 - 2 * napK), nd = n * (0.86 + 0.14 * k);
   G.uInDay.value.copy(G.uDayCol.value).lerp(NAPC.day, nd); G.uInSun.value.copy(G.uSunCol.value).lerp(NAPC.sun, nd); G.uInAmb.value.copy(G.uAmbCol.value).lerp(NAPC.amb, nd); G.uFogCol.value.lerp(NAPC.fog, n * k);
   glowCtl.uNap.value = n; glowCtl.uShut.value = Math.max(k, n);
-  G.uFogCol.value.lerp(HAZE, haze); G.uFogDen.value = 0.006 + haze * 0.2;
+  if (stormK > 0) {   // 颱風：天色壓暗、遠處灰濛濛；bolt＝閃電那一瞬間
+    const dim = 1 - 0.42 * stormK * (1 - k * 0.6);
+    G.uDayCol.value.multiplyScalar(dim); G.uSunCol.value.multiplyScalar(dim * (1 - 0.35 * stormK)); G.uInDay.value.multiplyScalar(dim); G.uInSun.value.multiplyScalar(dim);
+    G.uFogCol.value.lerp(k > 0.5 ? GALE_N : GALE, stormK * 0.75);
+    if (bolt > 0) { const b = bolt * bolt; G.uDayCol.value.lerp(BOLT, b * 0.8); G.uInDay.value.lerp(BOLT, b * 0.75); G.uInSun.value.lerp(BOLT, b); G.uFogCol.value.lerp(BOLT, b * 0.5); }
+  }
+  G.uFogCol.value.lerp(HAZE, haze); G.uFogDen.value = 0.006 + haze * 0.2 + stormK * 0.02;
   scene.fog.color.copy(G.uFogCol.value); scene.fog.density = G.uFogDen.value;
   SKY.uNight.value = k; SKY.uHaze.value = haze;
 }
+let stormK = 0, stormTo = 0, bolt = 0;
+const GALE = new THREE.Color(0.42, 0.47, 0.52), GALE_N = new THREE.Color(0.07, 0.085, 0.15), BOLT = new THREE.Color(1.5, 1.7, 2.3);
+// 颱風：on＝慢慢變天；strike＝打一道閃電
+export function setStorm(on, now = false) { stormTo = on ? 1 : 0; if (now) { stormK = stormTo; applySky(); } }
+export function strike(k = 1) { bolt = k; applySky(); }
+export const stormLevel = () => stormK;
 const HAZE = new THREE.Color(0.72, 0.69, 0.6), NAPC = Object.fromEntries(Object.entries(NAP).map(([n, c]) => [n, new THREE.Color(...c)]));
 // now：馬上切換；平常會花三秒慢慢變亮、變暗
 export function setDayNight(isNight, now = false) {
@@ -1053,6 +1065,7 @@ export function endFlicker() {
 export const lightOn = id => roomLights[id].on;
 export function toggleLight(id) {
   const r = roomLights[id];
+  if (state.blackout) return false;   // 停電：怎麼按都沒用
   r.on = !r.on;
   drawSwitch(ROOMS[r.i]);
   applyFlicker();
@@ -1060,16 +1073,30 @@ export function toggleLight(id) {
 }
 // 主人上床睡覺：全屋的燈一盞接一盞關掉，連電視也關；睡醒再全部打開。玩家中途自己去開某一盞也可以
 const lampQueue = [];
-let lampT = 0;
+let lampT = 0, candle = 0;
 export function setBedtime(asleep, quiet = false) {
   napTo = asleep ? 1 : 0;
   lampQueue.length = 0;
   for (const id of ['kitchen', 'balcony', 'living', 'entry', 'bath', 'hall', 'study', 'guest', 'tea', 'storage', 'bedroom']) if (roomLights[id] && roomLights[id].on === asleep) lampQueue.push(id);
   if (quiet) { while (lampQueue.length) toggleLight(lampQueue.shift()); napK = napTo; applySky(); }
 }
+// 停電／復電：on＝有電。復電時，主人醒著就全部打開
+export function setPower(on) {
+  if (on === !state.blackout) return;
+  if (!on) {
+    for (const r of ROOMS) if (roomLights[r.id].on) { roomLights[r.id].on = false; drawSwitch(r); }
+    lampQueue.length = 0; state.blackout = true;
+    setTV(false); if (state.pcOn) setPC(false);
+  } else {
+    state.blackout = false;
+    if (!napTo) { allLightsOn(); setTV(true); }
+  }
+  SFX.power(); applyFlicker();
+}
 function updateBedtime(dt) {
   if (napK !== napTo) { napK = napTo > napK ? Math.min(napTo, napK + dt / 2.6) : Math.max(napTo, napK - dt / 1.6); applySky(); }
-  G.uShrine.value.w = napK * (1.75 + 0.22 * Math.sin(G.uTime.value * 7.3) * Math.sin(G.uTime.value * 2.1) + 0.12 * Math.sin(G.uTime.value * 17));   // 燭光一樣微微地晃
+  candle += ((state.blackout ? 1 : 0) - candle) * Math.min(1, dt * 3);   // 停電時神明桌點著蠟燭
+  G.uShrine.value.w = Math.max(napK, candle * 0.9) * (1.75 + 0.22 * Math.sin(G.uTime.value * 7.3) * Math.sin(G.uTime.value * 2.1) + 0.12 * Math.sin(G.uTime.value * 17));   // 燭光一樣微微地晃
   if (!lampQueue.length || (lampT -= dt) > 0) return;
   lampT = 0.2;
   const id = lampQueue.shift(), on = napTo === 0;
@@ -1185,6 +1212,7 @@ export function updateWorld(dt, t) {
   G.uTime.value = t;
   started = true;
   if (nightK !== nightTo) { nightK = nightTo > nightK ? Math.min(nightTo, nightK + dt / 3) : Math.max(nightTo, nightK - dt / 3); applySky(); }
+  if (stormK !== stormTo || bolt > 0) { stormK = stormTo > stormK ? Math.min(stormTo, stormK + dt / 4) : Math.max(stormTo, stormK - dt / 6); bolt = Math.max(0, bolt - dt * 2.4); applySky(); }
   updateBedtime(dt);
   updateDoors(dt);
   // 閃燈

@@ -33,6 +33,13 @@
     /* 惡靈現形：畫面邊緣一圈血紅，像心跳一樣縮放 */
     #dread { position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0; background: radial-gradient(ellipse at center, transparent 34%, rgba(120,0,0,0.55) 78%, rgba(40,0,0,0.92) 100%); }
     #dread.on { animation: dread 1.9s ease-out; }
+    #fade { position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0; background: #06050a; transition: opacity 0.85s; }
+    #fade.on { opacity: 1; }
+    #chapter { position: fixed; inset: 0; pointer-events: none; z-index: 41; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; opacity: 0; text-align: center; background: linear-gradient(180deg, rgba(6,5,10,0.94), rgba(6,5,10,0.72) 50%, rgba(6,5,10,0.94)); color: #fff3d6; }
+    #chapter.show { animation: chapter 3.8s ease both; }
+    #chapter-no { font-size: clamp(14px, 3vw, 20px); letter-spacing: 0.4em; margin-right: -0.4em; color: #e2b25a; }
+    #chapter-name { font-family: var(--serif); font-size: clamp(38px, 10vw, 76px); font-weight: 900; letter-spacing: 0.16em; margin-right: -0.16em; text-shadow: 0 0 30px rgba(200,40,20,0.75); }
+    @keyframes chapter { 0% { opacity: 0; } 14%, 76% { opacity: 1; } 100% { opacity: 0; } }
     @keyframes dread { 0% { opacity: 0; } 8% { opacity: 1; } 24% { opacity: 0.45; } 38% { opacity: 0.95; } 58% { opacity: 0.4; } 72% { opacity: 0.6; } 100% { opacity: 0; } }
     #flash { position: fixed; inset: 0; pointer-events: none; z-index: 6; transition: background 0.15s ease; }
     #crosshair {
@@ -92,6 +99,7 @@
       background: rgba(24,17,13,0.78); border-left: 3px solid var(--gold); color: #fde68a;
     }
 
+    .quest.main { background: rgba(58,34,10,0.94); border-left-color: #fbbf24; color: #fde9b5; font-weight: 700; }
     .quest.done { background: rgba(9,46,31,0.92); border-left-color: #34d399; color: #a7f3d0; padding: 9px 14px; font-size: 13px; animation: questDone 0.35s cubic-bezier(.2,1.7,.5,1); }
     .quest.done b { display: block; font-size: 16px; color: #ecfdf5; margin-bottom: 2px; }
     @keyframes questDone { 0% { transform: scale(0.7); } 100% { transform: none; } }
@@ -254,7 +262,21 @@
     }
     #oracle-btns small { display: block; font-size: 11px; font-weight: 700; opacity: 0.85; }
     .m-opt { letter-spacing: 0.04em; font-size: 14px; padding: 8px; margin-top: 8px; }
+    .m-btn.m-opt > i { font-style: normal; letter-spacing: 0; margin-right: 8px; }
+    .m-cards .m-btn.m-opt > i { margin-right: 0; }
     .m-opt small { display: block; font-family: system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: 0; opacity: 0.8; margin-top: 2px; }
+    /* 三張卡片：直幅一張一列，橫幅並排 */
+    .m-cards { display: grid; gap: 8px; margin-top: 4px; }
+    .m-cards .m-opt { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 14px; text-align: left; background: linear-gradient(180deg, #6d2318, #41140e); }
+    .m-cards .m-opt i { flex: none; width: 46px; font-size: 32px; font-style: normal; text-align: center; letter-spacing: 0; }
+    .m-cards .m-opt small { font-size: 12.5px; line-height: 1.45; color: #fdf0d8; opacity: 0.92; }
+    .m-cards .m-opt em { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 99px; background: #fde68a; color: #43140a; font-family: system-ui, sans-serif; font-size: 11px; font-style: normal; letter-spacing: 0; }
+    @media (min-width: 560px) {
+      #modal-body:has(.m-cards) { max-width: 620px; }
+      .m-cards { grid-template-columns: repeat(3, 1fr); }
+      .m-cards .m-opt { flex-direction: column; justify-content: flex-start; gap: 4px; text-align: center; padding: 14px 10px; }
+      .m-cards .m-opt i { width: auto; font-size: 38px; line-height: 1.25; }
+    }
     #modal { position: fixed; inset: 0; z-index: 100; display: none; align-items: center; justify-content: center; padding: 18px; background: rgba(12,8,10,0.84); backdrop-filter: blur(6px); }
     #modal.show { display: flex; }
     #modal-body {
@@ -294,9 +316,9 @@
     .m-amt.on { background: #fde68a; border-color: #fde68a; color: #43140a; }
     label.m-sec { display: block; }
     /* 全頁不能選字，但 Safari 的輸入框一定要能選字才打得進去；字小於 16px 時 iPhone 會自動放大 */
-    #offer-num { margin-top: 6px; }
+    #offer-num, #offer-name { margin-top: 6px; }
     #offer-num.bad { outline: 3px solid #dc2626; }
-    #offer-num, #offer-msg { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
+    #offer-num, #offer-msg, #offer-name { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
     /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
     #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
     #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
@@ -310,6 +332,7 @@
     .s-sub { margin: 6px 0 22px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(13px, 1.5vw, 18px); letter-spacing: 0.12em; color: #e9c98a; text-shadow: 0 1px 8px rgba(0,0,0,0.9); }
     .s-load { height: 64px; line-height: 64px; font-size: 14px; letter-spacing: 0.1em; color: #ffe9b0; text-shadow: 0 1px 8px rgba(0,0,0,0.9); animation: pulse 1.6s ease infinite; }
     .s-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 400px; }
+    .s-new { grid-column: 1 / -1; padding: 9px; border: 0; background: none; color: #e9d3a6; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 1px 6px #000; cursor: pointer; }
     #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
     #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
     @media (orientation: portrait) {
@@ -418,7 +441,7 @@
       .m-offer { display: grid; grid-template-columns: 2fr 3fr; gap: 14px; align-items: center; }
       .m-offer .m-sec { margin: 6px 0 4px; }
       .m-offer .m-amt { height: 38px; }
-      #offer-num, #offer-msg { padding: 5px 10px; }
+      #offer-num, #offer-msg, #offer-name { padding: 5px 10px; }
       .m-offer ~ .m-note, .m-note:has(+ .m-offer) { margin: 6px 0; }
     }
 
@@ -450,6 +473,8 @@
   <div id="vignette"></div>
   <div id="dread"></div>
   <div id="flash"></div>
+  <div id="fade"></div>
+  <div id="chapter"><div id="chapter-no"></div><div id="chapter-name"></div></div>
   <div id="crosshair"></div>
   <div id="sense"></div>
   <div id="bubbles"></div>
@@ -514,33 +539,41 @@
 
   <script type="importmap">
   { "imports": {
-    "./js/acts.js": "./js/acts.js?v=6b8f7432",
-    "./js/art.js": "./js/art.js?v=6b8f7432",
-    "./js/build.js": "./js/build.js?v=6b8f7432",
-    "./js/core.js": "./js/core.js?v=6b8f7432",
-    "./js/decor.js": "./js/decor.js?v=6b8f7432",
-    "./js/donate.js": "./js/donate.js?v=6b8f7432",
-    "./js/en.js": "./js/en.js?v=6b8f7432",
-    "./js/figures.js": "./js/figures.js?v=6b8f7432",
-    "./js/fx.js": "./js/fx.js?v=6b8f7432",
-    "./js/guardian.js": "./js/guardian.js?v=6b8f7432",
-    "./js/i18n.js": "./js/i18n.js?v=6b8f7432",
-    "./js/kit.js": "./js/kit.js?v=6b8f7432",
-    "./js/lore.js": "./js/lore.js?v=6b8f7432",
-    "./js/models.js": "./js/models.js?v=6b8f7432",
-    "./js/nav.js": "./js/nav.js?v=6b8f7432",
-    "./js/nozoom.js": "./js/nozoom.js?v=6b8f7432",
-    "./js/people.js": "./js/people.js?v=6b8f7432",
-    "./js/player.js": "./js/player.js?v=6b8f7432",
-    "./js/shade.js": "./js/shade.js?v=6b8f7432",
-    "./js/stage.js": "./js/stage.js?v=6b8f7432",
-    "./js/taoist.js": "./js/taoist.js?v=6b8f7432",
-    "./js/tvstyles.js": "./js/tvstyles.js?v=6b8f7432",
-    "./js/ui.js": "./js/ui.js?v=6b8f7432",
-    "./js/visitors.js": "./js/visitors.js?v=6b8f7432",
-    "./js/world.js": "./js/world.js?v=6b8f7432"
+    "./js/acts.js": "./js/acts.js?v=e9d2a8d4",
+    "./js/art.js": "./js/art.js?v=e9d2a8d4",
+    "./js/build.js": "./js/build.js?v=e9d2a8d4",
+    "./js/core.js": "./js/core.js?v=e9d2a8d4",
+    "./js/decor.js": "./js/decor.js?v=e9d2a8d4",
+    "./js/donate.js": "./js/donate.js?v=e9d2a8d4",
+    "./js/en.js": "./js/en.js?v=e9d2a8d4",
+    "./js/enstory.js": "./js/enstory.js?v=e9d2a8d4",
+    "./js/figures.js": "./js/figures.js?v=e9d2a8d4",
+    "./js/foes.js": "./js/foes.js?v=e9d2a8d4",
+    "./js/forms.js": "./js/forms.js?v=e9d2a8d4",
+    "./js/fx.js": "./js/fx.js?v=e9d2a8d4",
+    "./js/guardian.js": "./js/guardian.js?v=e9d2a8d4",
+    "./js/i18n.js": "./js/i18n.js?v=e9d2a8d4",
+    "./js/kit.js": "./js/kit.js?v=e9d2a8d4",
+    "./js/lore.js": "./js/lore.js?v=e9d2a8d4",
+    "./js/models.js": "./js/models.js?v=e9d2a8d4",
+    "./js/nav.js": "./js/nav.js?v=e9d2a8d4",
+    "./js/nozoom.js": "./js/nozoom.js?v=e9d2a8d4",
+    "./js/people.js": "./js/people.js?v=e9d2a8d4",
+    "./js/player.js": "./js/player.js?v=e9d2a8d4",
+    "./js/powers.js": "./js/powers.js?v=e9d2a8d4",
+    "./js/save.js": "./js/save.js?v=e9d2a8d4",
+    "./js/shade.js": "./js/shade.js?v=e9d2a8d4",
+    "./js/stage.js": "./js/stage.js?v=e9d2a8d4",
+    "./js/storm.js": "./js/storm.js?v=e9d2a8d4",
+    "./js/story.js": "./js/story.js?v=e9d2a8d4",
+    "./js/tales.js": "./js/tales.js?v=e9d2a8d4",
+    "./js/taoist.js": "./js/taoist.js?v=e9d2a8d4",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=e9d2a8d4",
+    "./js/ui.js": "./js/ui.js?v=e9d2a8d4",
+    "./js/visitors.js": "./js/visitors.js?v=e9d2a8d4",
+    "./js/world.js": "./js/world.js?v=e9d2a8d4"
   } }
   </script>
-  <script type="module" src="./js/main.js?v=6b8f7432"></script>
+  <script type="module" src="./js/main.js?v=e9d2a8d4"></script>
 </body>
 </html>

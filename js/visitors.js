@@ -1,7 +1,7 @@
 // 訪客、主人與家貓：行為腳本、線索表現、試探結果、心願任務、黑令旗、出場導演。
 import {
   THREE, state, player, SFX, clamp, rand, pick, dist2, lerpAngle, blobShadow, disposeTree,
-  addHaunt, addIncense, addMerit, gainMana, hauntIfSeen, ownerSees, ownerSchedule, punchDamage, hooks,
+  addHaunt, addIncense, addMerit, gainMana, hauntIfSeen, ownerSees, ownerSchedule, punchDamage, hooks, power,
 } from './core.js';
 import {
   scene, camera, POI, STREET, interactables, doorWalkers, doorShut, roomAt, insideHouse, losClear, canStand, standSpot,
@@ -93,9 +93,9 @@ export const owner = {
 const ownerPos = () => (owner.visible ? owner.mesh.position : null);
 const OWNER_GOALS = {
   bed: POI.bedSide, sofa: POI.sofaSeat, dining: POI.dining, shrine: POI.shrineFront, desk: POI.deskSeat, altar: POI.altarFront,
-  bath: POI.tubSide, away: STREET, moveout: STREET,
+  bath: POI.tubSide, away: STREET, moveout: STREET, led: { x: 9, z: -19.4 }, door: { x: 9, z: -7.5 },
 };
-const OWNER_FACE = { sofa: Math.PI, dining: -Math.PI / 2, shrine: -Math.PI / 2, desk: -Math.PI / 2, altar: Math.PI / 2, bath: Math.PI / 2 };
+const OWNER_FACE = { sofa: Math.PI, dining: -Math.PI / 2, shrine: -Math.PI / 2, desk: -Math.PI / 2, altar: Math.PI / 2, bath: Math.PI / 2, door: Math.PI };
 // 坐下來只是樣子：規則用的位置（owner.mesh）還是站著的那一格，只把身體、影子、名牌移到椅子上
 const OWNER_SEAT = {
   bath: { x: 12.6, z: -0.86, ry: Math.PI, hop: 0.62 },   // 坐進浴缸，面向水龍頭；hop＝跨過浴缸邊要抬多高
@@ -159,7 +159,7 @@ function splash(n) {
     sparks.emit({ dur: rand(0.45, 0.8), size: rand(0.05, 0.1), color: 0x9fdcff, at: (k, q) => q.set(x + Math.sin(a) * r * k, 0.6 + h * 4 * k * (1 - k) - 0.45 * k * k, z + Math.cos(a) * r * k) });
   }
 }
-const drawOwnerLabel = () => setLabel(owner.label, state.movingOut ? '主人・搬家中' : owner.lying ? '主人 💤' : '主人', '#fde047');
+const drawOwnerLabel = () => setLabel(owner.label, state.movingOut ? '主人・搬家中' : owner.lying || owner.led ? '主人 💤' : '主人', '#fde047');
 onLang(drawOwnerLabel);
 // 叫醒著的主人走到某個地方待一下（上香、擲筊、補拜、洗澡用）
 export function ownerGoTo(spot, secs = 14) {
@@ -189,7 +189,7 @@ function bedtime(dt) {
   if (asleep !== state.bedtime) {
     state.bedtime = asleep;
     setBedtime(asleep);
-    if (state.tvOn === asleep) setTV(!asleep);
+    if (state.tvOn === asleep && !state.blackout) setTV(!asleep);
     if (asleep) toast('🌙 主人睡了，全屋關燈，只剩神明桌的紅光');
     nightNoiseT = 6;
   }
@@ -201,7 +201,7 @@ function bedtime(dt) {
 function updateOwner(dt, t) {
   const sch = ownerSchedule();
   // 鬧鬼滿了：主人提行李往外走，走出院門前降下來就會取消。剛從外面回來的話，先進門坐定才開始收行李
-  if (state.haunt >= 100 && !state.movingOut && owner.visible && owner.arrived) {
+  if (state.haunt >= 100 && !state.movingOut && !state.story.scene && owner.visible && owner.arrived) {
     state.movingOut = true;
     banner('主人受不了了！', 'bad', '在他走出院門前，把鬧鬼降下來');
   } else if (state.movingOut && state.haunt < 100) {
@@ -216,7 +216,7 @@ function updateOwner(dt, t) {
   } else {
     owner.awakeSpot = null;
   }
-  const goal = state.movingOut ? 'moveout' : sch.status === 'away' ? 'away' : sch.status === 'asleep' ? 'bed' : (owner.awakeSpot || sch.spot);
+  const goal = owner.led ? 'led' : state.movingOut ? 'moveout' : sch.status === 'away' ? 'away' : sch.status === 'asleep' ? 'bed' : (owner.awakeSpot || sch.spot);
   if (goal !== owner.goal) {
     owner.goal = goal;
     if (owner.lying) {
@@ -233,8 +233,9 @@ function updateOwner(dt, t) {
   }
   owner.suitcase.visible = state.movingOut;
   owner.moving = false;
-  if (!owner.arrived && stepAgent(owner, dt, goal === 'moveout' ? 1.15 : 1.75)) {
+  if (!owner.arrived && stepAgent(owner, dt, goal === 'led' ? 0.85 : goal === 'moveout' ? 1.15 : owner.run ? 3.4 : 1.75)) {
     owner.arrived = true;
+    if (goal === 'led') { const f = owner.led; owner.led = null; f(); }
     if (goal === 'away') {
       owner.visible = false; owner.mesh.visible = false;
     } else if (goal === 'moveout') {
@@ -248,7 +249,7 @@ function updateOwner(dt, t) {
       owner.mesh.rotation.y = OWNER_FACE[goal];
     }
   }
-  state.owner.status = !owner.visible ? 'away' : owner.lying ? 'asleep' : 'awake';
+  state.owner.status = !owner.visible ? 'away' : owner.lying || owner.led ? 'asleep' : 'awake';   // 被魔神仔牽著走的時候，其實還在睡
   state.owner.home = owner.visible && insideHouse(owner.mesh.position.x, owner.mesh.position.z);
   bedtime(dt);
   drawOwnerLabel();
@@ -273,7 +274,7 @@ function updateOwner(dt, t) {
       if (owner.seeT >= 1) {
         state.manifestSeenByOwner = true;
         say(owner, '那、那是什麼！');
-        toast(T`😱 主人親眼看到你了（鬧鬼+${addHaunt(20)}）`);
+        if (!hooks.startle()) toast(T`😱 主人親眼看到你了（鬧鬼+${addHaunt(20)}）`);
       }
     }
   } else {
@@ -289,8 +290,8 @@ function updateOwner(dt, t) {
   }
   const seated = seatOwner(dt), bathing = seated && sitAt === OWNER_SEAT.bath, pray = owner.arrived && !owner.lying && (owner.goal === 'altar' || owner.goal === 'shrine');
   bathTime(dt, t, bathing);
-  animateFigure(ownerFig, t, owner.moving, bathing ? 'bath' : seated ? 'chair' : pray ? 'pray' : 'idle', 1.3);
-  owner.joss.visible = pray && !seated;
+  animateFigure(ownerFig, t, owner.moving, bathing ? 'bath' : seated ? 'chair' : pray ? (owner.run ? 'cower' : 'pray') : owner.led ? 'zombie' : owner.run && owner.moving ? 'panic' : 'idle', 1.3);
+  owner.joss.visible = pray && !seated && !owner.run;
   if (owner.lying) ownerFig.body.position.y = 0;
 }
 
@@ -420,7 +421,7 @@ function updateCat(dt, t) {
     if (best.side === 'deity') squash = 0.62;
     if (cat.sayT <= 0) {
       cat.sayT = rand(4, 7);
-      if (['evil', 'imp', 'water', 'fake'].includes(best.side)) { say(cat, '嘶——！'); if (dist2(cp.x, cp.z, player.x, player.z) < 9) SFX.hiss(); }
+      if (['evil', 'imp', 'water', 'fake', 'foe', 'sister'].includes(best.side)) { say(cat, '嘶——！'); if (dist2(cp.x, cp.z, player.x, player.z) < 9) SFX.hiss(); }
       else if (best.side === 'deity') say(cat, '呼嚕嚕…');
       else say(cat, '喵？');
     }
@@ -529,14 +530,14 @@ function reveal(v, text = null, tone = 'neutral', sub = '') {
     state.codex[v.type] = true;
     refreshLabel(v);
     if (v.cls === 'spirit') setFigureOpacity(v.fig, 0.62, v.side === 'deity' ? 0xffc765 : 0x9fd2ff);   // 識破後，才看得出他是半透明的
-    if (v.side === 'evil' || v.side === 'fake') showTrueForm(v);
+    if (v.side === 'evil' || v.side === 'fake' || v.def.form) showTrueForm(v);
   }
   if (text) banner(text, tone, sub, first && v.form ? 1100 : 0);   // 現形時先讓你看清楚那張臉，字晚一點才出來
 }
 // 惡靈、冒牌神明被識破：電燈亂閃、畫面邊緣一片血紅，露出真面目
 function showTrueForm(v) {
-  v.form = evilForm(v.fig); v.formK = 0; v.bubH += 0.42;
-  v.fig.mat.uniforms.uGlow.value.set(0xff2412); v.fig.mat.uniforms.uSolid.value = 0.93;
+  v.form = (v.def.form || evilForm)(v.fig); v.formK = 0; v.bubH += 0.42;
+  v.fig.mat.uniforms.uGlow.value.set(v.def.glow ?? 0xff2412); v.fig.mat.uniforms.uSolid.value = 0.93;
   const m = new Puffs(20, 0x0b0410); scene.add(m.mesh);
   v.form.smoke = { puffs: m, list: Array.from({ length: 20 }, (_, i) => ({ k: i / 20, a: i * 2.4, x: 0, z: 0, live: false })) };
   const p = v.mesh.position;
@@ -669,6 +670,7 @@ function reaperTake(x) {
 }
 // 主人醒著在家才會被怪事嚇到；顯示的是這一任屋主實際加了多少
 function spookOwner(n, text) {
+  if (ownerSees() && hooks.startle()) return 0;   // 主線：主人被嚇得往神明桌跑，這時不算鬧鬼
   const h = hauntIfSeen(n);
   if (h) toast(T`${text}（鬧鬼+${h}）`);
   return h;
@@ -1092,6 +1094,7 @@ function flee(v, o = {}) {
 const reminded = () => ownerSees() && hooks.remind();
 export function onLight(roomId, on) {
   const what = on ? '燈怎麼自己亮了！' : '燈怎麼自己關了！';
+  if (on && power('burn')) blast(v => roomAt(v.mesh.position.x, v.mesh.position.z)?.id === roomId, 45 * power('burn'), 1);
   spookRoom(roomId, what);
   if (reminded()) return;
   spookOwner(4, on ? '💡 主人發現燈自己亮了' : '💡 主人發現燈自己關了');
@@ -1107,6 +1110,7 @@ function spookRoom(roomId, cry, pos = null) {
   }
 }
 export function onTV() {
+  hooks.loud(POI.tv);
   spookRoom('living', '電視怎麼自己開了！', POI.tv);
   if (reminded()) return;
   spookOwner(6, '📺 主人發現電視自己開了');
@@ -1117,6 +1121,7 @@ const wishGhost = (wish, at, range) => state.visitors.find(v =>
 // 麻將桌：有想打牌的孤魂在桌邊就陪他打，否則只是洗牌聲
 export function onMahjong() {
   const near = wishGhost('mahjong', POI.mahjong, 2.6);
+  hooks.loud(POI.mahjong);
   spookRoom('living', '麻將怎麼自己在洗！', POI.mahjong);
   if (near) { completeWish(near); return; }
   if (wishGhost('mahjong')) toast('🀄 他還沒走到桌邊，等他坐好');
@@ -1148,11 +1153,13 @@ export function onClean(pos) {
 // 馬桶自己沖水、鋼琴自己響、搖椅自己搖：嚇得到人，聲音也會把巡視的道士引過來
 export function onFlush(pos) {
   spookRoom('bath', '馬桶怎麼自己沖水！');
+  hooks.loud(pos);
   hooks.noise(pos);
   spookOwner(4, '🚽 主人聽到馬桶自己沖水');
 }
 export function onPiano(pos) {
   spookRoom('living', '鋼琴怎麼自己響了！', pos);
+  hooks.loud(pos);
   hooks.noise(pos);
   if (reminded()) return;
   spookOwner(6, '🎹 主人聽到鋼琴自己響');
@@ -1194,9 +1201,9 @@ export function propLanded(pos, infused, prop = null) {
   for (const v of [...state.visitors]) {
     const p = v.mesh.position, d = dist2(p.x, p.z, pos.x, pos.z);
     if (v.cls === 'human' && d < 4 && losClear(p.x, p.z, pos.x, pos.z)) seeWeird(v, '東西怎麼自己飛過來！');
-    else if (v.cls === 'spirit' && d < 1.5) damageSpirit(v, infused ? 75 : 15);
+    else if (v.cls === 'spirit' && d < 1.5) damageSpirit(v, (infused ? 75 : 15) + power('throw') * 25, prop);
   }
-  hooks.noise(pos);
+  hooks.noise(pos); hooks.loud(pos);
   spookOwner(6, '💥 主人聽到東西摔落');
 }
 
@@ -1206,17 +1213,27 @@ export function propLanded(pos, infused, prop = null) {
 export const DOWN_MERIT = 20, DOWN_MANA = 30;
 export function hitPlayer(dmg) {
   if (state.weakTimer > 0) { for (const v of state.visitors) if (v.aggro > 0) calm(v); return; }   // 倒地或爬行中不會再被打
+  if (state.lockIn) return;
   state.mana = Math.max(0, state.mana - dmg);
   state.hitsTaken += dmg;
   state.shakeTime = 0.28;
   SFX.hit();
   flash('rgba(220,38,38,0.42)');
+  if (state.hitsTaken >= 30 && state.doll && power('doll')) {   // 替身紙人擋一次
+    state.doll = false; state.hitsTaken = 0;
+    toast('🧍 替身紙人替你倒下了（今天用完了）'); SFX.ward();
+    for (const v of state.visitors) if (v.aggro > 0) v.stun = 1.5;
+    hooks.hud();
+    return;
+  }
   if (state.hitsTaken >= 30) {
     // 被打散：倒在地上慢慢消失，再從家裡隨便一處地板冒出來，只能用爬的，爬到矮桌才恢復（動畫在 player.js）
     state.hitsTaken = 0;
     state.weakTimer = 1; state.toAltar = true;
-    for (const v of state.visitors) if (v.aggro > 0) calm(v);
+    const by = state.visitors.filter(v => v.aggro > 0);
+    for (const v of by) calm(v);
     hooks.scatter();
+    for (const v of by) v.onWin?.(v);
     me.bubble.say('我快魂飛魄散了');
     state.mana = Math.max(0, state.mana - DOWN_MANA);
     addMerit(-DOWN_MERIT);
@@ -1238,8 +1255,27 @@ function expel(v) {
   SFX.phase();
   toast(T`💨 把${v.def.name}趕出去了（功德+${EXPEL_MERIT}，用打的功德很低）`);
 }
-export function damageSpirit(v, dmg) {
+const DARK = v => v.side === 'evil' || v.side === 'foe' || v.side === 'sister';
+// 一次打到好幾個：開燈驅邪、顯靈雷
+function blast(hits, dmg, stun) {
+  for (const v of [...state.visitors]) {
+    if (!DARK(v) || !stillHere(v) || !hits(v)) continue;
+    const p = v.mesh.position;
+    sparks.burst(p.x, 1.1, p.z, { n: 24, r: 1.2, up: 0.5, color: 0xfff0a0, size: 0.16, dur: 0.6 });
+    v.stun = Math.max(v.stun || 0, stun);
+    damageSpirit(v, dmg, 'blast');
+  }
+}
+export function zap() {
+  if (power('zap')) blast(v => dist2(v.mesh.position.x, v.mesh.position.z, player.x, player.z) < 6, 60 * power('zap'), 1.5);
+}
+export function damageSpirit(v, dmg, src = null) {
   if (v.cls !== 'spirit' || !stillHere(v)) return;
+  if (DARK(v)) {
+    if (power('stun') && src === null) v.stun = Math.max(v.stun || 0, 0.5);
+    if (power('drain')) gainMana(4);
+  }
+  if (v.onHit) { v.hitT = 1; v.touched = true; v.onHit(v, dmg, src); return; }   // 強敵和主線人物各有自己的反應
   const first = !v.touched;
   if (v.side !== 'reaper') v.hitT = 1;   // 往後彈、整個人閃一下
   v.touched = true;
@@ -1364,6 +1400,7 @@ function mediumHint(self) {
   const sp = state.visitors.filter(x => x.cls === 'spirit' && x !== self && stillHere(x));
   const find = side => sp.find(x => x.side === side);
   let s;
+  if ((s = find('foe'))) return T`穿${shirtOf(s)}的那個，你現在惹不起。`;
   if ((s = find('evil'))) return T`小心，穿${shirtOf(s)}的那個很兇。`;
   if (find('water')) return '浴室裡有東西，別讓主人進去。';
   if ((s = find('fake'))) return '那個老人家怪怪的，別亂拜。';
@@ -1382,6 +1419,7 @@ function mediumHint(self) {
 export function talkTo(v) {
   if (!stillHere(v)) return;
   if (v.lineQ) return;   // 等他把話說完，不然說到一半的結果會不見
+  if (v.onTalk && v.aggro <= 0) { v.touched = true; faceTo(v, player); v.onTalk(v); return; }
   if (v.cls === 'human') {
     if (v.type === 'kid') {
       faceTo(v, player);
@@ -1477,6 +1515,7 @@ export function bowTo(v) {
   if (v.aggro > 0) { toast('他正在氣頭上！'); return; }
   const first = !v.touched;
   v.touched = true;
+  if (v.onBow) { faceTo(v, player); v.onBow(v); return; }
   if (v.side === 'evil') { ambush(v, '行禮時被偷襲'); return; }
   if (v.side === 'ancestor') {
     if (v.revealed) { say(v, '乖。'); return; }
@@ -1668,6 +1707,7 @@ export function petCat() {
 // 每幀更新
 // ====================================================================
 function aggroUpdate(v, dt, dP) {
+  if (v.chase) { v.chase(v, dt, dP); return; }
   const pos = v.mesh.position;
   const sp = v.side === 'flag' ? 4.4 : 2.7;
   if (dP > 1.3) {
@@ -1814,14 +1854,16 @@ export function updateVisitors(dt, t) {
       if (!v.hitTint) v.hitTint = v.fig.mat.uniforms.uTint.value.clone();
       v.fig.mat.uniforms.uTint.value.copy(v.form ? DEAD : v.hitTint).multiplyScalar(1 + v.hitT * 2.2);
     }
-    if (v.mauled) v.moving = true;   // 正被貓抓
+    if (v.stun > 0) v.stun -= dt;   // 被定住：不能動也不能打
+    else if (v.mauled) v.moving = true;   // 正被貓抓
     else if (v.aggro > 0) aggroUpdate(v, dt, dP);
     else if (v.shiverT <= 0 && v.bowT <= 0 && v.cowerT <= 0) runTasks(v, dt);
     if (v.gone) continue;
     passive(v, dt, dP);
     if (v.gone) continue;
+    if (v.each && !v.expelled) { v.each(v, dt, dP); if (v.gone) continue; }
     // 第一次踏進屋裡時響風鈴。人和靈體同一個聲音，是誰要自己去試探
-    if (!v.entered && insideHouse(pos.x, pos.z)) { v.entered = true; SFX.arrive(); }
+    if (!v.entered && insideHouse(pos.x, pos.z)) { v.entered = true; SFX.arrive(); hooks.entered(v); }
 
     // 偷聽：頭頂短句
     v.barkT -= dt;
@@ -1900,14 +1942,15 @@ function updateSense() {
   const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
   const mark = (v, tao) => {
     const p = v.mesh.position, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
-    if (!insideHouse(p.x, p.z)) return;
+    if (!insideHouse(p.x, p.z) || v.resident) return;
     const at = onScreen(v, chestOf(v));
     if (at && v.revealed && losClear(player.x, player.z, p.x, p.z)) return;   // 已經知道是誰，又看得到本人，就不用問號了
     if (!at && d < 3) return;
     let el = senseDots[n];
     if (!el) { el = document.createElement('div'); senseBox.appendChild(el); senseDots.push(el); }
     n++;
-    const cls = `sense${tao ? ' tao' : ''}${at ? ' on' : ''}`, text = tao ? '！' : '？';
+    const red = tao || (v.side === 'foe' && power('eye'));   // 學會「辨煞」就看得出強敵
+    const cls = `sense${red ? ' tao' : ''}${at ? ' on' : ''}`, text = tao ? '！' : '？';
     if (el.className !== cls) { el.className = cls; el.textContent = text; }
     el.style.display = 'block';
     if (at) {   // 大小跟著身體走：大約是胸口那麼寬
@@ -1944,8 +1987,8 @@ let reaperWait = 180;   // 七爺八爺多久沒來了（秒）。第一次早�
 export function directorTick() {
   state.spawnT -= 1; reaperWait++;
   if (state.spawnT > 0) return;
-  if (state.tao.active) { state.spawnT = 6; return; }   // 道士在場時不會有新訪客
-  const n = state.visitors.length;
+  if (state.tao.active || state.story.scene || state.lockIn) { state.spawnT = 6; return; }   // 道士在場、主線正在演時不會有新訪客
+  const n = state.visitors.filter(v => !v.resident).length;
   if (n >= state.lore.maxV) { state.spawnT = 6; return; }
   state.spawnT = (rand(15, 24) + n * 5) * state.lore.spawnK;
   state.spawnCount++;
@@ -1955,7 +1998,8 @@ export function directorTick() {
   const hasFlag = state.visitors.some(v => v.side === 'flag');
   const prey = state.visitors.find(v => (v.side === 'wander' || v.side === 'evil') && stillHere(v) && v.aggro <= 0);
   const pool = Object.entries(WEIGHTS[mode]).filter(([type]) => {
-    if (type === 'flagOwner') return !hasFlag;
+    if (type === 'flagOwner') return !hasFlag && state.story.ch > 1;
+    if (IDENT[type]?.side === 'foe') return hooks.foeOk(type);
     if (type === 'streamer' && state.haunt < 40) return false;
     if (type === 'reaper' && (!prey || n > 2)) return false;   // 屋裡有還沒被收走的鬼、又還有空位才來
     if (type === 'hexer' && state.lore.charm) return false;
@@ -1965,7 +2009,8 @@ export function directorTick() {
   if (!pool.length) return;
   if (reaperWait > 420 && pool.some(([ty]) => ty === 'reaper')) { spawnReapers(prey); return; }   // 太久沒來，屋裡又有鬼：這次一定來
   // 節日、春聯、符包、托夢都會改變誰比較常來
-  const wt = pool.map(([ty, w]) => [ty, w * hooks.weight(ty)]);
+  const wt = pool.map(([ty, w]) => [ty, w * hooks.weight(ty)]).filter(([, w]) => w > 0);
+  if (!wt.length) return;
   let r = Math.random() * wt.reduce((s, [, w]) => s + w, 0);
   let type = wt[0][0];
   for (const [ty, w] of wt) { r -= w; if (r <= 0) { type = ty; break; } }
@@ -1982,6 +2027,12 @@ function spawnReapers(prey) {
   spawnVisitor('reaper', { mate: lead });
   return lead;
 }
+
+// 其他檔案（強敵、主線、颱風、隨機故事）用同一套走路、說話、任務的功能
+export {
+  go, wait, act, follow, leave, q, resetTasks, FOREVER, reveal, judged, speak, removeVisitor, SCRIPTS, WEIGHTS, addQuest, finishQuest, dropQuest,
+  ownerPos, spiritEnter, wetPrint, spookOwner, calm, sendOff,
+};
 
 export function onDawn() {
   for (const m of parcels) { scene.remove(m); disposeTree(m); }

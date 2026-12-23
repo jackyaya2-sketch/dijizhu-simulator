@@ -24,7 +24,8 @@ function glowDisc(size, color, opacity) {
 // ====================================================================
 // 惡靈現形：眼窩全黑、紅眼發光、裂到耳邊的嘴、黑髮蓋臉、長爪、下半身化成黑煙
 // ====================================================================
-export function evilForm(fig) {
+// o：強敵用的變化。big 放大幾倍、rag 裙襬的顏色
+export function evilForm(fig, o = {}) {
   const mat = own(material('live', { skin: true })), mesh = k => new THREE.Mesh(k.geometry(), mat), old = fig.look.scale < 0.95;
   const BLACK = mt(0x07040a, 0.95), HAIR = mt(0x0d0911, 0.5), NAIL = mt(0x1a0d12, 0.25), RED = mt(0xff1204, 0.4, { e: 1.5 }), GUM = mt(0x3a0508, 0.6), TOOTH = mt(0xd8cda6, 0.35, { e: 0.12 }), BLOOD = mt(0x5a0606, 0.3);
   const h = new Kit();
@@ -57,7 +58,7 @@ export function evilForm(fig) {
     const m = mesh(k); arm.add(m); arm.scale.set(1, 1.22, 1); claws.push(m);
   }
   // 下半身：破破爛爛的黑布收成一縷煙，沒有腳
-  const tk = new Kit(), RAG = mt(0x120c18, 0.95, { d: CLOTH });
+  const tk = new Kit(), RAG = mt(o.rag ?? 0x120c18, 0.95, { d: CLOTH });
   tk.add(surf(30, 12, (u, v) => { const a = u * TAU, r = lerp(0.245, 0.05, v ** 1.25) * (1 + 0.12 * Math.sin(a * 5 + v * 4) * v), y = lerp(0.62, -0.02, v) + 0.07 * Math.sin(a * 7) * v; return [Math.sin(a) * r + Math.sin(v * 5) * 0.05 * v, y, Math.cos(a) * r * 0.85 - 0.34 * v * v]; }, { axis: true }), RAG);
   for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + 0.3, r = 0.235; tk.add(tube([[Math.sin(a) * r, 0.56, Math.cos(a) * r * 0.85], [Math.sin(a) * r * 1.12, 0.36, Math.cos(a) * r * 0.95 - 0.05], [Math.sin(a) * r * 0.9, 0.12 + 0.05 * (i % 3), Math.cos(a) * r * 0.7 - 0.2]], t => 0.05 * (1 - t) + 0.003, 6, { curve: true, steps: 8, flat: 0.4 }), tone(RAG, 1.3)); }
   const tail = mesh(tk); fig.body.add(tail);
@@ -73,7 +74,7 @@ export function evilForm(fig) {
     // k＝0~1 現形到一半沒有；slash＝正在揮爪
     pose(t, dt, k, slash) {
       this.t += dt;
-      const f = fig, pop = 1 + 0.55 * Math.sin(Math.min(1, k) * PI) * (1 - k * 0.4), big = lerp(1, 1.16, k);
+      const f = fig, pop = 1 + 0.55 * Math.sin(Math.min(1, k) * PI) * (1 - k * 0.4), big = lerp(1, o.big || 1.16, k);
       f.body.scale.setScalar((f.look.scale || 1) * big * pop);
       f.body.position.y = 0.1 * k + Math.sin(t * 1.7) * 0.05; f.body.position.z = 0;
       f.body.rotation.x = 0.2 * k - 0.35 * Math.sin(Math.min(1, k) * PI) + slash * 0.35; f.body.rotation.z = Math.sin(t * 1.1) * 0.05;

@@ -1,14 +1,21 @@
 // 進入點：把各模組接起來，跑主迴圈與每秒結算。
 import './nozoom.js';
-import { THREE, state, player, SFX, audio, gainMana, addHaunt } from './core.js';
+import { THREE, state, player, SFX, audio, gainMana, addHaunt, power } from './core.js';
 import { scene, camera, renderer, updateWorld, setDayNight, endFlicker, easeLoad } from './world.js';
-import { updateHUD, dialog, toast, openCodex, showSummary, showStart } from './ui.js';
+import { updateHUD, dialog, toast, banner, openCodex, showSummary, showStart, back } from './ui.js';
 import { getLang, setLang } from './i18n.js';
 import { updateVisitors, updateBubbles, directorTick, onDawn } from './visitors.js';
 import { updatePlayer, updateCamera } from './player.js';
 import { updateTaoists, taoDawn } from './taoist.js';
 import { updateWall } from './donate.js';
 import { loreTick, loreSecond, loreDawn, loreMorning } from './lore.js';
+import { powersTick, powersDawn } from './powers.js';
+import { foesTick, foesDawn } from './foes.js';
+import { stormTick, stormDawn } from './storm.js';
+import { storyTick, storyDawn, startStory } from './story.js';
+import { talesTick, talesDawn } from './tales.js';
+import { saveNow, saveTick, startSaving, loadSave, savedDay, backToDawn, clearSave } from './save.js';
+import { T } from './i18n.js';
 
 const $ = id => document.getElementById(id);
 
@@ -19,12 +26,17 @@ function newDay(skipped) {
   state.companyLeft = 1;
   state.shrineLeft = 1;
   state.wardLeft = 3;
+  foesDawn();
   onDawn();
+  powersDawn();
   taoDawn();
   loreDawn(skipped);
   if (state.gameOver) return;   // 香火剛好在清晨歸零：留在遊戲結束畫面，不要被結算蓋掉
-  showSummary(loreMorning);
+  storyDawn();
+  const gale = stormDawn(), tale = talesDawn();
+  showSummary(() => { loreMorning(); gale?.(); tale(); });
   state.daily = { right: 0, wrong: 0, wishes: 0, merit: 0 };
+  saveNow(true);
 }
 
 function advanceMinutes(n, skipped = false) {
@@ -45,14 +57,14 @@ function advanceMinutes(n, skipped = false) {
 let tick = 0;
 function secondTick() {
   tick++;
-  advanceMinutes(2);   // 現實 1 秒 = 遊戲 2 分鐘，一天約 12 分鐘
+  if (!state.story.scene && !state.lockIn) advanceMinutes(2);   // 現實 1 秒 = 遊戲 2 分鐘，一天約 12 分鐘
   // 神力回復：香火越旺回得越快
-  if (tick % 4 === 0) gainMana(state.incense >= 70 ? 2 : 1);
+  if (tick % 4 === 0) gainMana((state.incense >= 70 ? 2 : 1) + power('rich'));
   if (state.nearAltar) gainMana(1 + Math.floor(state.incense / 40));
   // 坐著休息：椅子每 2 秒 +1，躺著或打坐每秒 +1
   if (state.sitting && (state.sitting.seat.lie || state.sitting.seat.zen || tick % 2 === 0)) gainMana(1);
   if (state.phasing) {
-    state.mana -= 3;
+    state.mana -= power('wall') ? 1 : 3;
     if (state.mana <= 0) { state.mana = 0; state.phasing = false; SFX.bad(); toast('神力耗盡，穿牆結束'); }
   }
   if (tick % 30 === 0 && state.haunt > 0 && !state.movingOut) addHaunt(-1);   // 風平浪靜時，傳聞會慢慢淡去
@@ -79,6 +91,7 @@ $('btn-full').onclick = async () => {
 let skipAt = -1e9;
 $('btn-skip').onclick = () => {
   if (state.paused || state.gameOver || dialog.active) return;
+  if (state.story.scene || state.lockIn) { toast('⏭️ 現在不能快轉'); return; }
   // 連按可以一分鐘內跳過一整天、把每天的次數刷回來，所以每次要隔 8 秒
   if (performance.now() - skipAt < 8000) { toast('⏭️ 才剛快轉過，等一下再按'); return; }
   skipAt = performance.now();
@@ -90,6 +103,7 @@ $('btn-skip').onclick = () => {
 
 const clock = new THREE.Clock();
 let simT = 0, acc = 0;
+function modes(dt) { loreTick(dt); foesTick(dt); stormTick(dt, simT); storyTick(dt); talesTick(); powersTick(dt); saveTick(dt); }
 function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.08);
@@ -103,7 +117,7 @@ function frame() {
     updatePlayer(dt, simT);
     updateVisitors(dt, simT);
     updateTaoists(dt, simT);
-    loreTick(dt);
+    modes(dt);
     updateWorld(dt, simT);
     updateWall(dt);
     acc += dt;
@@ -116,8 +130,13 @@ function frame() {
 
 setDayNight(false);
 setLang(getLang());
+back.day = () => savedDay(true); back.fn = backToDawn; back.clear = clearSave;
 showStart(() => {
   if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) toast('📱 手機橫著拿，比較好操作');
+  let again = false;
+  try { again = loadSave(); } catch (e) { console.warn('進度讀不回來，重新開始：', e); clearSave(); location.reload(); return; }
+  startStory(); startSaving();
+  if (again) { banner(T`第 ${state.dayCount} 天`, 'holy', '歡迎回來，接著守這個家'); return; }
   dialog.open('土地公的叮嚀', [
     '新來的地基主，聽好。',
     '進這扇門的，不一定是人。',
@@ -127,9 +146,9 @@ showStart(() => {
     '道士看得見你，記得躲好。',
     '主人擲筊問你時，要回答。',
     '對了，客廳電視旁邊有個賽錢箱。',
-    '投錢支持開發者，還能留一句話在電視上播。',
+    '投錢支持開發者，名字和想說的話會上電視。',
   ]);
-});
+}, savedDay(), clearSave);
 window.__state = state;
 window.__player = player;
 window.__skip = advanceMinutes;
@@ -139,7 +158,7 @@ window.__step = (n = 60, dt = 1 / 30) => {
     if (dialog.active) { dialog.update(dt); continue; }
     if (state.paused || state.gameOver) break;
     simT += dt;
-    updatePlayer(dt, simT); updateVisitors(dt, simT); updateTaoists(dt, simT); loreTick(dt); updateWorld(dt, simT); updateWall(dt);
+    updatePlayer(dt, simT); updateVisitors(dt, simT); updateTaoists(dt, simT); modes(dt); updateWorld(dt, simT); updateWall(dt);
     acc += dt;
     while (acc >= 1) { acc -= 1; secondTick(); }
   }

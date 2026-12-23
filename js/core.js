@@ -37,6 +37,35 @@ function beep(freq, dur = 0.12, type = 'sine', vol = 0.06, slide = null) {
   osc.start(now); osc.stop(now + dur + 0.02);
 }
 const later = (ms, fn) => setTimeout(fn, ms);
+// 沙沙的雜訊：打雷、風雨聲用。freq＝濾掉多少高音，to＝慢慢滑到多低
+let hush = null, gale = null;
+function noiseBuf() {
+  if (hush) return hush;
+  hush = audioCtx.createBuffer(1, audioCtx.sampleRate * 3, audioCtx.sampleRate);
+  const d = hush.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  return hush;
+}
+function noise(dur, freq, vol, to = freq) {
+  if (!audio.on || !audioCtx) return;
+  const now = audioCtx.currentTime, s = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain();
+  s.buffer = noiseBuf(); f.type = 'lowpass'; f.frequency.setValueAtTime(freq, now); f.frequency.exponentialRampToValueAtTime(to, now + dur);
+  g.gain.setValueAtTime(0.001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.05); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+  s.connect(f); f.connect(g); g.connect(audioCtx.destination); s.start(now, Math.random()); s.stop(now + dur + 0.05);
+}
+// 颱風的風雨聲：一直響，k＝多大聲（0 停掉）。關靜音時跟著安靜
+export function stormSound(k) {
+  if (!audioCtx) return;
+  if (!gale) {
+    if (k <= 0) return;
+    const mk = (type, freq, q) => { const s = audioCtx.createBufferSource(), f = audioCtx.createBiquadFilter(), g = audioCtx.createGain(); s.buffer = noiseBuf(); s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(audioCtx.destination); s.start(); return { s, f, g }; };
+    gale = { rain: mk('highpass', 1900, 0.4), wind: mk('bandpass', 320, 1.4), t: 0 };
+  }
+  const now = audioCtx.currentTime, v = audio.on ? k : 0;
+  gale.rain.g.gain.setTargetAtTime(v * 0.045, now, 0.4);
+  gale.wind.g.gain.setTargetAtTime(v * (0.1 + 0.07 * Math.sin(now * 0.7) + 0.04 * Math.sin(now * 1.9)), now, 0.5);
+  gale.wind.f.frequency.setTargetAtTime(300 + 170 * Math.sin(now * 0.43), now, 0.5);
+}
 const PHRASES = [[0, 1, 2, 4], [4, 2, 1, 0], [2, 4, 5, 4], [1, 2, 0, 0]];
 let pianoAt = 0;
 export const SFX = {
@@ -81,6 +110,14 @@ export const SFX = {
   creak: () => { beep(190, 0.5, 'sawtooth', 0.016, 128); later(420, () => beep(150, 0.7, 'sawtooth', 0.014, 230)); },
   moan: () => { beep(82, 2.6, 'sine', 0.05, 61); later(300, () => beep(123, 2.2, 'triangle', 0.018, 98)); },
   drip: () => { beep(1480, 0.07, 'sine', 0.035, 760); later(900, () => beep(1320, 0.07, 'sine', 0.025, 700)); },
+  // 主線、強敵、颱風夜
+  knock: (n = 3) => { for (let i = 0; i < n; i++) later(i * 420, () => { beep(150, 0.1, 'square', 0.11, 78); beep(92, 0.13, 'triangle', 0.12, 58); }); },
+  thunder: () => { noise(2.6, 900, 0.32, 70); later(90, () => beep(46, 1.9, 'sawtooth', 0.1, 26)); },
+  roar: () => { beep(120, 0.9, 'sawtooth', 0.12, 52); beep(170, 0.8, 'square', 0.05, 70); noise(0.8, 700, 0.12, 260); },
+  giggle: () => [980, 1240, 1050, 1390].forEach((f, i) => later(i * 90, () => beep(f, 0.08, 'triangle', 0.05, f * 1.2))),
+  clang: () => { beep(620, 0.5, 'square', 0.05, 580); beep(933, 0.6, 'triangle', 0.06, 900); },
+  power: () => { beep(130, 0.7, 'sawtooth', 0.06, 32); later(120, () => beep(90, 0.4, 'square', 0.04, 30)); },
+  chapter: () => { beep(110, 2.4, 'sine', 0.09, 104); [392, 466, 440, 349].forEach((f, i) => later(300 + i * 380, () => beep(f, 1.1, 'sine', 0.05))); },
   flush: () => { beep(900, 0.9, 'sawtooth', 0.03, 180); later(250, () => beep(300, 1.1, 'triangle', 0.035, 90)); },
   // 鋼琴：每次彈下一小句，四句輪流
   piano: () => {
@@ -97,6 +134,9 @@ export const hooks = {
   charm() {}, charmOut() {}, reno() {}, renoEnd() {},
   scatter() {}, weaken() {},   // player.js 填入：被打散倒地、變虛弱
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開
+  // 強敵、能力、主線、颱風、隨機故事（foes / powers / story / storm / tales 填入）
+  foeHit() {}, loud() {}, powerUp() {}, moved() {}, stove() { return null; }, startle() { return false; },
+  foeChase() {}, foeOk() { return false; }, entered() {}, bar() { return null; }, memento() {}, dream() { return false; },
 };
 
 // ---------- 位階：功德滿了升階，掉太多會降階 ----------
@@ -144,9 +184,19 @@ export const state = {
   // 民俗內容：節日、春聯、符包、補拜提醒、托夢、身世、歷任屋主、供品、擲筊
   lore: {
     festival: null, couplets: 0, charm: null, remind: null, dreamUsed: false, guard: false,
-    memories: [], ownerNo: 1, profile: 'office', offering: { name: '雞腿便當', k: 1 },
+    memories: [], ownerNo: 1, moved: 0, profile: 'office', offering: { name: '雞腿便當', k: 1 },
     oracle: null, askedMeal: false, stoveLeft: 3, maxV: 3, spawnK: 1,
   },
+
+  powers: {}, powerNo: 0, powerBonus: 0,   // 選過的能力和各幾級；功德門檻選過幾次；額外送的還有幾次沒選
+  doll: true,   // 替身紙人：今天還沒用掉
+  foes: {}, foeDay: 0,      // 各種強敵打贏幾次；上一次有強敵來是第幾天
+  blackout: false, storm: false,   // 停電、颱風
+  story: { ch: 0, step: 0, day: 0, ending: null, offered: false, asked: {} },   // 主線：第幾章、第幾步、這一章從第幾天開始
+  tales: { cur: null, done: 0, relics: [], today: null, used: [] },             // 隨機故事、收集到的老物件、今天的事
+  lockIn: null,   // 主線的夢裡：'out' ＝ 進不了屋子
+  chill: 0,       // 夢裡越來越冷，走得越來越慢（0~1）
+  typhoon: null, lastStorm: 0,   // 平常的颱風夜（storm.js）
 
   shakeTime: 0, lastBumpAt: 0,
   movingOut: false, gameOver: false, paused: false,
@@ -155,7 +205,11 @@ export const state = {
 export const player = { x: 2.15, z: 12.6, yaw: 0.7, pitch: -0.05, y: 0.75 };
 
 // ---------- 數值規則 ----------
-export function punchDamage() { return 25 + state.rank * 5; }
+export const power = id => state.powers[id] || 0;
+export function punchDamage() { return 25 + state.rank * 5 + power('fist') * 12; }
+// 功德每到一個門檻就能選一個新能力；升階的那幾次剛好也在裡面
+export const POWER_AT = [40, 100, 180, 280, 410, 560, 760, 1000];
+export const nextPower = () => POWER_AT[state.powerNo] ?? 1000 + (state.powerNo - POWER_AT.length + 1) * 250;
 
 export function gainMana(n) {
   state.mana = clamp(state.mana + n, 0, state.maxMana);
@@ -175,7 +229,7 @@ export const PROFILES = {
 };
 // 增加時依這一任屋主的膽量調整，取整數；回傳實際加了多少，給畫面上的文字用
 export function addHaunt(n) {
-  if (n > 0) n = Math.round(n * PROFILES[state.lore.profile].hauntK);
+  if (n > 0) n = Math.max(1, Math.round(n * PROFILES[state.lore.profile].hauntK * (1 - 0.18 * power('calm'))));
   state.haunt = clamp(state.haunt + n, 0, 100);
   hooks.hud();
   return n;
@@ -203,6 +257,7 @@ export function addMerit(n) {
     state.mana = Math.min(state.mana, state.maxMana);
     hooks.banner(T`降階・${RANKS[state.rank].title}`, 'bad', '功德掉太多了　神力上限 -20　揮拳變弱');
   }
+  if (state.merit >= nextPower()) hooks.powerUp();
   const floor = RANKS[state.rank].at;
   if (state.rank > 0 && n < 0 && before >= floor && state.merit < floor) hooks.toast(T`⚠️ 功德低於「${RANKS[state.rank].title}」的門檻，再掉就會降階`);
   hooks.hud();

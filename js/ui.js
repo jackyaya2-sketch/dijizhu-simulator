@@ -1,5 +1,5 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
-import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES } from './core.js';
+import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES, power } from './core.js';
 import { IDENT, GUIDE, STAT_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE, MEMORIES } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
@@ -86,7 +86,7 @@ export function updateHUD() {
   $('vignette').classList.toggle('phasing', state.phasing);
   const pb = $('btn-phase');
   pb.classList.toggle('on', state.phasing);
-  show(pb, state.phasing ? '👻 穿牆中' : '👻 穿牆 3/秒');
+  show(pb, state.phasing ? '👻 穿牆中' : power('wall') ? '👻 穿牆 1/秒' : '👻 穿牆 3/秒');
   const sb = $('btn-sprint');
   sb.classList.toggle('on', state.sprinting);
 }
@@ -112,7 +112,7 @@ export function renderQuests() {
   el.innerHTML = '';
   for (const q of state.quests) {
     const d = document.createElement('div');
-    d.className = q.done ? 'quest done' : 'quest';
+    d.className = q.done ? 'quest done' : q.v?.main ? 'quest main' : 'quest';
     if (q.done) { const b = document.createElement('b'), t = document.createElement('span'); show(b, '✅ 任務完成！'); show(t, q.text); d.append(b, t); }
     else show(d, q.text);
     el.appendChild(d);
@@ -222,10 +222,12 @@ export function openModal(html, onClose = null) {
 }
 
 // 幾個選項挑一個（托夢用）。選完才繼續遊戲
-export function choose(title, note, options) {
+export function choose(title, note, options, cls = '') {   // cls='cards'：三張卡片並排（選能力用）
   if (state.gameOver) return;
   let html = `<div class="m-title">${tr(title)}</div><div class="m-note">${tr(note)}</div>`;
-  options.forEach((o, i) => { html += `<button class="m-btn m-opt" data-i="${i}">${tr(o.label)}${o.sub ? `<small>${tr(o.sub)}</small>` : ''}</button>`; });
+  if (cls) html += `<div class="m-${cls}">`;
+  options.forEach((o, i) => { html += `<button class="m-btn m-opt" data-i="${i}">${o.ic ? `<i>${o.ic}</i>` : ''}<span>${tr(o.label)}${o.sub ? `<small>${tr(o.sub)}</small>` : ''}${o.tag ? `<em>${tr(o.tag)}</em>` : ''}</span></button>`; });
+  if (cls) html += '</div>';
   $('modal-body').innerHTML = html;
   $('modal').className = 'show';
   state.paused = true;
@@ -239,21 +241,24 @@ export function choose(title, note, options) {
 }
 
 const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗', ancestor: '靈・祖先', reaper: '靈・官差', imp: '靈・惡靈',
-  water: '靈・惡靈', hungry: '靈・餓鬼', peer: '靈・同行', fake: '靈・邪祟' };
+  water: '靈・惡靈', hungry: '靈・餓鬼', peer: '靈・同行', fake: '靈・邪祟', foe: '靈・強敵', sister: '靈・故人', guest: '靈・客人' };
+export const codexParts = [];   // 主線、老物件、能力…由各自的檔案放進來，每個回傳 { name, items, btn }
 const section = (name, items) => `<div class="m-sec">${tr(name)}</div><ul class="m-list">${items.map(x => `<li>${tr(x)}</li>`).join('')}</ul>`;
 export function openCodex() {
   const lo = state.lore, pf = PROFILES[lo.profile];
-  const owner = [T`第 ${lo.ownerNo} 任・<b>${pf.name}</b>：${pf.note}`];
+  const owner = [T`第 ${lo.ownerNo + (lo.moved || 0)} 任・<b>${pf.name}</b>：${pf.note}`];
   if (pf.hauntK > 1) owner.push(T`這位屋主的鬧鬼漲得比較快，是上面數字的 ${pf.hauntK} 倍。`);
   if (pf.hauntK < 1) owner.push(T`這位屋主的鬧鬼漲得比較慢，是上面數字的 ${pf.hauntK} 倍。`);
+  const parts = codexParts.map(f => f());
   let html = `<div class="m-title">${tr('📖 地基主手札')}</div>` +
+    parts.map((p, i) => section(p.name, p.items) + (p.btn ? `<button class="m-btn alt" data-part="${i}">${tr(p.btn.text)}</button>` : '')).join('') +
     section('怎麼分辨', GUIDE) +
     section('家裡', HOME_GUIDE) +
     section('數值', STAT_GUIDE.map(([k, v]) => T`<b>${k}</b>：${v}`)) +
     section('道士', TAO_GUIDE) +
     section('民俗', LORE_GUIDE) +
     section('屋主', owner) +
-    section('身世', MEMORIES.map((m, i) => (lo.memories.includes(i) ? T`<b>${m.name}</b>　${m.gist}` : T`？？？（升到「${RANKS[i + 1].title}」後出現）`))) +
+    section('身世', MEMORIES.map((m, i) => (lo.memories.includes(i) ? T`<b>${m.name}</b>　${m.gist}` : '？？？（跟著主線找到）'))) +
     section('位階', RANKS.map((r, i) => {
       const name = i === state.rank ? T`<b>▶ ${r.title}</b>` : r.title;
       return i ? T`${name}　功德 ${r.at}　神力上限 ${100 + i * 20}、揮拳 ${25 + i * 5}` : T`${name}　功德 ${r.at}`;
@@ -267,6 +272,7 @@ export function openCodex() {
   }
   html += `</div><button class="m-btn" data-close>${tr('闔上手札')}</button>`;
   openModal(html);
+  for (const b of $('modal-body').querySelectorAll('[data-part]')) b.onclick = () => { $('modal').className = ''; state.paused = false; parts[+b.dataset.part].btn.fn(); };
 }
 
 const cell = (n, name) => `<div><b>${n}</b><span>${tr(name)}</span></div>`;   // 結算格子：一個數字配一個名稱
@@ -287,8 +293,10 @@ export function showSummary(onClose) {
     `<button class="m-btn" data-close>${tr('新的一天')}</button>`, onClose);
 }
 
+export const back = { day: () => 0, fn: null, clear: null };   // main.js 填入：有沒有清晨的進度可以回去
 export function showGameOver(kind) {
   state.gameOver = true;
+  const day = back.day();
   const text = kind === 'incense'
     ? ['🕯️', '香火斷絕', '主人不再相信家裡有地基主，矮桌被收進了儲藏室。']
     : ['🏚️', '這裡成了凶宅', '三任屋主都被嚇走，再也沒有人敢住進來。'];
@@ -296,17 +304,22 @@ export function showGameOver(kind) {
     `<div class="m-emoji">${text[0]}</div><div class="m-title bad">${tr(text[1])}</div>` +
     `<div class="m-note">${tr(text[2])}</div>` +
     `<div class="m-grid">${cell(state.dayCount, '守護天數')}${cell(tr(RANKS[state.rank].title), '位階')}` +
-    `${cell(state.lore.ownerNo, '歷任屋主')}${cell(Math.round(state.merit), '功德')}</div>` +
-    `<button class="m-btn bad" onclick="location.reload()">${tr('重新開始')}</button>`;
+    `${cell(state.lore.ownerNo + (state.lore.moved || 0), '歷任屋主')}${cell(Math.round(state.merit), '功德')}</div>` +
+    (day ? `<button class="m-btn" id="over-back">${tr(T`回到第 ${day} 天的清晨`)}</button>` : '') +
+    `<button class="m-btn bad" id="over-new">${tr('重新開始')}</button>`;
   $('modal').className = 'show';
+  if (day) $('over-back').onclick = () => { back.fn(); location.reload(); };
+  $('over-new').onclick = () => { back.clear?.(); location.reload(); };
 }
 
-// 開場：選好語言才開始。兩種語言同時列出來，上次選的那個比較亮
-export function showStart(onPick) {
+// 開場：選好語言才開始。兩種語言同時列出來，上次選的那個比較亮。有存檔時，按下去就是接著玩
+export function showStart(onPick, day = 0, wipe = null) {
+  const go = { zh: day ? `繼續・第 ${day} 天` : LANGS.zh[1], en: day ? `Continue · Day ${day}` : LANGS.en[1] };
   $('modal-body').innerHTML =
     '<div class="s-title">地基主模擬器</div><div class="s-sub">House Guardian Simulator</div><div class="s-pick">' +
-    Object.entries(LANGS).map(([id, [name, go]]) =>
-      `<button class="m-btn m-lang ${id === getLang() ? '' : 'alt'}" lang="${id}" data-lang="${id}">${name}<small>${go}</small></button>`).join('') + '</div>';
+    Object.entries(LANGS).map(([id, [name]]) =>
+      `<button class="m-btn m-lang ${id === getLang() ? '' : 'alt'}" lang="${id}" data-lang="${id}">${name}<small>${go[id]}</small></button>`).join('') +
+    (day ? '<button class="s-new" id="s-new">重新開始　New game</button>' : '') + '</div>';
   $('modal').className = 'show start';
   state.paused = true;
   $('modal-body').querySelectorAll('[data-lang]').forEach(b => {
@@ -317,6 +330,11 @@ export function showStart(onPick) {
       onPick();
     };
   });
+  if (day) $('s-new').onclick = e => {   // 按兩次才清掉，免得誤觸
+    if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = `再按一次，清掉第 ${day} 天的進度　Tap again to erase`; return; }
+    wipe();
+    showStart(onPick);
+  };
 }
 
 // 切換語言：有 data-t 的字已經自動換好，這裡處理其他的

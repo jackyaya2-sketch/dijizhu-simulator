@@ -19,7 +19,7 @@ import { THREE, state, player, SFX, dist2 } from './core.js';
 import { tv, POI, losClear } from './world.js';
 import { openModal, toast, dialog } from './ui.js';
 import { T, tr, onLang, getLang } from './i18n.js';
-import { W, H, LIMIT, TIERS, tierOf, units, cut, paint, rays, dust } from './tvstyles.js';
+import { W, H, LIMIT, NAME, TIERS, tierOf, units, cut, paint, rays, dust } from './tvstyles.js';
 
 // 在自己電腦上開遊戲時不會連上面那台正式的收款伺服器（它只認正式網站），賽錢箱會變成不收錢的試玩版。
 // 要連本機的測試伺服器，在網址後面加 ?server=…&kofi=…
@@ -32,7 +32,11 @@ const API = [((local ? test.get('server') : SERVER) || '').replace(/\/+$/, '')].
 const KOFI = [test?.get('kofi') ?? KOFI_PAGE].find(u => /^https:\/\/ko-fi\.com\/[\w.-]+\/?$/i.test(u)) || '';
 // 兩條路都還沒接時，只有在自己電腦上開才能試走一遍流程；正式網站會說還沒開放
 const demo = !API && !KOFI && local;
-const clean = s => String(s).replace(/\s+/g, ' ').trim();
+const clean = s => String(s).replace(/[\u200b\u200e\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, '').replace(/\s+/g, ' ').trim();
+// 電視上的兩行字：留言和署名。只留名字的，就播一句感謝他的話
+const lines = ({ text, name }) => (text ? [text, name ? tr(T`—— ${name} 敬贈`) : ''] : [tr(T`感謝 ${name} 贊助`), null]);
+const put = (g, tier, m, flat) => { const [s, by] = lines(m); paint(g, tier, s, tr('玩家留言'), by, flat); };
+const same = (a, b) => a.text === b.text && a.name === b.name;
 const $ = id => document.getElementById(id);
 const TOP = TIERS.length - 1;   // 最高級：神明賜福，自填金額都是這一級
 // 國內這條路開了沒：live 正式收款、test 藍新測試站、空的是還沒開。測試站只給自己人試，一般玩家看不到
@@ -65,7 +69,7 @@ async function call(path, body) {
 }
 
 // ---------- 視窗 ----------
-let draft = '', amount = AMOUNTS[1];
+let draft = '', signer = '', amount = AMOUNTS[1];
 let byHand = false, custom = '';   // 是不是選了自填，和自己填的金額
 let way = '';   // 玩家自己換過付款的路，就照他選的
 const SWAP = 'border:0;background:none;color:#fde68a;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer';
@@ -93,7 +97,7 @@ export function openBoard() {
   // 進遊戲時沒問到伺服器（例如網路不順），再問一次，問到了就把說明補齊
   if (API && !inTaiwan()) ask().then(() => { if (inTaiwan() && $('board-offer')) openBoard(); });
   const how = ['走到旁邊的賽錢箱按「投錢」，會打開付款頁。這是真的付款，用來支持遊戲開發者。'];
-  if (vocus) how.push('<b>在台灣</b>：用 LINE Pay 付款，NT$100 起。付完回到遊戲，會跳出格子讓你寫一句話，送出後馬上上電視。');
+  if (vocus) how.push('<b>在台灣</b>：用 LINE Pay 付款，NT$100 起。付完回到遊戲，會跳出格子讓你寫一句話和署名，送出後馬上上電視。');
   else if (canPay()) how.push('<b>在台灣</b>：先寫好想說的話再去付款，付款成功後馬上上電視。');
   if (KOFI) {
     how.push(kofiTv ? '<b>在國外</b>：用 PayPal 從 Ko-fi 贊助。把話寫在 Ko-fi 上並選公開，過幾分鐘會上電視。'
@@ -113,7 +117,8 @@ export function openBoard() {
     part('怎麼留言', how) +
     part('怎麼播', [
       '留言會在所有玩家的客廳電視輪流播 24 小時。金額高的先播，同金額的話新的先播。',
-      '最多 40 字，英文字母兩個算一個字。有網址或難聽的字會請你改掉再送。',
+      '留言最多 40 字，署名最多 10 字，英文字母兩個算一個字。有網址或難聽的字會請你改掉再送。',
+      '可以只寫名字，電視會播「感謝某某贊助」。',
       '金額只決定電視上的樣式和每次播幾秒，不會換到遊戲裡的好處。',
     ]) +
     `<div class="m-sec">${tr('電視樣式')}</div><div class="m-tiers">${looks.join('')}</div>` +
@@ -122,7 +127,7 @@ export function openBoard() {
   for (const c of document.querySelectorAll('[data-tier]')) {
     const k = c.getContext('2d');
     k.scale(0.4, 0.4);
-    paint(k, +c.dataset.tier, tr('你的留言'), tr('玩家留言'), true);
+    put(k, +c.dataset.tier, { text: tr('你的留言'), name: tr('你的名字') }, true);
   }
   $('board-offer').onclick = openOffer;
 }
@@ -203,67 +208,74 @@ if (API) {
 }
 
 const LOOK = `<div><canvas id="offer-look" width="${W}" height="${H}"></canvas><div class="m-note" id="offer-air"></div></div>`;
-const say = (label, rows) => `<label class="m-sec" for="offer-msg">${tr(label)}<span id="offer-count"></span></label><textarea id="offer-msg" rows="${rows}" maxlength="${LIMIT * 2}"></textarea>`;
+const say = (label, rows) => `<label class="m-sec" for="offer-msg">${tr(label)}<span id="offer-count"></span></label><textarea id="offer-msg" rows="${rows}" maxlength="${LIMIT * 2}"></textarea>` +
+  `<input id="offer-name" type="text" autocomplete="off" maxlength="${NAME * 2}" placeholder="${tr('署名（可以不填，最多 10 字）')}" aria-label="${tr('署名')}">`;
 // 留言框：邊打邊檢查長度。changed 是每次改完要做的事
 function wireMessage(changed) {
-  const box = $('offer-msg');
-  // 用注音、拼音選字的途中不能去動輸入框，等字選好了才檢查有沒有超過
-  const typed = e => {
-    if (!e.isComposing) {
-      const s = cut(box.value);
-      if (s !== box.value) box.value = s;
-    }
-    draft = box.value;
-    changed();
+  const wire = (box, max, now, keep) => {
+    // 用注音、拼音選字的途中不能去動輸入框，等字選好了才檢查有沒有超過
+    const typed = e => {
+      if (!e.isComposing) {
+        const s = cut(box.value, max);
+        if (s !== box.value) box.value = s;
+      }
+      keep(box.value);
+      changed();
+    };
+    box.value = now;
+    box.oninput = typed;
+    box.addEventListener('compositionend', typed);
+    box.onblur = () => window.scrollTo(0, 0);   // iPhone 收起鍵盤後，畫面有時會停在被推上去的位置
   };
-  box.value = draft;
-  box.oninput = typed;
-  box.addEventListener('compositionend', typed);
-  box.onblur = () => window.scrollTo(0, 0);   // iPhone 收起鍵盤後，畫面有時會停在被推上去的位置
+  wire($('offer-msg'), LIMIT, draft, s => { draft = s; });
+  wire($('offer-name'), NAME, signer, s => { signer = s; });
 }
+// 現在填好的內容。填到一半的字太長也先切好，送出去才不會被退
+const filled = () => ({ text: cut(clean(draft)), name: cut(clean(signer), NAME) });
 let wait = 0;
 function preview(tier) {
   const look = $('offer-look').getContext('2d');
   $('offer-air').textContent = T`${TIERS[tier].name}：每次播 ${TIERS[tier].sec} 秒`;
   $('offer-count').textContent = `${units(clean(draft))}/${LIMIT}`;
   cancelAnimationFrame(wait);
-  wait = requestAnimationFrame(() => paint(look, tier, cut(clean(draft)) || tr('你的留言'), tr('玩家留言'), true));
+  wait = requestAnimationFrame(() => { const m = filled(); put(look, tier, m.text || m.name ? m : { text: tr('你的留言'), name: '' }, true); });
 }
 
+const BAD = ['message_blocked', 'name_blocked'];
 function openSay() {
   const { id, sum } = tip, tier = tierOf(sum);
   saying = true;
-  draft = '';
+  draft = signer = '';
   SFX.good();
   openModal(
     `<div class="m-title">${tr('🙏 謝謝你的贊助')}</div><div class="m-note"><b>NT$${sum}</b>　${tr('想在電視上說什麼？')}</div>` +
     `<div class="m-offer">${LOOK}<div>${say('最多 40 字（英文字母兩個算一個字）', innerHeight < 460 ? 2 : 3)}</div></div>` +
     `<div class="m-note" id="offer-note">${tr('會在所有玩家的客廳電視輪流播 24 小時，金額高的先播。')}</div>` +
     `<div class="m-foot"><div class="m-row"><button class="m-btn alt" data-close>${tr('不留言')}</button><button class="m-btn" id="offer-go">${tr('送上電視')}</button></div></div>`,
-    () => { saying = false; draft = ''; keepTip(null); });
+    () => { saying = false; draft = signer = ''; keepTip(null); });
   const go = $('offer-go');
   let busy = false;
-  const show = () => { preview(tier); go.disabled = busy || !clean(draft); };
+  const show = () => { preview(tier); const m = filled(); go.disabled = busy || !(m.text || m.name); };
   wireMessage(show);
   show();
   const done = text => {
     $('modal').className = ''; state.paused = false;
-    saying = false; draft = '';
+    saying = false; draft = signer = '';
     keepTip(null);
     toast(text);
   };
   go.onclick = async () => {
-    const message = cut(clean(draft));
-    if (busy || !message) return;
+    const m = filled();
+    if (busy || !(m.text || m.name)) return;
     busy = true; go.disabled = true;
     try {
-      await call(`/tips/${id}`, { message });
-      if (go.isConnected && saying) { airMine(message, tier); done('📺 收到了，謝謝你！你的留言正在電視上播'); }
+      await call(`/tips/${id}`, { message: m.text, name: m.name });
+      if (go.isConnected && saying) { airMine(m, tier); done('📺 收到了，謝謝你！你的留言正在電視上播'); }
     } catch (e) {
       console.warn('留言送不出去：', e);
       if (!go.isConnected || !saying) return;
       if (e.code === 'cannot_say') { done('這筆贊助已經留過言了，謝謝你！'); return; }
-      $('offer-note').textContent = tr(e.code === 'message_blocked' ? '留言裡有不能播出的字或網址，請改一下再送。' : '現在送不出去，請再按一次「送上電視」。');
+      $('offer-note').textContent = tr(BAD.includes(e.code) ? '留言或署名裡有不能播出的字或網址，請改一下再送。' : '現在送不出去，請再按一次「送上電視」。');
     }
     busy = false;
     if (go.isConnected) show();
@@ -320,16 +332,16 @@ function openPay() {
   show();
   go.onclick = async () => {
     if (busy || !okPrice()) return;
-    const message = cut(clean(draft)), sum = price();
+    const m = filled(), sum = price();
     busy = true; go.disabled = true;
     try {
-      const o = demo ? { id: 'demo' } : await call('/orders', { amount: sum, message, lang: getLang() });
+      const o = demo ? { id: 'demo' } : await call('/orders', { amount: sum, message: m.text, name: m.name, lang: getLang() });
       if (!demo && origin(o.url) !== origin(API)) throw new Error('付款網址不對');   // 付款頁一定要在收款伺服器上
-      if (go.isConnected && state.paused) waitPay(o, message, sum);   // 等的時候已經關掉視窗，就當作不付了
+      if (go.isConnected && state.paused) waitPay(o, m, sum);   // 等的時候已經關掉視窗，就當作不付了
     } catch (e) {
       console.warn('建立訂單失敗：', e);
       if (go.isConnected) $('offer-note').textContent = tr(
-        e.code === 'message_blocked' ? '留言裡有不能播出的字或網址，請改一下再試。沒有扣款。'
+        BAD.includes(e.code) ? '留言或署名裡有不能播出的字或網址，請改一下再試。沒有扣款。'
         : e.code === 'too_many' ? '按太多次了，請過幾分鐘再試。沒有扣款。'
         : '現在連不上付款服務，沒有扣款，請稍後再試。');
     }
@@ -340,7 +352,7 @@ function openPay() {
 
 // 付款頁開在新分頁，遊戲進度才不會不見。這裡一直問伺服器收到錢了沒
 let timer = 0;
-function waitPay(order, message, sum) {
+function waitPay(order, m, sum) {
   clearInterval(timer);
   openModal(
     `<div class="m-title">${tr('🪙 賽錢箱')}</div><div class="m-grade">NT$${sum}</div>` +
@@ -348,7 +360,7 @@ function waitPay(order, message, sum) {
     `<a class="m-btn" id="offer-pay" target="_blank" rel="noopener">${tr(demo ? '假裝付款成功' : '打開付款頁')}</a>` +
     `<button class="m-btn alt" data-close>${tr('回到遊戲')}</button>`);
   const pay = $('offer-pay');
-  if (demo) { pay.onclick = () => received(message, sum, pay); return; }
+  if (demo) { pay.onclick = () => received(m, sum, pay); return; }
   pay.href = order.url;
   const until = Date.now() + 30 * 60000;
   let asking = false;
@@ -358,23 +370,25 @@ function waitPay(order, message, sum) {
     asking = true;
     try {
       const { paid } = await call(`/orders/${encodeURIComponent(order.id)}`);
-      if (paid === true) { clearInterval(timer); received(message, sum, pay); }
+      if (paid === true) { clearInterval(timer); received(m, sum, pay); }
     } catch { /* 一時連不上，下次再問 */ }
     asking = false;
   }, 3000);
 }
 
 // 自己的留言先播 30 秒
-function airMine(text, tier) {
-  list = [{ text, tier }, ...list.filter(m => m.text !== text)];
+function airMine({ text, name }, tier) {
+  const mine = { text, name, tier };
+  list = [mine, ...list.filter(m => !same(m, mine))];
   own = 30;
   turn(0);
 }
-function received(message, sum, pay) {
-  draft = ''; custom = ''; byHand = false;
+function received(m, sum, pay) {
+  const said = m.text || m.name;
+  draft = signer = ''; custom = ''; byHand = false;
   SFX.good();
-  if (message) airMine(message, tierOf(sum));
-  const text = message ? '📺 收到了，謝謝你！你的留言正在電視上播' : '🪙 收到了，謝謝你的贊助！';
+  if (said) airMine(m, tierOf(sum));
+  const text = said ? '📺 收到了，謝謝你！你的留言正在電視上播' : '🪙 收到了，謝謝你的贊助！';
   if (!pay.isConnected || !state.paused) { toast(text); return; }   // 已經回去玩了，不打斷他
   openModal(`<div class="m-emoji">🙏</div><div class="m-title">${tr('謝謝你的贊助')}</div>` +
     `<div class="m-note">${tr(text)}</div><button class="m-btn" data-close>${tr('回到遊戲')}</button>`);
@@ -416,7 +430,7 @@ function heaven() {
 function draw() {
   if (!list.length) return;
   if (list[at].tier === TOP) heaven();
-  paint(g, list[at].tier, list[at].text, tr('玩家留言'));
+  put(g, list[at].tier, list[at]);
   tex.needsUpdate = true;
 }
 onLang(draw);
@@ -448,11 +462,11 @@ async function load() {
   try {
     const { messages } = await call('/messages');
     const got = messages.filter(m => m && typeof m.text === 'string' && TIERS[m.tier])
-      .map(m => ({ text: cut(clean(m.text)), tier: m.tier })).filter(m => m.text).slice(0, 200);
+      .map(m => ({ text: cut(clean(m.text)), name: cut(clean(m.name ?? ''), NAME), tier: m.tier })).filter(m => m.text || m.name).slice(0, 200);
     if (own > 0) return;   // 自己的留言正在播，下次再換
     // 接著現在播的這一則往下播。每次更新都從頭來的話，排在後面的永遠輪不到
     const now = list[at];
-    const same = now ? got.findIndex(m => m.text === now.text && m.tier === now.tier) : -1;
+    const same = now ? got.findIndex(m => same(m, now) && m.tier === now.tier) : -1;
     list = got;
     if (same >= 0) { at = same; return; }
     at = now && got.length ? at % got.length : 0;

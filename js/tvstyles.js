@@ -2,6 +2,7 @@
 // 全部用程式畫，不用圖檔。留言一律放在電視正中央。
 export const W = 1024, H = 560;   // 和電視同樣比例
 export const LIMIT = 40;          // 留言最多 40 字，英文字母兩個算一個字（伺服器會再檢查一次）
+export const NAME = 10;           // 署名最多 10 字，算法一樣
 export const TIERS = [
   { min: 50, sec: 10, name: '平安符' },
   { min: 100, sec: 12, name: '紅紙' },
@@ -33,18 +34,26 @@ function wrap(g, s, width) {
   if (line.trim()) lines.push(line.trim());
   return lines;
 }
-// 整塊字對準電視正中央（上下左右都置中）。w、h 是以正中央為準能用的寬高
-function text(g, s, w, h, paint, max = 120) {
+// 整塊字（連同署名）對準電視正中央（上下左右都置中）。w、h 是以正中央為準能用的寬高，by 是署名那一行（null = 只有名字的感謝詞，要排成一行，名字才不會被切開）
+function text(g, s, by, w, h, paint, max = 120) {
   let size = max + 2, lines;
   g.textAlign = 'left'; g.textBaseline = 'alphabetic';
-  do { size -= 2; g.font = `800 ${size}px ${FONT}`; lines = wrap(g, s, w - size * 0.5); } while (size > 30 && lines.length * size * 1.28 > h);
+  // 署名的字是留言的一半大，太小會看不到、太大會搶戲
+  let q = 0;
+  const small = () => { q = by ? Math.max(32, Math.min(48, size * 0.5)) : 0; g.font = `700 ${q}px ${FONT}`; const k = by ? g.measureText(by).width : 0; if (k > w - 20) q *= (w - 20) / k; };
+  do { size -= 2; small(); g.font = `800 ${size}px ${FONT}`; lines = wrap(g, s, w - size * 0.5); } while (size > 30 && (lines.length * size * 1.28 + q * 1.4 > h || (by === null && lines.length > 1)));
   // 行數不變，寬度能縮就縮，每行長短才平均
   let lo = w / 3, hi = w - size * 0.5;
   while (hi - lo > 4) { const m = (lo + hi) / 2; if (wrap(g, s, m).length > lines.length) lo = m; else hi = m; }
   lines = wrap(g, s, hi);
   // 用字真正有墨的範圍來算，標點旁邊的空白不會把整行推歪
   const m = lines.map(l => g.measureText(l)), gap = size * 1.28, n = lines.length - 1;
-  const y0 = H / 2 - (n * gap + m[n].actualBoundingBoxDescent - m[0].actualBoundingBoxAscent) / 2;
+  const big = g.font;
+  g.font = `700 ${q}px ${FONT}`;
+  const b = by && g.measureText(by), drop = by ? n * gap + size * 0.22 + q * 1.25 : n * gap;
+  const y0 = H / 2 - (drop + (b || m[n]).actualBoundingBoxDescent - m[0].actualBoundingBoxAscent) / 2;
+  if (by) paint(by, W / 2 - (b.actualBoundingBoxRight - b.actualBoundingBoxLeft) / 2, y0 + drop, q);
+  g.font = big;
   lines.forEach((l, i) => paint(l, W / 2 - (m[i].actualBoundingBoxRight - m[i].actualBoundingBoxLeft) / 2, y0 + i * gap, size));
   const wide = Math.max(...m.map(k => k.actualBoundingBoxRight + k.actualBoundingBoxLeft));
   return { size, lines: lines.length, wide: Math.round(wide) };
@@ -247,39 +256,39 @@ function keep(g, i, draw) {
   g.drawImage(kept[i], 0, 0);
 }
 const DRAW = [
-  (g, s, t) => {
+  (g, s, t, by) => {
     g.fillStyle = '#10213f'; g.fillRect(0, 0, W, H);
     head(g, t, 42, '#fde68a');
-    text(g, s, 924, 400, plain(g, '#ffffff'));
+    text(g, s, by, 924, 400, plain(g, '#ffffff'));
   },
-  (g, s, t) => {
+  (g, s, t, by) => {
     g.fillStyle = grad(g, 0, 0, W, H, [[0, '#c8201d'], [0.5, '#b01513'], [1, '#c8201d']]); g.fillRect(0, 0, W, H);
     for (let i = 0; i < 260; i++) { g.fillStyle = `rgba(255,205,90,${0.12 + (i * 37 % 10) / 40})`; g.fillRect((i * 397) % W, (i * 211) % H, 2 + i % 4, 2 + i % 3); }   // 灑金
     box(g, 14, 6, '#f6c945'); box(g, 27, 2, '#f6c945');
     head(g, t, 58, '#ffe9a6');
-    text(g, s, 916, 380, plain(g, '#ffe27a'));
+    text(g, s, by, 916, 380, plain(g, '#ffe27a'));
   },
-  (g, s, t) => {
+  (g, s, t, by) => {
     g.fillStyle = '#3a0b0d'; g.fillRect(0, 0, W, H);
     glow(g, W / 2, H / 2, 620, 'rgba(150,40,24,0.75)', 'rgba(58,11,13,0)');
     lantern(g, 84, 190); lantern(g, W - 84, 190);
     head(g, t, 42, '#ffd27a');
-    text(g, s, 706, 410, (l, x, y) => { g.shadowColor = '#ff9a3c'; g.shadowBlur = 18; g.fillStyle = '#fff4d6'; g.fillText(l, x, y); g.shadowBlur = 0; });
+    text(g, s, by, 706, 410, (l, x, y) => { g.shadowColor = '#ff9a3c'; g.shadowBlur = 18; g.fillStyle = '#fff4d6'; g.fillText(l, x, y); g.shadowBlur = 0; });
   },
-  (g, s, t) => {
+  (g, s, t, by) => {
     keep(g, 0, k => { plaque(k); mirrored(k, () => dragon(k, GOLDEN)); pearl(k, W / 2, 68); });
     sign(g, t, H - 33);
-    text(g, s, 700, 312, goldText(g, '#4a0f04', '#ff5a1f'));
+    text(g, s, by, 700, 312, goldText(g, '#4a0f04', '#ff5a1f'));
   },
-  (g, s, t) => {
+  (g, s, t, by) => {
     keep(g, 1, temple);
     sign(g, t, H - 33);
-    text(g, s, 690, 318, goldText(g, '#4d0503', '#ffb02e'));
+    text(g, s, by, 690, 318, goldText(g, '#4d0503', '#ffb02e'));
   },
 ];
 // 最高級只畫廟和字，背景是透明的：電視上佛光和金粉在後面動。flat = 全部畫成一張（視窗裡的小預覽）
-export function paint(g, tier, message, title, flat = false) {
+export function paint(g, tier, message, title, by = '', flat = false) {
   g.clearRect(0, 0, W, H);
   if (flat && tier === 4) { g.drawImage(rays(), W / 2 - 590, H / 2 - 590, 1180, 1180); g.globalCompositeOperation = 'lighter'; g.drawImage(dust(), 0, 0, W, H); g.globalCompositeOperation = 'source-over'; }
-  DRAW[tier](g, message, title);
+  DRAW[tier](g, message, title, by);
 }

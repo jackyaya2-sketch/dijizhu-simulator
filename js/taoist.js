@@ -230,6 +230,11 @@ const MEET = {
   water: ['fight', '水裡的東西，也敢上岸害人！', '下來…陪我…'],
   imp: ['fight', '誰家養的小鬼，還不束手就擒！', '嘻嘻，抓不到我～'],
   fake: ['fight', '冒充神明，好大的膽子！', '放、放肆！本神…'],
+  fierce: ['bow', '這、這個我惹不起，告辭。', '……'],
+  tiger: ['greet', '老人家，這麼晚還在外面？', '我來看看小朋友呀。'],
+  moshin: ['banish', '山裡的東西，別下來害人！', '嘻嘻，走囉。'],
+  sister: ['bow', '黑令旗…恕我不能插手。', '你也走吧。'],
+  guest: ['greet', '你找誰？', '我等這家的主人。'],
 };
 const ID = new Map(Object.entries(IDENT).map(([id, d]) => [d, id]));
 function near(t, q, r) {
@@ -474,6 +479,7 @@ function updateSmoke(dt, time) {
 
 export function updateTaoists(dt, time) {
   // 主人打電話請道士
+  if (state.story.scene || state.lockIn) return;   // 主線正在演，道士晚點再來
   if (!tao.active && !tao.pending && ownerSees() && !state.movingOut) {
     for (const k of [3, 2, 1]) {
       if (state.haunt < TH[k] || tao.done[k]) continue;

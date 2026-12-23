@@ -42,6 +42,7 @@ export function randomLook(t = {}) {
     carry: t.carry || null, prop: pick([0, 1, 2]),
     scale: t.scale || 0.94 + Math.random() * 0.12,
     old,
+    ...t.fix,   // 主線人物固定的長相
   };
 }
 
@@ -535,6 +536,12 @@ export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
     f.armL.rotation.set(L[0] * wash + (-1.95 + s2 * 0.05) * rub + -0.2 * rest, 0, L[1] * wash + 0.05 * rub + -1.42 * rest);
     f.armR.rotation.set(R[0] * wash + (-1.85 + s2 * 0.12) * rub + -0.2 * rest, 0, R[1] * wash + (-0.85 + s2 * 0.3) * rub + 1.42 * rest);
     f.head.rotation.x = 0.2 * wash + 0.05 * rub - 0.16 * rest; f.head.rotation.z = (s1 * 0.05) * wash + Math.sin(t * 2.4) * 0.17 * rest; f.head.position.y = HEAD - 0.015 * wash;
+  } else if (pose === 'zombie') {   // 夢遊：兩手往前平舉、頭垂著
+    f.armL.rotation.set(-1.5 + Math.sin(t * 2.2) * 0.06, 0, 0.08); f.armR.rotation.set(-1.5 - Math.sin(t * 2.2) * 0.06, 0, -0.08); f.head.rotation.x = 0.3; f.head.rotation.z = Math.sin(t * 1.4) * 0.12;
+  } else if (pose === 'beckon') {   // 招手：過來、過來
+    f.armR.rotation.x = -2.3 + Math.sin(t * 6) * 0.45; f.armR.rotation.z = -0.15; f.head.rotation.z = Math.sin(t * 3) * 0.12;
+  } else if (pose === 'reach') {   // 雙手往前伸要抓人
+    f.armL.rotation.x = -1.45 + Math.sin(t * 5) * 0.12; f.armR.rotation.x = -1.45 - Math.sin(t * 5) * 0.12; f.head.rotation.x = -0.08;
   } else if (pose === 'wave') {
     f.armR.rotation.x = -2.7; f.armR.rotation.z = Math.sin(t * 9) * 0.35;
   } else if (pose === 'shiver') {
@@ -620,10 +627,27 @@ export function charmPacket() {   // 仇家塞在床底的符包
 }
 export function memento(i) {
   const k = new Kit(), old = mt(0xe9d6a6, 0.9), ink = mt(0x4a3a2a, 0.9), red = mt(0xb03528, 0.8);
-  const lines = (w, d, y, n) => { for (let j = 0; j < n; j++) k.box(0.008, 0.002, d * (j % 3 ? 0.72 : 0.5), ink, w / 2 - 0.03 - j * (w - 0.06) / (n - 1), y, -d * (j % 3 ? 0.04 : 0.15), { r: 0.0005 }); };
-  if (i === 0) { k.box(0.36, 0.006, 0.26, old, 0, 0, 0, { r: 0.002 }); lines(0.36, 0.26, 0.0045, 8); k.box(0.045, 0.003, 0.045, red, -0.13, 0.0045, 0.08, { r: 0.001 }); for (const s of [-1, 1]) k.add(cyl(0.016, 0.016, 0.26, 10), old, s * 0.185, 0.01, -0.13, { rx: HP }); }
-  else if (i === 1) { k.box(0.3, 0.018, 0.23, P.darkWood, 0, 0.006, 0); k.box(0.25, 0.004, 0.18, mt(0xcdbb98, 0.5), 0, 0.016, 0, { r: 0.001 }); k.add(slab([[-0.09, 0], [0.09, 0], [0.09, 0.055], [0, 0.1], [-0.09, 0.055]], 0.003, 0.001), mt(0x8a7656, 0.6), -0.02, 0.0195, 0.05, { rx: -HP }); k.add(slab([[-0.012, 0], [0.012, 0], [0.014, 0.036], [0, 0.056], [-0.014, 0.036]], 0.003, 0.001), ink, 0.09, 0.0195, 0.055, { rx: -HP }); }
-  else if (i === 2) { k.box(0.3, 0.014, 0.17, mt(0xf0e6cc, 0.85), 0, 0.004, 0, { ry: 0.12, r: 0.004 }); k.add(slab([[-0.145, 0], [0.145, 0], [0, 0.095]], 0.003, 0.001), mt(0xe2d4b0, 0.85), -0.01, 0.0125, -0.08, { rx: HP, ry: 0.12 }); k.box(0.05, 0.003, 0.09, red, 0.0, 0.0125, 0.03, { ry: 0.12, r: 0.001 }); k.add(cyl(0.017, 0.019, 0.006, 12, 0.002), red, -0.005, 0.013, 0.012); }
-  else { k.box(0.38, 0.006, 0.24, mt(0xe6b93f, 0.6), 0, 0, 0, { r: 0.002 }); k.box(0.33, 0.003, 0.19, old, 0, 0.004, 0, { r: 0.001 }); lines(0.33, 0.19, 0.0065, 7); k.box(0.07, 0.004, 0.07, red, -0.07, 0.0075, 0.035, { r: 0.001 }); for (const s of [-1, 1]) { k.add(cyl(0.017, 0.017, 0.27, 10), P.redWood, s * 0.195, 0.012, -0.135, { rx: HP }); for (const t of [-1, 1]) k.add(ball(0.022, 8, 6), P.gold, s * 0.195, 0.012, t * 0.142); } }
+  if (i === 0) {   // 全家福：木框、一排人影、門
+    k.box(0.36, 0.018, 0.27, P.darkWood, 0, 0.006, 0); k.box(0.31, 0.004, 0.22, mt(0xcdbb98, 0.5), 0, 0.016, 0, { r: 0.001 });
+    k.box(0.07, 0.002, 0.13, mt(0x6b5a44, 0.8), 0, 0.0185, -0.035, { r: 0.001 });
+    [[-0.11, 0.1], [-0.055, 0.12], [0.055, 0.115], [0.11, 0.09]].forEach(([x, h]) => { k.box(0.036, 0.002, h, ink, x, 0.019, 0.07 - h / 2, { r: 0.001 }); k.add(cyl(0.015, 0.015, 0.002, 12, 0.0005), mt(0xe6d2ae, 0.7), x, 0.019, 0.05 - h); });
+  } else if (i === 1) {   // 日記：攤開的舊本子
+    for (const s of [-1, 1]) { k.box(0.17, 0.022, 0.24, mt(0x7a2f26, 0.8), s * 0.088, 0.006, 0, { r: 0.004 }); k.box(0.155, 0.014, 0.225, old, s * 0.084, 0.02, 0, { r: 0.004 }); for (let j = 0; j < 6; j++) k.box(0.006, 0.0015, 0.17 - (j % 3) * 0.03, ink, s * 0.084 + (j - 2.5) * 0.022, 0.0285, (j % 3) * -0.012, { r: 0.0005 }); }
+    k.box(0.01, 0.003, 0.27, red, 0.012, 0.029, 0.02, { r: 0.001 });
+  } else if (i === 2) {   // 草鞋：一雙，排得整整齊齊
+    const straw = mt(0xd9b25e, 0.95), rope = mt(0xa87c34, 0.95);
+    for (const s of [-1, 1]) {
+      k.add(surf(16, 4, (u, v) => { const a = u * TAU, r = v; return [s * 0.062 + Math.sin(a) * 0.04 * r * (Math.cos(a) > 0 ? 1.08 : 0.92), 0.016 - 0.004 * r * r, -Math.cos(a) * 0.092 * r]; }), straw);
+      k.add(tube(Array.from({ length: 17 }, (_, j) => { const a = j / 16 * TAU; return [s * 0.062 + Math.sin(a) * 0.041 * (Math.cos(a) > 0 ? 1.08 : 0.92), 0.012, -Math.cos(a) * 0.093]; }), () => 0.008, 6), rope);
+      for (const d of [-1, 1]) k.add(tube([[s * 0.062, 0.016, -0.06], [s * 0.062 + d * 0.022, 0.044, -0.015], [s * 0.062 + d * 0.04, 0.014, 0.035]], () => 0.006, 6), red);
+      for (let j = 0; j < 5; j++) k.box(0.062, 0.002, 0.004, rope, s * 0.062, 0.0165, -0.05 + j * 0.027, { r: 0.0005 });
+    }
+  } else {   // 令旗：橫躺在地上
+    const cloth = mt(0x121016, 0.9), gold = P.gold;
+    k.add(surf(14, 8, (u, v) => [-0.2 + u * 0.52, 0.018 + 0.014 * Math.sin(u * 7 + v * 3), -0.15 + v * 0.32 + 0.03 * Math.sin(u * 5)]), cloth);
+    k.add(cyl(0.012, 0.012, 0.86, 10), mt(0x7d1f1a, 0.4), -0.2, 0.014, 0.12, { rx: HP });
+    k.add(ball(0.022, 10, 8), gold, -0.2, 0.016, -0.32);
+    for (const x of [-0.06, 0.04]) for (let j = 0; j < 6; j++) k.box(0.022, 0.003, 0.02, j % 2 ? gold : red, x, 0.036, -0.09 + j * 0.04, { r: 0.001 });
+  }
   return k;
 }
