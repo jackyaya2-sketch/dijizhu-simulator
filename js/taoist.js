@@ -14,7 +14,8 @@ import { Puffs } from './fx.js';
 import { prepare } from './figures.js';
 import { palmOrb, boltRing, fireBolt, updateBolts } from './bolt.js';
 
-const TH = { 1: 30, 2: 50, 3: 80 };
+const TH = { 1: 30, 2: 50, 3: 80 }, REST = 60;   // REST：道士走後至少隔幾秒，主人才會再打電話
+let restT = 0;
 const TIER_NAME = { 1: '一人巡視', 2: '三人搜屋', 3: '大師兄出馬' };
 const CALL_DELAY = 30, SEARCH_TIME = { 2: 180, 3: 150 };   // 搜屋的秒數從進門開始算；第一級走完一圈大約 2 分鐘
 const TEAM = { 1: ['master'], 2: ['master', 'bell', 'mirror'], 3: ['senior', 'master'] };
@@ -509,13 +510,17 @@ export function updateTaoists(dt, time) {
   // 主人打電話請道士
   if (state.story.scene || state.lockIn) return;   // 主線正在演，道士晚點再來
   updateBolts(dt);
-  if (!tao.active && !tao.pending && (ownerSees() || owner.poss) && !state.movingOut && !hooks.storyNight() && settled()) {   // 有人剛被嚇到：等他反應完再說
+  if (tao.active) restT = REST;
+  else if (!tao.pending) {
+    restT -= dt;
+    for (const k of [1, 2, 3]) if (state.haunt < TH[k]) tao.done[k] = false;   // 降下去了：同一天再升到，道士會再來
+  }
+  if (!tao.active && !tao.pending && restT <= 0 && (ownerSees() || owner.poss) && !state.movingOut && !hooks.storyNight() && settled()) {   // 有人剛被嚇到：等他反應完再說
     if (!owner.poss && inviteSOS()) return;   // 快要請道士了：先問要不要邀請好友，讓鬧鬼歸零
     for (const k of [3, 2, 1]) {
       if (state.haunt < TH[k] || tao.done[k]) continue;
-      const want = Math.max(k, stepUp()), tier = [want, want + 1, want - 1, want - 2].find(n => n >= 1 && n <= 3 && !tao.done[`t${n}`]) || want;   // 今天來過的那一級不重複
-      for (let j = 1; j <= k; j++) tao.done[j] = true;   // done：1~3 是今天過了哪道門檻，t1~t3 是今天來過哪一級
-      tao.done[`t${tier}`] = true;
+      const tier = Math.max(k, stepUp());
+      for (let j = 1; j <= k; j++) tao.done[j] = true;   // 過了哪道門檻：一直停在上面不會重複叫，隔天早上重新算
       if (tao.last?.day !== state.dayCount || tao.last.tier < tier) tao.last = { tier, day: state.dayCount };
       tao.pending = { tier, t: CALL_DELAY };
       say(owner, owner.poss ? '師、師父…救我…身體不聽我的…' : tier <= k ? '喂，師父嗎？我家怪怪的…' : tier === 2 ? '師父，上次看過還是怪怪的，多帶幾個人來…' : '師父，一直沒好，拜託請大師兄來一趟…');
