@@ -1,5 +1,5 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
-import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES, power, PUNCH, EVIL_HP } from './core.js';
+import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, setAudio, PROFILES, power, PUNCH, EVIL_HP } from './core.js';
 import { IDENT, GUIDE, STAT_GUIDE, CALM_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
@@ -91,7 +91,7 @@ export function updateHUD() {
     $('rank-fill').style.width = '100%';
     $('rank-num').innerHTML = `<i>${tr('功德')} </i><span class="mini">📿</span>${Math.round(state.merit)}`;
   }
-  $('btn-sfx').textContent = audio.on ? '🔊' : '🔇';
+  $('btn-sfx').textContent = audio.on && audio.music ? '🔊' : audio.on || audio.music ? '🔉' : '🔇';
   $('vignette').classList.toggle('phasing', state.phasing);
   const pb = $('btn-phase');
   pb.classList.toggle('on', state.phasing);
@@ -279,6 +279,7 @@ export function openStory() {
   wireTabs();
   if (p.btn) $('story-btn').onclick = () => { if (p.btn.stay) { p.btn.fn(); openStory(); return; } $('modal').className = ''; state.paused = false; p.btn.fn(); };
 }
+const SOUNDS = [['music', '🎵 音樂：開', '🎵 音樂：關'], ['on', '🔔 音效：開', '🔔 音效：關']];
 export function openCodex() {
   const lo = state.lore, pf = PROFILES[lo.profile];
   const owner = [T`第 ${lo.ownerNo + (lo.moved || 0)} 任・<b>${pf.name}</b>：${pf.note}`];
@@ -305,9 +306,14 @@ export function openCodex() {
       `<div class="cx-s">${tr(seen ? SIDE_TEXT[d.side] : '尚未識破')}</div>` +
       `<div class="cx-t">${seen ? tr(d.tells) : '——'}</div></div>`;
   }
-  html += `</div><button class="m-btn" data-close>${tr('闔上手札')}</button>`;
+  html += `</div><div class="m-sec">${tr('聲音')}</div><div class="m-tabs">${SOUNDS.map(([k]) => `<button class="m-tab" data-snd="${k}"></button>`).join('')}</div>`;
+  html += `<button class="m-btn" data-close>${tr('闔上手札')}</button>`;
   openModal(html);
   wireTabs();
+  for (const b of $('modal-body').querySelectorAll('[data-snd]')) {
+    const k = b.dataset.snd, [, on, off] = SOUNDS.find(s => s[0] === k), draw = () => { show(b, audio[k] ? on : off); b.classList.toggle('on', audio[k]); };
+    draw(); b.onclick = () => { setAudio({ [k]: !audio[k] }); draw(); updateHUD(); };
+  }
   for (const b of $('modal-body').querySelectorAll('[data-part]')) b.onclick = () => { $('modal').className = ''; state.paused = false; parts[+b.dataset.part].btn.fn(); };
 }
 

@@ -512,6 +512,13 @@ function ch5Tick(dt) {
     if (v.beaten || sc.falls > 1 || sc.left <= 0) { sc.won = !!v.beaten; sc.bar = null; sc.step = 31; v.aggro = 0; v.stun = 0; v.each = null; v.chase = null; resetTasks(v, wait(FOREVER)); endHoldTalk(); }
   }
 }
+// 音樂：阿蘭來的時候用颱風那首；夢裡、門開了、讓她說完話，還有結局後的一分鐘，用溫柔的那首
+let glow = 0;
+hooks.storyMood = () => {
+  if (state.lockIn || S.scene === 'dream' || performance.now() < glow) return 'dream';
+  if (S.scene === 'ch5' && sc && [10, 11, 20, 21, 31].includes(sc.step)) return 'dream';
+  return S.scene ? 'storm' : '';
+};
 function closeEnding(id, first) {
   S.ending = id; seeEnding(id);
   S.ch = 6; S.step = 0; S.day = state.dayCount; S.back = state.dayCount;
@@ -520,6 +527,7 @@ function closeEnding(id, first) {
   card('結局', ENDINGS[id].name);
   if (first) bonusPower(9);
   S.after = 6.5;   // 字卡看完，再說最後幾句話
+  glow = performance.now() + 67e3;
 }
 const isNew = id => !(S.ends ||= []).includes(id) && !!S.ends.push(id);
 function endOpen() {

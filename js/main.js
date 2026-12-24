@@ -1,6 +1,6 @@
 // 進入點：把各模組接起來，跑主迴圈與每秒結算。
 import './nozoom.js';
-import { THREE, state, player, SFX, audio, gainMana, addHaunt, power, hooks } from './core.js';
+import { THREE, state, player, SFX, audio, setAudio, gainMana, addHaunt, power, hooks } from './core.js';
 import { scene, camera, renderer, updateWorld, setDayNight, endFlicker, easeLoad } from './world.js';
 import { updateHUD, dialog, toast, banner, openCodex, showSummary, showStart, back } from './ui.js';
 import { getLang, setLang } from './i18n.js';
@@ -19,6 +19,7 @@ import { elder, storyTick, storyDawn, startStory } from './story.js';
 import { talesTick, talesDawn } from './tales.js';
 import { saveNow, saveTick, startSaving, loadSave, savedDay, backToDawn, clearSave } from './save.js';
 import { T } from './i18n.js';
+import { musicTick } from './music.js';
 
 const $ = id => document.getElementById(id);
 
@@ -82,7 +83,12 @@ function secondTick() {
 // 按過的按鈕不留焦點，不然之後按空白鍵互動時會再觸發它一次
 for (const b of document.querySelectorAll('button')) b.addEventListener('click', () => b.blur());
 $('btn-codex').onclick = openCodex;
-$('btn-sfx').onclick = () => { audio.on = !audio.on; updateHUD(); };
+// 按一下換一種：都開 → 只有音效 → 全部靜音。想只聽音樂，手札最下面可以分開調
+$('btn-sfx').onclick = () => {
+  const next = audio.music && audio.on ? { music: false, on: true } : audio.on || audio.music ? { music: false, on: false } : { music: true, on: true };
+  setAudio(next); updateHUD();
+  toast(next.music ? '🔊 音樂和音效都開' : next.on ? '🔉 只有音效' : '🔇 全部靜音');
+};
 $('btn-lang').onclick = () => setLang(getLang() === 'en' ? 'zh' : 'en');   // 進度不受影響
 // 全螢幕並鎖定橫向；iPhone 的 Safari 不支援，就不顯示這顆按鈕
 if (document.fullscreenEnabled) $('btn-full').classList.add('can');
@@ -142,6 +148,7 @@ function frame() {
   if (!frozen) advance(dt); else { endFlicker(); if (AHEAD.length && ++still % 80 === 0) prepare({ cast: AHEAD.shift() }); }
   updateCamera();
   updateBubbles(frozen ? 0 : dt);
+  musicTick();
   renderer.render(scene, camera);
 }
 

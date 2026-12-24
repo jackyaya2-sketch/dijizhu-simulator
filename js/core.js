@@ -17,15 +17,18 @@ export function lerpAngle(a, b, k) {
 
 // ---------- 音效（純 Web Audio，零外部檔案） ----------
 let audioCtx = null;
-export const audio = { on: true };
+// on＝音效、music＝背景音樂，各自可以關，下次打開還記得
+export const audio = { on: true, music: true };
+try { Object.assign(audio, JSON.parse(localStorage.getItem('sound'))); } catch { /* 有些瀏覽器不給存 */ }
+export function setAudio(o) { Object.assign(audio, o); try { localStorage.setItem('sound', JSON.stringify(audio)); } catch { /* 同上 */ } }
+export function soundCtx(make = true) {
+  if (!audioCtx && make) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+  return audioCtx;
+}
 function beep(freq, dur = 0.12, type = 'sine', vol = 0.06, slide = null) {
   if (!audio.on) return;
-  if (!audioCtx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (AC) audioCtx = new AC();
-  }
-  if (!audioCtx) return;
-  if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+  if (!soundCtx()) return;
+  if (audioCtx.state === 'suspended' && !document.hidden) audioCtx.resume().catch(() => {});
   const now = audioCtx.currentTime;
   const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
   osc.type = type; osc.frequency.setValueAtTime(freq, now);
@@ -141,6 +144,7 @@ export const hooks = {
   fallen() { return false; },   // story.js 填入：和阿蘭對打時被打倒，不用倒地爬回矮桌
   elder() {},   // story.js 填入：土地公現身說幾句話
   storyNight() { return false; }, storyStay() { return false; }, storyOn() { return false; },   // story.js 填入：今晚有主線要演；演完天才會亮；主線還沒結束的晚上
+  storyMood() { return ''; },   // story.js 填入：主線現在該放哪一首音樂（'' 照平常）
   storyPage() { return null; },   // story.js 填入：手札的「主線」分頁
   skipTo() { return 0; }, jumpTo() {},   // story.js 填入：快轉鍵直接跳到幾點（0＝照平常）；main.js 填入：時間直接走到幾點
   goal() { return null; },   // drowned.js 填入：畫面上的箭頭要指到哪裡
