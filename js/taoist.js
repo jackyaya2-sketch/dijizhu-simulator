@@ -93,7 +93,7 @@ function startEvent(tier) {
   tao.pending = null;
   tao.active = tier;
   ev = { tier, met: new Set(), t: 0, spotted: false, ended: false, entered: false };
-  SFX.bell();
+  SFX.taobell();
   TEAM[tier].forEach((role, i) => {
     const t = makeTaoist(role, tier === 1 ? 1 : i);
     if (tier === 1) t.route = POI.patrol.map(p => ({ x: p.x, z: p.z, wait: 2.5 }));
@@ -466,7 +466,7 @@ function updateOne(t, dt, time) {
       t.bellT -= dt;
       if (t.bellT <= 0) {
         t.bellT = 10;
-        if (d < 14) SFX.bell();
+        if (d < 14) SFX.taobell();
         if (d < 4 && !state.hiding && safeT <= 0) {
           t.mode = 'look'; t.waitT = 3;
           setDest(t, player.x, player.z);

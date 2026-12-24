@@ -569,7 +569,7 @@ function endHold() {
   sc.step = 30; sc.left = 60; sc.t = 0;
   tell('阿蘭', ['……你選了他們。', '好。那就別怪阿姊。'], () => {
     hideOwnerAtShrine(); duel(sc.v, 480);
-    flickerRoom(null, 1.4); SFX.roar();
+    flickerRoom(null, 1.4); SFX.fury();
     refresh('📜 擋住她：打到她收手，或撐到最後');
   }, spotOf(sc.v.mesh.position.x, sc.v.mesh.position.z));   // 她還在門外，看向大門
 }

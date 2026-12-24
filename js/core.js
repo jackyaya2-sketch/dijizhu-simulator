@@ -15,14 +15,14 @@ export function lerpAngle(a, b, k) {
   return a + d * k;
 }
 
-// ---------- 音效（純 Web Audio，零外部檔案） ----------
+// ---------- 音效（大多是程式直接合成；敲門、開門、嘎吱、鑼、尖叫、吼聲、貓哈氣、道士搖鈴用真的錄音） ----------
 let audioCtx = null;
 // on＝音效、music＝背景音樂，各自可以關，下次打開還記得
 export const audio = { on: true, music: true };
 try { Object.assign(audio, JSON.parse(localStorage.getItem('sound'))); } catch { /* 有些瀏覽器不給存 */ }
 export function setAudio(o) { Object.assign(audio, o); try { localStorage.setItem('sound', JSON.stringify(audio)); } catch { /* 同上 */ } }
 export function soundCtx(make = true) {
-  if (!audioCtx && make) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+  if (!audioCtx && make) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) { audioCtx = new AC(); loadClips(); } }
   return audioCtx;
 }
 function beep(freq, dur = 0.12, type = 'sine', vol = 0.06, slide = null) {
@@ -40,6 +40,31 @@ function beep(freq, dur = 0.12, type = 'sine', vol = 0.06, slide = null) {
   osc.start(now); osc.stop(now + dur + 0.02);
 }
 const later = (ms, fn) => setTimeout(fn, ms);
+// 真的錄音：全部接在 assets/sfx.mp3 一個檔裡，[從第幾秒, 多長, 多大聲]。還沒下載好、或下載失敗，就先用合成的
+const CLIPS = {
+  knock: [0.2, 0.292, 0.228], door: [0.642, 0.563, 0.033], creak: [1.355, 3.034, 0.016], gong: [4.539, 1.777, 0.2],
+  scream: [6.466, 1.02, 0.069], screech: [7.636, 1.173, 0.107], roar: [8.959, 0.596, 0.159], hiss: [9.705, 0.83, 0.036], taobell: [10.685, 2.400, 0.075],
+};
+const FIRST = 0.2156;   // 第一聲敲門的位置。各家瀏覽器解壓縮後會差一點點，用它對準
+let clips = null, shift = 0;
+function loadClips() {
+  if (clips !== null || !audioCtx) return;
+  clips = false;
+  fetch(`./assets/sfx.mp3${new URL(import.meta.url).search}`).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
+    .then(b => new Promise((ok, no) => audioCtx.decodeAudioData(b, ok, no)))
+    .then(b => { shift = b.getChannelData(0).findIndex(v => Math.abs(v) > 0.1) / b.sampleRate - FIRST; clips = b; })
+    .catch(() => setTimeout(() => { clips = null; }, 8000));
+}
+function clip(name, rate = 1, wait = 0) {   // 有播（或關了音效）就回傳 true
+  if (!audio.on) return true;
+  if (!soundCtx() || !clips) { loadClips(); return false; }
+  if (audioCtx.state === 'suspended' && !document.hidden) audioCtx.resume().catch(() => {});
+  const [at, len, vol] = CLIPS[name], s = audioCtx.createBufferSource(), g = audioCtx.createGain();
+  s.buffer = clips; s.playbackRate.value = rate; g.gain.value = vol;
+  s.connect(g); g.connect(audioCtx.destination); s.start(audioCtx.currentTime + wait, Math.max(0, at + shift), len);
+  return true;
+}
+const near = (k = 0.05) => 1 - k + Math.random() * k * 2;   // 每次高低差一點點，才不會每聲都一樣
 // 沙沙的雜訊：打雷、風雨聲用。freq＝濾掉多少高音，to＝慢慢滑到多低
 let hush = null, gale = null;
 function noiseBuf() {
@@ -88,10 +113,12 @@ export const SFX = {
   infuse: () => { beep(740, 0.16, 'sine', 0.06, 1180); later(90, () => beep(1180, 0.2, 'triangle', 0.05, 1480)); },
   drum: () => { beep(68, 0.42, 'sawtooth', 0.11, 32); later(180, () => beep(55, 0.45, 'square', 0.08, 28)); },
   bell: () => { beep(988, 0.32, 'sine', 0.07); later(260, () => beep(784, 0.5, 'sine', 0.07)); },
+  // 道士搖的銅鈴（bell 是門鈴和電話）
+  taobell: () => clip('taobell', near(0.02)) || SFX.bell(),
   // 風鈴：有訪客進到屋裡
   arrive: () => [1568, 2093, 1760, 2637].forEach((f, i) => later(i * 110, () => beep(f, 0.7, 'sine', 0.075))),
   light: on => beep(on ? 900 : 600, 0.05, 'square', 0.06, on ? 1300 : 300),
-  door: () => beep(240, 0.09, 'triangle', 0.035, 170),
+  door: () => clip('door', near()) || beep(240, 0.09, 'triangle', 0.035, 170),
   step: vol => beep(95 + Math.random() * 30, 0.045, 'triangle', vol, 60),
   type: () => beep(1250 + Math.random() * 250, 0.018, 'square', 0.012),
   reveal: () => { beep(196, 0.5, 'triangle', 0.09, 98); later(40, () => beep(392, 0.42, 'sine', 0.05)); },
@@ -99,7 +126,7 @@ export const SFX = {
   blessing: () => { beep(1175, 1.6, 'sine', 0.035); later(30, () => beep(1762, 1.1, 'sine', 0.015)); },
   holy: () => { beep(523, 0.3, 'sine', 0.06); later(120, () => beep(659, 0.3, 'sine', 0.06)); later(240, () => beep(784, 0.5, 'sine', 0.07)); },
   ascend: () => { beep(440, 0.5, 'sine', 0.05, 880); later(200, () => beep(660, 0.6, 'sine', 0.04, 1320)); },
-  hiss: () => beep(2400, 0.22, 'sawtooth', 0.02, 1500),
+  hiss: () => clip('hiss', near(0.08)) || beep(2400, 0.22, 'sawtooth', 0.02, 1500),
   vacuum: () => { beep(110, 0.9, 'sawtooth', 0.05, 190); beep(330, 0.9, 'triangle', 0.03, 420); },
   tv: () => beep(900, 0.08, 'square', 0.03, 300),
   // 主人睡著後，黑暗中偶爾傳來的聲音：木頭嘎吱、遠處的低鳴、滴水
@@ -108,20 +135,22 @@ export const SFX = {
   growl: () => { beep(150, 0.9, 'sawtooth', 0.03, 230); },
   // 惡靈現形：低沉的轟鳴，加上往上竄的尖叫
   dread: () => { beep(58, 1.8, 'sawtooth', 0.11, 34); beep(233, 1.1, 'sawtooth', 0.035, 247); beep(311, 1.1, 'square', 0.02, 294); later(120, () => beep(500, 0.9, 'sawtooth', 0.045, 1750)); later(560, () => beep(1700, 0.8, 'sawtooth', 0.03, 260)); },
-  shriek: () => { beep(1500, 0.9, 'sawtooth', 0.045, 160); later(60, () => beep(980, 0.9, 'square', 0.02, 90)); },
+  shriek: (who = 'screech') => { if (clip(who, near())) return; beep(1500, 0.9, 'sawtooth', 0.045, 160); later(60, () => beep(980, 0.9, 'square', 0.02, 90)); },
   // 大師兄的雷法：蓄力時越來越尖的嗡鳴、打下來的炸裂聲
   charge: () => { beep(120, 1.2, 'sawtooth', 0.045, 760); beep(240, 1.2, 'triangle', 0.05, 1500); },
   bolt: () => { noise(0.5, 5200, 0.34, 500); beep(1400, 0.22, 'square', 0.06, 90); later(70, () => { noise(1.5, 700, 0.24, 70); beep(60, 0.9, 'sawtooth', 0.1, 28); }); },
   smash: () => { beep(95, 0.24, 'square', 0.1, 36); beep(480, 0.09, 'sawtooth', 0.06, 90); },
-  creak: () => { beep(190, 0.5, 'sawtooth', 0.016, 128); later(420, () => beep(150, 0.7, 'sawtooth', 0.014, 230)); },
+  creak: () => { if (clip('creak', near(0.12))) return; beep(190, 0.5, 'sawtooth', 0.016, 128); later(420, () => beep(150, 0.7, 'sawtooth', 0.014, 230)); },
   moan: () => { beep(82, 2.6, 'sine', 0.05, 61); later(300, () => beep(123, 2.2, 'triangle', 0.018, 98)); },
   drip: () => { beep(1480, 0.07, 'sine', 0.035, 760); later(900, () => beep(1320, 0.07, 'sine', 0.025, 700)); },
   // 主線、強敵、颱風夜
-  knock: (n = 3) => { for (let i = 0; i < n; i++) later(i * 420, () => { beep(150, 0.1, 'square', 0.11, 78); beep(92, 0.13, 'triangle', 0.12, 58); }); },
+  knock: (n = 3) => { for (let i = 0; i < n; i++) later(i * 420, () => { if (clip('knock', near(0.03))) return; beep(150, 0.1, 'square', 0.11, 78); beep(92, 0.13, 'triangle', 0.12, 58); }); },
   thunder: () => { noise(2.6, 900, 0.32, 70); later(90, () => beep(46, 1.9, 'sawtooth', 0.1, 26)); },
-  roar: () => { beep(120, 0.9, 'sawtooth', 0.12, 52); beep(170, 0.8, 'square', 0.05, 70); noise(0.8, 700, 0.12, 260); },
+  // fury：阿蘭生氣，她是姊姊，不用怪物的吼聲
+  roar: () => clip('roar', near()) || SFX.fury(),
+  fury: () => { beep(120, 0.9, 'sawtooth', 0.12, 52); beep(170, 0.8, 'square', 0.05, 70); noise(0.8, 700, 0.12, 260); },
   giggle: () => [980, 1240, 1050, 1390].forEach((f, i) => later(i * 90, () => beep(f, 0.08, 'triangle', 0.05, f * 1.2))),
-  clang: () => { beep(620, 0.5, 'square', 0.05, 580); beep(933, 0.6, 'triangle', 0.06, 900); },
+  clang: () => { if (clip('gong')) return; beep(620, 0.5, 'square', 0.05, 580); beep(933, 0.6, 'triangle', 0.06, 900); },
   power: () => { beep(130, 0.7, 'sawtooth', 0.06, 32); later(120, () => beep(90, 0.4, 'square', 0.04, 30)); },
   chapter: () => { beep(110, 2.4, 'sine', 0.09, 104); [392, 466, 440, 349].forEach((f, i) => later(300 + i * 380, () => beep(f, 1.1, 'sine', 0.05))); },
   flush: () => { beep(900, 0.9, 'sawtooth', 0.03, 180); later(250, () => beep(300, 1.1, 'triangle', 0.035, 90)); },

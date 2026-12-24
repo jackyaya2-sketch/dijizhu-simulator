@@ -59,7 +59,7 @@ function hit(x, dmg, src) {
   resetTasks(x);
   reveal(x, '水鬼被激怒了！', 'bad', '他要去附在主人身上　拳頭沒用，拿聖物丟他');
   judged(x, false);
-  say(x, '我恨！！！'); SFX.shriek();
+  say(x, '我恨！！！'); SFX.shriek('scream');
   addQuest(x, HUNT); markHoly(true);
 }
 
@@ -112,7 +112,7 @@ function letGo(x) {
 function exorcise(x) {
   const was = x.inside, p = x.mesh.position;
   sparks.burst(p.x, 1.1, p.z, { n: 70, r: 2.2, up: 1, color: 0xffd76a, size: 0.2, dur: 1.1 });
-  SFX.holy(); SFX.shriek();
+  SFX.holy(); SFX.shriek('scream');
   finishQuest(x); letGo(x); x.turned = true; markHoly(false);
   addMerit(6); addIncense(3);
   if (was) reveal(x, '聖物把水鬼逼出來了！', 'good', T`主人恢復正常　鬧鬼 ${addHaunt(-12)}　功德 +6　香火 +3`);

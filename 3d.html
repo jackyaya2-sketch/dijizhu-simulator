@@ -12,12 +12,12 @@
   <meta property="og:url" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/" />
   <meta property="og:title" content="我愛雞腿｜地基主模擬器" />
   <meta property="og:description" content="你家進門的，是人還是鬼？扮演沒人看得見的地基主，守住這個家。免費，手機打開就能玩。I Love Drumsticks: House Guardian Simulator" />
-  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=865a94dd" />
+  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=e81ebcaf" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="720" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=865a94dd" media="(orientation: landscape)" />
-  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=865a94dd" media="(orientation: portrait)" />
+  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=e81ebcaf" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=e81ebcaf" media="(orientation: portrait)" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     #modal-body, #modal-body * { touch-action: pan-y; }
@@ -415,7 +415,7 @@
     #offer-num, #offer-msg, #offer-name { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
     /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
     #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
-    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=865a94dd) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
+    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=e81ebcaf) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
     #modal.start::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16,9,5,0.86), rgba(16,9,5,0.62) 30%, rgba(16,9,5,0) 62%), linear-gradient(0deg, rgba(16,9,5,0.5), transparent 34%); }
     @keyframes drift { to { transform: scale(1.05) translate(-0.9%, -0.7%); } }
     #modal.start #modal-body {
@@ -431,7 +431,7 @@
     #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
     #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
     @media (orientation: portrait) {
-      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=865a94dd); background-position: 42% 50%; }
+      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=e81ebcaf); background-position: 42% 50%; }
       #modal.start::after { background: linear-gradient(0deg, rgba(16,9,5,0.92), rgba(16,9,5,0.5) 13%, transparent 26%), radial-gradient(ellipse 90% 15% at 50% 27%, rgba(16,9,5,0.72), transparent); }
       #modal.start #modal-body { width: 100%; height: 100%; margin: 0; text-align: center; }
       .s-title { position: absolute; left: 0; right: 0; top: 20%; font-size: min(18vw, 110px); }
@@ -655,50 +655,50 @@
 
   <script type="importmap">
   { "imports": {
-    "./js/acts.js": "./js/acts.js?v=865a94dd",
-    "./js/art.js": "./js/art.js?v=865a94dd",
-    "./js/bolt.js": "./js/bolt.js?v=865a94dd",
-    "./js/build.js": "./js/build.js?v=865a94dd",
-    "./js/cast.js": "./js/cast.js?v=865a94dd",
-    "./js/core.js": "./js/core.js?v=865a94dd",
-    "./js/decor.js": "./js/decor.js?v=865a94dd",
-    "./js/donate.js": "./js/donate.js?v=865a94dd",
-    "./js/drowned.js": "./js/drowned.js?v=865a94dd",
-    "./js/en.js": "./js/en.js?v=865a94dd",
-    "./js/enstory.js": "./js/enstory.js?v=865a94dd",
-    "./js/figures.js": "./js/figures.js?v=865a94dd",
-    "./js/foes.js": "./js/foes.js?v=865a94dd",
-    "./js/forms.js": "./js/forms.js?v=865a94dd",
-    "./js/fx.js": "./js/fx.js?v=865a94dd",
-    "./js/gaze.js": "./js/gaze.js?v=865a94dd",
-    "./js/guardian.js": "./js/guardian.js?v=865a94dd",
-    "./js/guide.js": "./js/guide.js?v=865a94dd",
-    "./js/holy.js": "./js/holy.js?v=865a94dd",
-    "./js/i18n.js": "./js/i18n.js?v=865a94dd",
-    "./js/kit.js": "./js/kit.js?v=865a94dd",
-    "./js/lore.js": "./js/lore.js?v=865a94dd",
-    "./js/models.js": "./js/models.js?v=865a94dd",
-    "./js/music.js": "./js/music.js?v=865a94dd",
-    "./js/nav.js": "./js/nav.js?v=865a94dd",
-    "./js/nozoom.js": "./js/nozoom.js?v=865a94dd",
-    "./js/people.js": "./js/people.js?v=865a94dd",
-    "./js/player.js": "./js/player.js?v=865a94dd",
-    "./js/powers.js": "./js/powers.js?v=865a94dd",
-    "./js/save.js": "./js/save.js?v=865a94dd",
-    "./js/shade.js": "./js/shade.js?v=865a94dd",
-    "./js/share.js": "./js/share.js?v=865a94dd",
-    "./js/slides.js": "./js/slides.js?v=865a94dd",
-    "./js/stage.js": "./js/stage.js?v=865a94dd",
-    "./js/storm.js": "./js/storm.js?v=865a94dd",
-    "./js/story.js": "./js/story.js?v=865a94dd",
-    "./js/tales.js": "./js/tales.js?v=865a94dd",
-    "./js/taoist.js": "./js/taoist.js?v=865a94dd",
-    "./js/tvstyles.js": "./js/tvstyles.js?v=865a94dd",
-    "./js/ui.js": "./js/ui.js?v=865a94dd",
-    "./js/visitors.js": "./js/visitors.js?v=865a94dd",
-    "./js/world.js": "./js/world.js?v=865a94dd"
+    "./js/acts.js": "./js/acts.js?v=e81ebcaf",
+    "./js/art.js": "./js/art.js?v=e81ebcaf",
+    "./js/bolt.js": "./js/bolt.js?v=e81ebcaf",
+    "./js/build.js": "./js/build.js?v=e81ebcaf",
+    "./js/cast.js": "./js/cast.js?v=e81ebcaf",
+    "./js/core.js": "./js/core.js?v=e81ebcaf",
+    "./js/decor.js": "./js/decor.js?v=e81ebcaf",
+    "./js/donate.js": "./js/donate.js?v=e81ebcaf",
+    "./js/drowned.js": "./js/drowned.js?v=e81ebcaf",
+    "./js/en.js": "./js/en.js?v=e81ebcaf",
+    "./js/enstory.js": "./js/enstory.js?v=e81ebcaf",
+    "./js/figures.js": "./js/figures.js?v=e81ebcaf",
+    "./js/foes.js": "./js/foes.js?v=e81ebcaf",
+    "./js/forms.js": "./js/forms.js?v=e81ebcaf",
+    "./js/fx.js": "./js/fx.js?v=e81ebcaf",
+    "./js/gaze.js": "./js/gaze.js?v=e81ebcaf",
+    "./js/guardian.js": "./js/guardian.js?v=e81ebcaf",
+    "./js/guide.js": "./js/guide.js?v=e81ebcaf",
+    "./js/holy.js": "./js/holy.js?v=e81ebcaf",
+    "./js/i18n.js": "./js/i18n.js?v=e81ebcaf",
+    "./js/kit.js": "./js/kit.js?v=e81ebcaf",
+    "./js/lore.js": "./js/lore.js?v=e81ebcaf",
+    "./js/models.js": "./js/models.js?v=e81ebcaf",
+    "./js/music.js": "./js/music.js?v=e81ebcaf",
+    "./js/nav.js": "./js/nav.js?v=e81ebcaf",
+    "./js/nozoom.js": "./js/nozoom.js?v=e81ebcaf",
+    "./js/people.js": "./js/people.js?v=e81ebcaf",
+    "./js/player.js": "./js/player.js?v=e81ebcaf",
+    "./js/powers.js": "./js/powers.js?v=e81ebcaf",
+    "./js/save.js": "./js/save.js?v=e81ebcaf",
+    "./js/shade.js": "./js/shade.js?v=e81ebcaf",
+    "./js/share.js": "./js/share.js?v=e81ebcaf",
+    "./js/slides.js": "./js/slides.js?v=e81ebcaf",
+    "./js/stage.js": "./js/stage.js?v=e81ebcaf",
+    "./js/storm.js": "./js/storm.js?v=e81ebcaf",
+    "./js/story.js": "./js/story.js?v=e81ebcaf",
+    "./js/tales.js": "./js/tales.js?v=e81ebcaf",
+    "./js/taoist.js": "./js/taoist.js?v=e81ebcaf",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=e81ebcaf",
+    "./js/ui.js": "./js/ui.js?v=e81ebcaf",
+    "./js/visitors.js": "./js/visitors.js?v=e81ebcaf",
+    "./js/world.js": "./js/world.js?v=e81ebcaf"
   } }
   </script>
-  <script type="module" src="./js/main.js?v=865a94dd"></script>
+  <script type="module" src="./js/main.js?v=e81ebcaf"></script>
 </body>
 </html>
