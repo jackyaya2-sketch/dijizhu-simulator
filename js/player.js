@@ -743,7 +743,7 @@ export function updatePlayer(dt, t) {
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;
-    const speed = state.weakTimer > 0 ? 1.04 : state.phasing ? 5.6 : (fast ? 6.2 * (1 + 0.2 * power('step')) : 3.7) * (1 - 0.5 * state.chill);
+    const speed = state.weakTimer > 0 ? 1.35 : state.phasing ? 5.6 : (fast ? 6.2 * (1 + 0.2 * power('step')) : 3.7) * (1 - 0.5 * state.chill);
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     const vx = (sin * ny + cos * nx) * speed * dt;
     const vz = (cos * ny - sin * nx) * speed * dt;
@@ -855,7 +855,7 @@ export function updatePlayer(dt, t) {
     avatar.body.rotation.set(-Math.PI / 2 * fall, 0, 0); avatar.head.rotation.set(0.12 * fall, 0, Math.sin(t * 2.2) * 0.12);
     R.set(-0.25, 0, -1.25 * fall); L.set(-0.25, 0, 1.25 * fall); avatar.footL.rotation.set(0, 0, 0.3 * fall); avatar.footR.rotation.set(0, 0, -0.3 * fall);
   } else if (crawlK > 0.01) {
-    const c = Math.sin(t * 3.4) * (walk ? 1 : 0.06), k = crawlK;
+    const c = Math.sin(t * 4.4) * (walk ? 1 : 0.06), k = crawlK;
     avatar.group.position.y = 0.1 * k + Math.abs(c) * 0.012;
     avatar.body.rotation.set(1.36 * k, 0, c * 0.1 * k); avatar.head.rotation.set(-0.95 * k + (walk ? 0 : 0.28), c * 0.12, 0);
     R.set(-2.75 * k + c * 0.42, 0, -0.32 * k); L.set(-2.75 * k - c * 0.42, 0, 0.32 * k);
