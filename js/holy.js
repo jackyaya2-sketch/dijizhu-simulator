@@ -43,6 +43,8 @@ export const HOLY = [
   make(amulet(), '🔖 平安符', -9.68, 0.9, 9.5, 0.02, { y: -HP }),
   make(salt(), '🧂 鹽米', -3.1, 0.78, 9.42, 0.01),
 ];
+// 聖物現在在哪裡：可能正躺在被舉起來的桌子上，所以要問它在整個世界裡的位置
+export const holyAt = p => p.mesh.getWorldPosition(new THREE.Vector3());
 // 水鬼纏上主人時：五件都浮出名牌，隔著牆也看得到
 const tags = [];
 let on = false;
@@ -55,9 +57,9 @@ onLang(() => tags.forEach((s, i) => setLabel(s, HOLY[i].label, '#fde047')));
 export function tickHoly() {
   if (!on) return;
   tags.forEach((s, i) => {
-    const p = HOLY[i], q = p.mesh.position, d = dist2(q.x, q.z, player.x, player.z), k = Math.min(2.6, Math.max(0.42, d * 0.085));
+    const p = HOLY[i], q = holyAt(p), d = dist2(q.x, q.z, player.x, player.z), k = Math.min(2.6, Math.max(0.42, d * 0.085));
     s.visible = p.state !== 'held'; s.position.set(q.x, q.y + 0.3 + k * 0.16, q.z); s.scale.set(1.5 * k, 0.34 * k, 1);
   });
 }
 // 離你最近、沒拿在手上的那一件
-export const nearestHoly = () => HOLY.filter(p => p.state !== 'held').sort((a, b) => dist2(a.mesh.position.x, a.mesh.position.z, player.x, player.z) - dist2(b.mesh.position.x, b.mesh.position.z, player.x, player.z))[0];
+export const nearestHoly = () => HOLY.filter(p => p.state !== 'held').map(p => ({ p, q: holyAt(p) })).sort((a, b) => dist2(a.q.x, a.q.z, player.x, player.z) - dist2(b.q.x, b.q.z, player.x, player.z))[0]?.p;

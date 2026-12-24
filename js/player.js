@@ -1,6 +1,7 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
 import { askShare, sharePC } from './share.js';
 import { THREE, state, player, SFX, clamp, dist2, blobShadow, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power, guardMax, punchesFor, EVIL_HIT } from './core.js';
+import { takeUp, putHome, pieceReach, pieceHits, nearPiece } from './lift.js';
 import {
   scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
   removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, scatterBurst, ROOMS, cleanDirt, rocker, fishTank, sparks,
@@ -125,7 +126,7 @@ const btnPrimary = $('btn-primary'), btnSecond = $('btn-second'), btnInfuse = $(
 const isVac = p => !!p && p.tag === 'vacuum';
 function setHeld(p) {
   held = p;
-  if (p) { p.state = 'held'; p.infused = false; }
+  if (p) { takeUp(p); p.state = 'held'; p.infused = false; }
   // 活人看不見地基主，只會看到這樣東西浮在空中
   state.heldName = p ? p.label.replace(/^\S+\s/, '') : null;
   state.heldCry = isVac(p) ? '吸塵器怎麼自己在動！' : null;
@@ -136,11 +137,7 @@ function setHeld(p) {
   btnInfuse.classList.remove('on');
   show($('i-tx'), '灌注 20');
 }
-function sendHome(p) {
-  p.state = 'home';
-  p.mesh.position.copy(p.homePos);
-  p.mesh.rotation.copy(p.homeRot);
-}
+const sendHome = putHome;
 function dropHeld(silent) {
   if (!held) return;
   const p = held;
@@ -173,6 +170,7 @@ function throwHeld(aim = null) {
     p.vel.y += 2.6;
   }
   p.spin.set((Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9, (Math.random() - 0.5) * 9);
+  if (p.big) p.spin.multiplyScalar(0.3);   // 大件的轉得慢
   if (!thrown.includes(p)) thrown.push(p);
   SFX.throw();
 }
@@ -214,6 +212,7 @@ function updateThrown(dt) {
           resolveLanding(p);
         } else {
           p.state = 'landed'; p.landTimer = 15;
+          if (p.piece) p.mesh.rotation.x = p.mesh.rotation.z = 0;   // 椅子、桌子落地後站好
           resolveLanding(p);
         }
       }
@@ -263,6 +262,7 @@ const tmp = new THREE.Vector3();
 // 這個東西現在能不能互動：能的話回傳距離，否則 -1（-2＝只是太遠）
 function reach(e, extra = 0) {
   if (e.kind === 'prop' && (e.prop === held || e.prop.state === 'flying')) return -1;
+  if (e.prop?.piece) return held ? -1 : pieceReach(e.prop, extra);
   if (e.kind === 'visitor' && (!stillHere(e.visitor) || e.visitor.inside)) return -1;   // 附在主人身上的，只碰得到主人
   if (e.kind === 'owner' && !owner.visible) return -1;
   // 手上有東西時只鎖定訪客，拿吸塵器時只鎖定髒亂；道士要來或在場時，藏身處照樣能躲
@@ -283,16 +283,22 @@ function tapPick(cx, cy) {
   const r = wrapEl.getBoundingClientRect();   // 頁面被放大時整個遊戲會反向縮小，所以用實際位置換算
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
-  for (const hit of ray.intersectObjects(objs, true)) {
-    let o = hit.object, e = null;
-    while (o && !(e = interactables.find(x => x.obj === o))) o = o.parent;
+  const hits = ray.intersectObjects(objs, true), isWho = h => { for (let o = h.object; o; o = o.parent) if (interactables.some(e => e.obj === o && ['visitor', 'owner', 'cat'].includes(e.kind) && reach(e, 1) >= 0)) return true; return false; };
+  // 沒用途的擺設：擋在人前面也不搶，其他就看誰比較前面
+  let soft = null;
+  if (!held && !state.lockIn && !hits.some(isWho)) { const h = pieceHits(ray); hits.push(...h.out); soft = h.soft; }
+  const grab = () => { if (soft && !sprintBlock()) { target = soft; primary(); } return !!soft; };
+  hits.sort((a, b) => a.distance - b.distance);
+  for (const hit of hits) {
+    let o = hit.object, e = hit.entry || null;
+    while (!e && o && !(e = interactables.find(x => x.obj === o))) o = o.parent;
     if (!e) continue;
     const d = reach(e, 1);   // 用點的可以比對準再遠一公尺
     if (d === -1 || (d === -2 && e.kind === 'seat')) continue;   // 椅子太遠就當沒點到，免得擋住後面的東西
     // 手上有東西時點人＝丟向他，離遠一點也丟得到；他要的東西還是得走近遞給他
     const toss = held && (e.kind === 'owner' || (e.kind === 'visitor' && !wantsItem(e.visitor, held)));
     if (toss && !losClear(player.x, player.z, tmp.x, tmp.z)) continue;   // 隔著牆丟不到
-    if (toss ? dist2(tmp.x, tmp.z, player.x, player.z) > THROW_FAR : d === -2) { toast('太遠了，走近一點'); return; }
+    if (toss ? dist2(tmp.x, tmp.z, player.x, player.z) > THROW_FAR : d === -2) { if (!grab()) toast('太遠了，走近一點'); return; }
     if (sprintBlock()) return;
     if (toss) { throwHeld(e.visitor || owner.poss); return; }
     if (held && e.kind === 'hide') { toggleHide(e); return; }
@@ -300,6 +306,7 @@ function tapPick(cx, cy) {
     primary();
     return;
   }
+  grab();
 }
 // 躲進藏身處：不能動，道士看不到；他正看著你的時候躲不了
 function toggleHide(e) {
@@ -322,6 +329,8 @@ function sprintBlock() {
   return true;
 }
 
+const MUST = new Set(['visitor', 'owner', 'cat', 'dirt', 'altar', 'stove', 'memento', 'spot']);
+const urgent = e => MUST.has(e.kind) || (e.kind === 'hide' && (state.tao.active || state.tao.pending)) || (e.kind === 'shrine' && state.shrineLeft > 0);
 function findTarget() {
   if (state.downT > 0) return null;
   if (state.hiding) return state.hiding;
@@ -341,7 +350,9 @@ function findTarget() {
       - (e.kind === 'shrine' && state.shrineLeft > 0 ? 0.6 : 0);   // 還沒請安時，神明桌比前面的蒲團優先
     if (score < bestScore) { bestScore = score; best = e; }
   }
-  return best;
+  // 沒用途的擺設：人、貓、髒亂、供桌這些要緊的事都不在旁邊時才輪到
+  if (held || state.weakTimer > 0 || state.lockIn || (best && urgent(best))) return best;
+  return nearPiece(fx, fz, bestScore) || best;
 }
 
 // 爬行中還做得到的事
@@ -829,8 +840,9 @@ export function updatePlayer(dt, t) {
   avatar.halo.visible = !st && !weak && !alive; avatar.item.visible = !st && !held && !weak && !alive;
   // 右手拿碗或雞腿，舉在身體旁邊，從背後也看得到；左手出拳
   const R = avatar.armR.rotation, L = avatar.armL.rotation, cheer = rankT > 0 && rankT < 1.7 ? Math.min(1, (1.7 - rankT) * 4, rankT * 4) : 0;
-  R.set(held ? -1.3 : st ? -0.9 : -0.8 + slump * 0.35 + swing * 0.25 - bow * 0.3, 0, held || st ? 0.12 : -0.95 + slump * 0.45); R.x -= cheer * 1.5;
-  L.set(held ? -1.3 : st ? -0.9 : giggle ? -1.5 : -swing, 0, held || st ? -0.12 : giggle ? -0.5 : 0.16 - slump * 0.1); L.z += cheer * 2.3;
+  const reachUp = held?.big ? -2.9 : -1.3;   // 大件舉過頭頂
+  R.set(held ? reachUp : st ? -0.9 : -0.8 + slump * 0.35 + swing * 0.25 - bow * 0.3, 0, held || st ? 0.12 : -0.95 + slump * 0.45); R.x -= cheer * 1.5;
+  L.set(held ? reachUp : st ? -0.9 : giggle ? -1.5 : -swing, 0, held || st ? -0.12 : giggle ? -0.5 : 0.16 - slump * 0.1); L.z += cheer * 2.3;
   // 揮拳：先往後扭身蓄力，再整個人往前撲出去，手臂變大
   const pt = state.punchAnimT > 0 ? 1 - state.punchAnimT : 1, ramp = (a, b) => { const k = clamp((pt - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
   const wind = pt < 1 ? ramp(0, 0.12) * (1 - ramp(0.12, 0.24)) : 0, jab = pt < 1 ? ramp(0.13, 0.25) * (1 - ramp(0.55, 1)) : 0;
@@ -863,7 +875,7 @@ export function updatePlayer(dt, t) {
   } else { avatar.footL.rotation.z = avatar.footR.rotation.z = avatar.head.rotation.y = 0; }
 
   if (held) {
-    const off = new THREE.Vector3(0.3, 0.62 + Math.sin(t * 4.5) * 0.03, -0.55).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+    const off = (held.big ? new THREE.Vector3(0, 1.28 + Math.sin(t * 4.5) * 0.03, -0.1) : new THREE.Vector3(0.3, 0.62 + Math.sin(t * 4.5) * 0.03, -0.55)).applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
     held.mesh.position.set(player.x + off.x, off.y, player.z + off.z);
     if (isVac(held)) {   // 吸塵器貼著地面推，吸頭朝前
       held.mesh.position.y = 0;

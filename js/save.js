@@ -4,7 +4,7 @@ import { state, player, hooks, clamp, RANKS, DEMOTE } from './core.js';
 import { setDayNight } from './world.js';
 import { FESTS, wearProfile, restoreCharm } from './lore.js';
 
-const KEY = 'dijizhu-save-v1', DAWN = 'dijizhu-dawn-v1';
+const KEY = 'dijizhu-save-v1', DAWN = 'dijizhu-dawn-v1', PREV = 'dijizhu-prev-v1';   // PREV：輸入進度代碼前，原本的那一份
 const TOP = ['mana', 'maxMana', 'incense', 'haunt', 'merit', 'rank', 'topRank', 'dayIdx', 'minutes', 'dayCount', 'worshipReady', 'catLeft', 'readLeft', 'streak',
   'companyLeft', 'shrineLeft', 'wardLeft', 'spawnCount', 'codex', 'daily', 'powers', 'powerNo', 'powerBonus', 'doll', 'foes', 'foeDay', 'typhoon', 'lastStorm',
   'inviteUsed', 'inviteDay', 'pcAskDay'];
@@ -35,6 +35,20 @@ export const startSaving = () => { on = true; };
 export function clearSave() { del(KEY); del(DAWN); }
 const ok = s => s && s.v === 1 && s.top && s.lore && s.story && s.tales && Number.isFinite(s.top.dayCount) && Number.isFinite(s.top.minutes) ? s : null;
 export const savedDay = (dawn = false) => ok(get(dawn ? DAWN : KEY))?.top.dayCount || 0;
+// 進度代碼（carry.js）用的：最新的一份、換成代碼裡的那份、換回原本的
+export const readable = s => !!ok(s) && Number.isInteger(s.top.rank) && !!RANKS[s.top.rank] && s.top.dayCount >= 1;
+export function latest() { saveNow(); const s = get(KEY); return ok(s) ? JSON.stringify(s) : pack(); }
+export const prevDay = () => ok(get(PREV))?.top.dayCount || 0;
+export function swapIn(s) {
+  const now = JSON.stringify(s), old = get(KEY);
+  on = false;   // 接下來會重新整理，別讓離開畫面時的存檔又蓋回去
+  if (ok(old)) put(PREV, JSON.stringify(old));
+  put(KEY, now); put(DAWN, now);
+  return ok(get(KEY))?.at === s.at;
+}
+export function swapBack() { const s = get(PREV); if (ok(s)) { on = false; put(KEY, JSON.stringify(s)); put(DAWN, JSON.stringify(s)); del(PREV); } }
+// 存檔讀到一半壞掉：有原本的那份就換回去，沒有才清掉
+export function rescue() { if (prevDay()) swapBack(); else clearSave(); }
 export function backToDawn() { const s = get(DAWN); if (ok(s)) put(KEY, JSON.stringify(s)); }
 
 export function loadSave() {

@@ -17,7 +17,8 @@ import { stormTick, stormDawn } from './storm.js';
 import { prepare } from './figures.js';
 import { elder, storyTick, storyDawn, startStory } from './story.js';
 import { talesTick, talesDawn } from './tales.js';
-import { saveNow, saveTick, startSaving, loadSave, savedDay, backToDawn, clearSave } from './save.js';
+import { saveNow, saveTick, startSaving, loadSave, savedDay, backToDawn, clearSave, rescue } from './save.js';
+import './carry.js';
 import { T } from './i18n.js';
 import { musicTick } from './music.js';
 
@@ -158,7 +159,7 @@ back.day = () => savedDay(true); back.fn = backToDawn; back.clear = clearSave;
 showStart(() => {
   if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) toast('📱 手機橫著拿，比較好操作');
   let again = false;
-  try { again = loadSave(); } catch (e) { console.warn('進度讀不回來，重新開始：', e); clearSave(); location.reload(); return; }
+  try { again = loadSave(); } catch (e) { console.warn('進度讀不回來，重新開始：', e); rescue(); location.reload(); return; }
   startStory(); startSaving();
   if (again) { banner(T`第 ${state.dayCount} 天`, 'holy', '歡迎回來，接著守這個家'); return; }
   elder([

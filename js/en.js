@@ -2,7 +2,9 @@
 // 要改英文用字，只改右邊；{0}、{1} 是遊戲中會變的數字或名字，要保留。
 // 改了中文原句，這裡左邊也要改成一模一樣，不然英文版會顯示中文。
 import STORY from './enstory.js';
+import { ITEMS_EN } from './names.js';
 export default {
+  ...ITEMS_EN,
   ...STORY,
   // 畫面上固定的字（EN 是切換按鈕：中文版顯示 EN，英文版顯示 中文）
   '餐廳廚房': 'Kitchen',
@@ -268,6 +270,30 @@ export default {
   '{0}　功德 {1}': '{0} · Merit {1}',
   '見過的訪客': "Visitors you've met",
   '尚未識破': 'Not identified yet',
+  '進度': 'Progress',
+  '進度代碼': 'Progress code',
+  '📤 進度代碼': '📤 Progress code',
+  '📥 輸入進度代碼': '📥 Enter a progress code',
+  '📤 複製代碼': '📤 Copy code',
+  '📥 輸入代碼': '📥 Enter code',
+  '📋 複製代碼': '📋 Copy the code',
+  '關閉': 'Close',
+  '讀取代碼': 'Read the code',
+  '遊戲會自動存在這支手機的這個瀏覽器裡。要換手機或換瀏覽器，用進度代碼帶過去。': 'The game saves by itself in this browser on this phone. To move to another phone or browser, take your progress along with a code.',
+  '這是第 {0} 天的進度。複製後傳給自己，在另一支手機的標題畫面按「進度代碼」貼上，就能接著玩。': 'This is your progress on Day {0}. Copy it, send it to yourself, then tap "Enter code" on the title screen of the other phone and paste it there.',
+  '代碼只記得現在的進度。之後又玩了，要重新複製一次。': 'The code only holds your progress right now. If you play on, copy a new one.',
+  '✅ 複製好了，去貼給自己吧': '✅ Copied. Now paste it somewhere safe',
+  '這個瀏覽器不讓我複製。請長按上面的代碼，選「全選」再「拷貝」。': 'This browser will not let the game copy. Press and hold the code above, choose Select All, then Copy.',
+  '把另一支手機複製的代碼整串貼在這裡。': 'Paste the whole code from your other phone here.',
+  '這不是進度代碼，請整串複製再貼一次。': 'This is not a progress code. Copy the whole code and paste it again.',
+  '代碼不完整，可能漏貼了一段。請整串複製再貼一次。': 'Part of the code is missing. Copy the whole code and paste it again.',
+  '這支手機的瀏覽器太舊，讀不了這個代碼。請更新瀏覽器再試。': 'This browser is too old to read the code. Please update it and try again.',
+  '這個瀏覽器不讓遊戲存檔，沒辦法接著玩。請關掉無痕模式再試。': 'This browser will not let the game save, so it cannot continue. Turn off private browsing and try again.',
+  '代碼是第 {0} 天的進度，會換掉這裡第 {1} 天的進度。': 'The code is from Day {0}. It will replace your Day {1} progress here.',
+  '代碼是第 {0} 天的進度。': 'The code is from Day {0}.',
+  '換成這份進度，開始玩': 'Use this progress and play',
+  '↩️ 換回輸入代碼前，第 {0} 天的進度': '↩️ Go back to the Day {0} progress from before the code',
+  '再按一次就換回去，現在的進度會被換掉': 'Tap again to go back. Your current progress will be replaced',
   '聲音': 'Sound',
   '🎵 音樂：開': '🎵 Music: on',
   '🎵 音樂：關': '🎵 Music: off',

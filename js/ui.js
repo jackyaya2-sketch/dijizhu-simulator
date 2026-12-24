@@ -265,6 +265,7 @@ export function choose(title, note, options, cls = '') {   // cls='cards'：三�
 
 const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗', ancestor: '靈・祖先', reaper: '靈・官差', imp: '靈・惡靈',
   water: '靈・惡靈', hungry: '靈・餓鬼', peer: '靈・同行', fake: '靈・邪祟', foe: '靈・強敵', sister: '靈・故人', guest: '靈・客人' };
+export const carry = { html: () => '', wire() {}, enter() {} };   // 進度代碼，carry.js 填入
 export const codexParts = [];   // 老物件、能力…由各自的檔案放進來，每個回傳 { name, items, btn }
 const section = (name, items) => `<div class="m-sec">${tr(name)}</div><ul class="m-list">${items.map(x => `<li>${tr(x)}</li>`).join('')}</ul>`;
 // 手札分兩頁：手札（玩法、屋主、見過的訪客）和主線（任務、線索、說過的話）
@@ -307,9 +308,9 @@ export function openCodex() {
       `<div class="cx-t">${seen ? tr(d.tells) : '——'}</div></div>`;
   }
   html += `</div><div class="m-sec">${tr('聲音')}</div><div class="m-tabs">${SOUNDS.map(([k]) => `<button class="m-tab" data-snd="${k}"></button>`).join('')}</div>`;
-  html += `<button class="m-btn" data-close>${tr('闔上手札')}</button>`;
+  html += carry.html() + `<button class="m-btn" data-close>${tr('闔上手札')}</button>`;
   openModal(html);
-  wireTabs();
+  wireTabs(); carry.wire();
   for (const b of $('modal-body').querySelectorAll('[data-snd]')) {
     const k = b.dataset.snd, [, on, off] = SOUNDS.find(s => s[0] === k), draw = () => { show(b, audio[k] ? on : off); b.classList.toggle('on', audio[k]); };
     draw(); b.onclick = () => { setAudio({ [k]: !audio[k] }); draw(); updateHUD(); };
@@ -361,7 +362,7 @@ export function showStart(onPick, day = 0, wipe = null) {
     '<div class="s-title">我愛雞腿</div><div class="s-sub"><b>地基主模擬器</b><br>I Love Drumsticks: House Guardian Simulator</div><div class="s-pick">' +
     Object.entries(LANGS).map(([id, [name]]) =>
       `<button class="m-btn m-lang ${id === getLang() ? '' : 'alt'}" lang="${id}" data-lang="${id}">${name}<small>${go[id]}</small></button>`).join('') +
-    (day ? '<button class="s-new" id="s-new">重新開始　New game</button>' : '') + '</div>';
+    `<div class="s-more">${day ? '<button class="s-new" id="s-new">重新開始　New game</button>' : ''}<button class="s-new" id="s-code">進度代碼　Enter code</button></div></div>`;
   $('modal').className = 'show start';
   state.paused = true;
   $('modal-body').querySelectorAll('[data-lang]').forEach(b => {
@@ -372,6 +373,7 @@ export function showStart(onPick, day = 0, wipe = null) {
       onPick();
     };
   });
+  $('s-code').onclick = () => carry.enter(() => showStart(onPick, day, wipe));
   if (day) $('s-new').onclick = e => {   // 按兩次才清掉，免得誤觸
     if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = `再按一次，清掉第 ${day} 天的進度　Tap again to erase`; return; }
     wipe();

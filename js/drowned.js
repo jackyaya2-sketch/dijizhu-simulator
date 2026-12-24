@@ -7,7 +7,7 @@ import { POI, insideHouse, flickerRoom, sparks } from './world.js';
 import { IDENT, setFigureOpacity } from './people.js';
 import { owner, say, banish, stillHere, go, wait, act, q, resetTasks, reveal, judged, removeVisitor, SCRIPTS, addQuest, finishQuest, dropQuest, wetPrint, dreadAt } from './visitors.js';
 import { drownedForm } from './forms.js';
-import { HOLY, markHoly, tickHoly, nearestHoly } from './holy.js';
+import { HOLY, markHoly, tickHoly, nearestHoly, holyAt } from './holy.js';
 import { toast, banner } from './ui.js';
 import { T } from './i18n.js';
 
@@ -129,7 +129,7 @@ hooks.goal = () => {
   const x = state.visitors.find(v => v.type === 'water' && v.turned && stillHere(v));
   if (!x) return oldGoal();
   if (state.heldHoly) return { ic: '💧', x: x.mesh.position.x, y: 1.9, z: x.mesh.position.z };
-  const h = nearestHoly(); return h && { ic: h.label.split(' ')[0], x: h.mesh.position.x, y: h.mesh.position.y + 0.25, z: h.mesh.position.z };
+  const h = nearestHoly(), q = h && holyAt(h); return h && { ic: h.label.split(' ')[0], x: q.x, y: q.y + 0.25, z: q.z };
 };
 export function drownedTick(dt) {
   if (tipT > 0) tipT -= dt;

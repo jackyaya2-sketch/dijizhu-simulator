@@ -5,17 +5,19 @@ import { THREE, state, player, SFX, clamp, pick, disposeTree } from './core.js';
 import { T } from './i18n.js';
 import { buildGrid } from './nav.js';
 import { Kit, P, mt, dye, tone, rb, soft, lathe, cyl, ball, tube, sheet, PIC, SPECK, CLOTH, WOOD } from './kit.js';
-import * as F from './models.js';
-import * as B from './build.js';
-import * as D from './decor.js';
+import * as F0 from './models.js';
+import * as B0 from './build.js';
+import * as D0 from './decor.js';
+import { named, labelOf } from './names.js';
 import { G, makeEnv, material, live, liveDouble } from './shade.js';
 import {
-  initStage, place, hang, addWall, addFlat, buildStage, addFade, linkDoors, fadeOccluders, loadLight, zoneGroup, taken, pending,
+  initStage, piece, place, hang, addWall, addFlat, buildStage, addFade, linkDoors, fadeOccluders, loadLight, zoneGroup, taken, pending,
   floorMats, plaster, ceilMat, rugMat, liveArt, OPEN_ROOMS, OUT,
 } from './stage.js';
 import { SKY, makeSky, skyDome, paneMat, screenMat, shaftMat, glow, glowCtl, buildGlows, Puffs, Sparks } from './fx.js';
 import { RUG, SIGN, paint } from './art.js';
 export { fadeOccluders };
+const F = named(F0), B = named(B0), D = named(D0);
 // ====================================================================
 // 格局資料（單位：公尺；北 = -Z，大門在北側）
 // ====================================================================
@@ -462,7 +464,7 @@ const rugKits = {};
 function rug(x, z, w, d, i, { turn = false, tint = 0xffffff } = {}) {
   const c = floorCharts.find(q => inRect(x, z, q.rect)), k = rugKits[c.room] ||= addFlat(new B.LKit(), rugMat, roomClass(c.room), 'rug');
   const [u, v, uw, vh] = RUG[i], b = k.p.length / 3, m = mt(tint, 0.97, { d: PIC });
-  k.use(c).quad([x - w / 2, 0.012, z - d / 2], [1, 0, 0], UPV, w, d, [0, 1, 0], m);
+  piece(k, labelOf('*rug'), new THREE.Box3(new THREE.Vector3(x - w / 2, 0.01, z - d / 2), new THREE.Vector3(x + w / 2, 0.02, z + d / 2)), { rug: true }, () => k.use(c).quad([x - w / 2, 0.012, z - d / 2], [1, 0, 0], UPV, w, d, [0, 1, 0], m));
   for (let q = 0; q < 4; q++) { const s = q % 2, t = q > 1 ? 1 : 0; k.u[(b + q) * 2] = u + (turn ? t : s) * uw; k.u[(b + q) * 2 + 1] = v + (turn ? s : t) * vh; }
 }
 // 電燈開關：白色面板，亮著時橘點、關著時綠點
@@ -898,6 +900,7 @@ let incense;
 
 // ---------- 生活感：把空著的牆面和角落補滿 ----------
 const fans = [];
+export const movers = [];   // 自己會動的擺設，也拿得起來
 const vac = liveMesh(D.robotVac(), -3, 0, -0.75, 0);   // 掃地機器人，自己來回掃
 {
   const hangUp = (kit, x, z, ry = 0) => place(kit, x, z, ry, { y: H }), low = { tall: false };   // 從天花板垂下來的
@@ -906,9 +909,9 @@ const vac = liveMesh(D.robotVac(), -3, 0, -0.75, 0);   // 掃地機器人，自�
     const m = liveMesh(D.ceilingFan(), x, H, z, a);
     zoneGroup('open').add(m);
     addFade(m, new THREE.Box3(new THREE.Vector3(x - 0.72, H - 0.65, z - 0.72), new THREE.Vector3(x + 0.72, H - 0.4, z + 0.72)));
-    fans.push(m);
+    fans.push(m); movers.push({ mesh: m, label: labelOf('ceilingFan') });
   }
-  zoneGroup('open').add(vac);
+  zoneGroup('open').add(vac); movers.push({ mesh: vac, label: labelOf('robotVac') });
   // 客廳：開飲機、冷氣、立扇；玄關的紙箱；浴室門外的角落
   put(D.waterCooler(), -8.4, -8.68, SO, 0.42, 0.38);
   hang(D.splitAC(), -1.6, 2.9, -8.88, SO); hang(D.splitAC(0.9), 4.63, 2.85, 0.4, WE);
@@ -925,7 +928,7 @@ const vac = liveMesh(D.robotVac(), -3, 0, -0.75, 0);   // 掃地機器人，自�
   put(D.willowVase(), 12.88, -8.68, 0, 0.3, 0.3, low);
   // 浴室：長凳和毛巾、綠色植物、洗手台前的踏墊
   put(F.bench(1.2, 0.42, 0.36, P.honey), 6.9, 1.28, NO, 1.2, 0.36, low);
-  { const k = new Kit(); [0xf0ead8, 0x8fbfa4, 0xe9b8a2].forEach((c, i) => k.add(soft(0.3, 0.065, 0.22, 0.028, 3), mt(c, 0.95, { d: CLOTH }), 0, 0.034 + i * 0.062, 0, { ry: i * 0.07 })); on(k, 6.55, 0.42, 1.28); }
+  { const k = new Kit(); [0xf0ead8, 0x8fbfa4, 0xe9b8a2].forEach((c, i) => k.add(soft(0.3, 0.065, 0.22, 0.028, 3), mt(c, 0.95, { d: CLOTH }), 0, 0.034 + i * 0.062, 0, { ry: i * 0.07 })); k.tag = labelOf('*towels'); on(k, 6.55, 0.42, 1.28); }
   plant(B.snakePlant, 10.5, -2.9, 1.0, P.white); hangUp(D.hangingPlant(P.white), 12.8, 1.1); rug(5.98, 0.4, 0.7, 1.1, 1, { tint: 0x9fd0b6 });
   // 書房：台灣地圖、寫毛筆字的桌子、門邊的矮櫃
   hang(D.islandMap(), -20.63, 1.8, -2.45, EA);

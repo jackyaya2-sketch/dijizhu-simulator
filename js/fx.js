@@ -147,8 +147,15 @@ const glows = [];
 // room＝跟著哪間房的燈（-1 一直亮、-2 跟著電視、-3 只有晚上亮、-4 只有主人睡著才亮、-5 主人睡著就暗下來）；flat＝貼在牆上／地上的光斑，給法線方向
 export function glow(x, y, z, size, color, k = 0.5, { room = -1, normal = null, sy = 1, wave = 0 } = {}) { glows.push({ x, y, z, size, color: new THREE.Color(color), k, room, normal, sy, wave }); }
 export const glowCtl = { uTv: { value: 0 }, uNap: { value: 0 }, uShut: { value: 0 } };   // uNap＝主人睡得多熟（0~1）；uShut＝陽光束收掉多少
+// 燈被拿走時，那一團光暈先收起來
+let glowGeo = null;
+export function dimGlows(box, off) {
+  const a = glowGeo.attributes.aC;
+  glows.forEach((s, i) => { if (!s.normal && box.containsPoint(s)) a.array[i * 4 + 3] = off ? 0 : s.k; });
+  a.needsUpdate = true;
+}
 export function buildGlows() {
-  const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), n = glows.length;
+  const g = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), n = glows.length; glowGeo = g;
   g.index = q.index; g.setAttribute('position', q.attributes.position);
   const P = new Float32Array(n * 4), C = new Float32Array(n * 4), D = new Float32Array(n * 4), F = new Float32Array(n * 2);
   glows.forEach((s, i) => {

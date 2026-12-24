@@ -316,6 +316,7 @@ export class Kit {
   // 把另一組零件整個搬進來（轉 ry、放大 s）：同一區的家具合成一個網格，少很多繪製次數
   put(k, x = 0, y = 0, z = 0, ry = 0, s = 1, o = {}) {
     const base = this.p.length / 3, c = Math.cos(ry), n = Math.sin(ry), T = o.tint;
+    this.tag ||= k.tag;   // 名字跟著走（花瓶放進新的零件組還是叫花瓶）
     for (let i = 0; i < k.p.length; i += 3) {
       this.p.push((k.p[i] * c + k.p[i + 2] * n) * s + x, k.p[i + 1] * s + y, (k.p[i + 2] * c - k.p[i] * n) * s + z);
       this.n.push(k.n[i] * c + k.n[i + 2] * n, k.n[i + 1], k.n[i + 2] * c - k.n[i] * n);

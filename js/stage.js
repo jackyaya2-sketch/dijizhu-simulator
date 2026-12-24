@@ -46,6 +46,13 @@ const group = {};                            // 區域（客廳那一大片算�
 export const zoneGroup = cls => group[cls] || (scene.add(group[cls] = new THREE.Group()), group[cls]);
 
 // ---------- 擺放 ----------
+// 每一件擺設在合併後的大網格裡佔哪一段（lift.js 靠這個把單獨一件拿起來）
+export const pieces = [];
+export function piece(k, label, box, more, add) {
+  const v0 = k.p.length / 3, i0 = k.i.length;
+  add();
+  pieces.push({ k, label, box, v0, i0, v1: k.p.length / 3, i1: k.i.length, ...more });
+}
 const boxOf = (kit, x, y, z, ry) => {
   const c = Math.cos(ry), n = Math.sin(ry), b = new THREE.Box3();
   b.min.set(1e9, 1e9, 1e9); b.max.set(-1e9, -1e9, -1e9);
@@ -65,10 +72,11 @@ export function place(kit, x, z, ry = 0, { y = 0, tall, zoneKey, room, free = fa
   const b = boxOf(kit, x, y, z, ry), r = room ?? roomIdx(x, z), key = zoneKey || (r === OUT ? 'out' : 'r' + r);
   if (!free) taken.push(b);
   if (fade || (tall ?? (r !== OUT && b.max.y > 1.35 && b.min.y < 2.3))) {
-    const k = new Kit().put(kit, x, y, z, ry);
+    const k = new Kit();
+    piece(k, kit.tag, b, {}, () => k.put(kit, x, y, z, ry));
     fillRoom(k, r);
     talls.push({ k, box: b, cls: roomClass(r), fade });
-  } else { const k = zone(key); k.put(kit, x, y, z, ry); fillRoom(k, r); k.cls = roomClass(r); }
+  } else { const k = zone(key); piece(k, kit.tag, b, {}, () => k.put(kit, x, y, z, ry)); fillRoom(k, r); k.cls = roomClass(r); }
   return b;
 }
 // 掛在牆上：(x, y, z) 是牆面上的位置，ry 是朝哪一邊
@@ -76,8 +84,9 @@ export function hang(kit, x, y, z, ry = 0) {
   const nx = Math.sin(ry), nz = Math.cos(ry), px = x - nx * 0.12, pz = z - nz * 0.12;
   const s = segs.find(q => px > q.box.min.x - 0.02 && px < q.box.max.x + 0.02 && pz > q.box.min.z - 0.02 && pz < q.box.max.z + 0.02 && y > q.box.min.y && y < q.box.max.y + 0.1);
   if (!s) return place(kit, x, z, ry, { y, tall: false });
-  taken.push(boxOf(kit, x, y, z, ry));
-  s.decor.put(kit, x, y, z, ry);
+  const b = boxOf(kit, x, y, z, ry);
+  taken.push(b);
+  piece(s.decor, kit.tag, b, { wall: true }, () => s.decor.put(kit, x, y, z, ry));
   fillRoom(s.decor, roomIdx(x + nx * 0.2, z + nz * 0.2));
   return s;
 }
@@ -93,11 +102,12 @@ function bakedMesh(k) {
   g.setAttribute('aL0', new THREE.BufferAttribute(a, 4, true)); g.setAttribute('aL1', new THREE.BufferAttribute(b, 4, true));
   const m = new THREE.Mesh(g, still);
   m.matrixAutoUpdate = false;
+  k.mesh = m;
   statics.push({ mesh: m, rooms: k.rm });
   return m;
 }
 export function buildStage() {
-  for (const f of flats) { const m = new THREE.Mesh(f.k.geometry(), f.mat); m.matrixAutoUpdate = false; m.userData.flat = f.kind; zoneGroup(f.cls).add(m); f.mesh = m; }
+  for (const f of flats) { const m = new THREE.Mesh(f.k.geometry(), f.mat); m.matrixAutoUpdate = false; m.userData.flat = f.kind; zoneGroup(f.cls).add(m); f.mesh = f.k.mesh = m; }
   for (const s of segs) {
     const g = new THREE.Group(), w = new THREE.Mesh(s.k.geometry(), plaster);
     w.matrixAutoUpdate = false; w.userData.flat = 'wall';
