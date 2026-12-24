@@ -7,7 +7,7 @@ import { saveNow } from './save.js';
 import { settled } from './gaze.js';
 
 const LINK = 'https://jackyaya2-sketch.github.io/dijizhu-simulator/';
-const NEAR = 17;   // 鬧鬼到這裡就來問：道士在 20 會來
+const NEAR = 27;   // 鬧鬼到這裡就來問：道士在 30 會來
 
 // 傳給好友的訊息，後面會自動接上遊戲名稱和網址
 const LETTER = {

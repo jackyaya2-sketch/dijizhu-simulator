@@ -47,7 +47,7 @@ joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) update
 joyZone.addEventListener('pointerup', e => { if (e.pointerId === joyId) resetJoy(); });
 joyZone.addEventListener('pointercancel', resetJoy);
 
-// 手機：左下這一塊任何地方按下去都能推，搖桿跳到手指底下；沒有拖動的短按照樣算點選
+// 手機：搖桿外面那一小圈按下去也能推，搖桿跳到手指底下；沒有拖動的短按照樣算點選。再外面都是轉視角（大小在 3d.html 的 #move-pad）
 const pad = $('move-pad');
 let padId = null, padX = 0, padY = 0, padT = 0, padMoved = false;
 function padEnd(e, tapOk) {

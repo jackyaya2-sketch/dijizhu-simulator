@@ -1,4 +1,4 @@
-// 道士：鬧鬼值到 20 / 50 / 80，主人會打電話請道士。道士看得見地基主，而且會把他當成鬼。
+// 道士：鬧鬼值到 30 / 50 / 80，主人會打電話請道士。道士看得見地基主，而且會把他當成鬼。
 //   第一級：一個人巡視全屋，要躲好
 //   第二級：三個道士分區搜屋，藏身處也會被打開檢查，待得比較久
 //   第三級：大師兄帶一個道士來，大師兄會從遠處放閃電
@@ -14,7 +14,7 @@ import { Puffs } from './fx.js';
 import { prepare } from './figures.js';
 import { palmOrb, boltRing, fireBolt, updateBolts } from './bolt.js';
 
-const TH = { 1: 20, 2: 50, 3: 80 };
+const TH = { 1: 30, 2: 50, 3: 80 };
 const TIER_NAME = { 1: '一人巡視', 2: '三人搜屋', 3: '大師兄出馬' };
 const CALL_DELAY = 30, SEARCH_TIME = { 2: 180, 3: 150 };   // 搜屋的秒數從進門開始算；第一級走完一圈大約 2 分鐘
 const TEAM = { 1: ['master'], 2: ['master', 'bell', 'mirror'], 3: ['senior', 'master'] };

@@ -686,13 +686,35 @@ function flagOwnerTick(v, dt) {
   addHaunt(1);
   say(owner, ['背後涼涼的…', '誰在看我？', '怎麼毛毛的']);
 }
+// 跟在人後面的靈體：外表和動作都一樣，被跟的人也都只覺得背後涼涼的。是討債的、惡靈還是普通孤魂，要自己試探
+const CHILLY = ['背後涼涼的…', '誰在後面？'];
+const tailed = v => () => (v.target.gone ? null : v.target.mesh.position);
+const onHisWay = tg => tg.gone || tg.fleeing || tg.task?.t === 'leave';
+function tailTick(v, dt) {   // 回傳：這一刻是不是正貼在他背後
+  const tg = v.target;
+  if (onHisWay(tg) || v.aggro > 0) return false;
+  const a = v.mesh.position, b = tg.mesh.position;
+  if (!insideHouse(a.x, a.z) || dist2(a.x, a.z, b.x, b.z) > 4) return false;
+  v.chillT -= dt;
+  if (v.chillT <= 0) { v.chillT = rand(8, 12); say(tg, CHILLY); }
+  return true;
+}
+const DRAIN = 17;   // 惡靈吸一個客人的陽氣要幾秒
+function evilTailTick(v, dt) {
+  if (!tailTick(v, dt) || (v.debtT += dt) < DRAIN) return;
+  const tg = v.target;
+  addIncense(-3);
+  toast(T`🥶 穿${shirtOf(tg)}的客人臉色發白，提早走了。他背後好像跟著什麼…（香火-3）`);
+  resetTasks(tg, leave({ bark: ['頭好暈…我先走了', '好冷…我不舒服，先回去了'] }));
+}
+// 孤魂跟著主人：只是貪他身上的人氣，不會害他
+const wanderOwnerLoop = v => {
+  if (ownerSees()) q(v, follow(ownerPos, { dur: rand(7, 11), dist: 1.6, until: ownerGone, tick(x, dt) { if ((x.chillT -= dt) <= 0) { x.chillT = rand(8, 12); say(owner, CHILLY); } } }), act(wanderOwnerLoop));
+  else q(v, go(pick(POI.roam)), wait(rand(3, 6)), act(wanderOwnerLoop));
+};
 function flagHumanTick(v, dt) {
   const tg = v.target;
-  if (tg.gone || tg.fleeing || v.aggro > 0) return;
-  const a = v.mesh.position, b = tg.mesh.position;
-  if (!insideHouse(a.x, a.z) || dist2(a.x, a.z, b.x, b.z) > 4) return;
-  v.chillT -= dt;
-  if (v.chillT <= 0) { v.chillT = rand(8, 12); say(tg, ['背後涼涼的…', '誰在後面？']); }
+  if (!tailTick(v, dt)) return;
   v.debtT += dt;
   if (v.debtT > 40) { say(tg, '背、背後有東西！'); flee(tg, { byGhost: true }); }   // 冤魂自己討到了
 }
@@ -967,14 +989,29 @@ const SCRIPTS = {
       go(pick(POI.roam)), wait(4), go(pick(POI.roam)), wait(4),
       act(x => { if (!x.revealed) toast('🍃 剛才那位老人家…好像是土地公？'); }), leave());
   },
-  wander(v) {
+  wander(v, opts) {
     v.wish = pick(Object.keys(WISHES));
     v.idleBarks = WISHES[v.wish].hints;
+    if (opts.target) {   // 跟著人進來，或一直跟著主人
+      v.target = opts.target;
+      v.idleBarks = [...v.idleBarks, '他身上有家的味道…', '跟著他，就不冷了'];
+      if (v.target === 'owner') { spiritEnter(v); q(v, act(wanderOwnerLoop)); return; }
+      v.mesh.position.z -= 1.5;
+      // 你一跟他說話，他就留下來把心願講完；沒人理他，就跟著那個人回去
+      q(v, follow(tailed(v), { dist: 1.7, tick: tailTick, until: x => !!x.lineQ }), act(x => { if (x.lineQ) wanderLoop(x); else q(x, leave()); }));
+      return;
+    }
     spiritEnter(v);
     q(v, act(wanderLoop));
   },
-  evil(v) {
+  evil(v, opts) {
     v.idleBarks = v.def.barks.idle;
+    if (opts.target) {   // 跟著人混進來：那個人走了，他留下來纏主人
+      v.target = opts.target;
+      v.mesh.position.z -= 1.5;
+      q(v, follow(tailed(v), { dist: 1.7, tick: evilTailTick, until: () => onHisWay(v.target) }), act(evilLoop));
+      return;
+    }
     spiritEnter(v);
     q(v, act(evilLoop));
   },
@@ -1614,7 +1651,7 @@ function answerTalk(v) {
   if (v.side === 'wander') {
     const W = WISHES[v.wish];
     if (v.questOn) { speak(v, W.remind); return; }
-    speak(v, W.ask, () => {
+    speak(v, v.target === 'owner' ? ['我沒有要害他，只是想靠近一點。', ...W.ask] : v.target ? ['我是跟著他進來的。', ...W.ask] : W.ask, () => {
       reveal(v, '原來是孤魂野鬼', 'neutral', '幫他完成心願，他才會離開');
       startWish(v);
     });
@@ -2238,10 +2275,19 @@ export function directorTick() {
   for (const [ty, w] of wt) { r -= w; if (r <= 0) { type = ty; break; } }
   if (type === 'flagOwner') { spawnVisitor('flag', { target: 'owner' }); return; }
   if (type === 'reaper') { spawnReapers(prey); return; }
-  const v = spawnVisitor(type);
+  const v = spawnVisitor(type, type === 'wander' && state.owner.home && Math.random() < 0.35 ? { target: 'owner' } : {});
   bringPals(v);
-  // 壞人身後，有時跟著來討債的
-  if (v.side === 'bad' && !hasFlag && !packed && n <= 1 && all < MAIN_MAX - 1 && Math.random() < 0.35) spawnVisitor('flag', { target: v });
+  // 客人身後，有時跟著東西。討債的只找壞人，惡靈和孤魂誰都跟
+  if (v.cls !== 'human' || v.def.seesYou || v.type === 'kid' || v.side === 'foe' || packed || n > 1 || all >= MAIN_MAX - 1) return;
+  if (Math.random() < (v.side === 'bad' ? 0.45 : 0.25)) spawnTail(v);
+}
+
+const TAILS = { flag: 4, evil: 3, wander: 3 };
+function spawnTail(tg) {
+  const list = Object.entries(TAILS).filter(([ty]) => (ty !== 'flag' || tg.side === 'bad') && !state.visitors.some(x => x.type === ty && !x.pal && !x.extra));
+  let r = Math.random() * list.reduce((s, [, w]) => s + w, 0);
+  for (const [ty, w] of list) if ((r -= w) <= 0) return spawnVisitor(ty, { target: tg });
+  return null;
 }
 
 // 純作客、辦事、路過的人：另外算時間，不影響上面那些事件多久來一次。白天和晚上是親友鄰居，深夜是路過的好兄弟
