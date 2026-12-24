@@ -1,7 +1,7 @@
 // 角色：共用的人形外觀（活人與靈體長得一樣）、身分資料、台詞、心願。
 //   （強敵的 side 是 foe）
 // 重點：外觀從共用池隨機抽，身分另外指定，所以不能靠衣服認人，只能看行為。
-import { THREE, pick, state } from './core.js';
+import { THREE, pick, state, EVIL_HP } from './core.js';
 import { T, tr } from './i18n.js';
 import './cast.js';   // 主線人物的精緻造型
 
@@ -140,20 +140,20 @@ export const IDENT = {
     barks: { enter: ['…就是這間', '噓…'], work: ['看你還睡不睡得著', '塞深一點', '七七四十九天…'], leave: ['成了。'] },
   },
   deity: {
-    cls: 'spirit', side: 'deity', name: '土地公', icon: '🧓', speed: 1.3, hp: 75,
+    cls: 'spirit', side: 'deity', name: '土地公', icon: '🧓', speed: 1.3, hp: 45,
     look: o => (o.story ? { fix: { cast: 'earth', shirtName: '紅衣', scale: 1 } } : { old: true, hairStyle: pick(['thin', 'short']) }),   // 平常微服出巡，只有主線最後才穿成神明的樣子
     tells: '微服出巡，看起來像普通老人。貓會趴下呼嚕，孤魂會鞠躬，惡靈會閃避。對他行禮。',
     barks: { idle: ['嗯…', '香火還行', '這家不錯', '呵呵'] },
   },
   wander: {
-    cls: 'spirit', side: 'wander', name: '孤魂野鬼', icon: '🕯️', speed: 1.4, hp: 50,
+    cls: 'spirit', side: 'wander', name: '孤魂野鬼', icon: '🕯️', speed: 1.4, hp: 30,
     look: () => pick([{}, {}, { old: true }, { hat: 'helmet', carry: 'box' }, { carry: 'bag' }, { carry: 'toolbox' }]),
     pals: { p: 0.4, max: 2, who: ['wander'], say: ['……', '我陪你等', '那裡好亮…'] },
     tells: '無害，只是有心願未了。對他互動，聽他說心願，幫他完成，他才會安心離開。',
     barks: { idle: ['……', '唉…'] },
   },
   evil: {
-    cls: 'spirit', side: 'evil', name: '惡靈', icon: '👹', speed: 1.6, hp: 100,
+    cls: 'spirit', side: 'evil', name: '惡靈', icon: '👹', speed: 1.6, hp: EVIL_HP,
     look: () => pick([{}, {}, { old: true }, { carry: 'bag' }, { hairStyle: 'long' }]),
     tells: '他待的房間電燈會閃，貓會哈氣。會往主人身邊靠，一互動就會被攻擊。先下手為強。',
     barks: { idle: ['……', '嘻…', '…好香的陽氣'] },
@@ -165,7 +165,7 @@ export const IDENT = {
     barks: { idle: ['我恨…', '我恨……', '我…恨…', '我好恨…'] },
   },
   hungry: {
-    cls: 'spirit', side: 'hungry', name: '搶供品的餓鬼', icon: '🥢', speed: 1.5, hp: 50,
+    cls: 'spirit', side: 'hungry', name: '搶供品的餓鬼', icon: '🥢', speed: 1.5, hp: 30,
     look: () => ({ scale: 0.9, hairStyle: 'thin' }),
     tells: '穿過牆就直奔你的矮桌，盯著供品流口水。對他行禮＝分他一口，他會道謝離開；不理他，供品和香火會被吃掉。',
     barks: { idle: ['好餓…', '聞到雞腿了…', '分我一口…'] },
@@ -183,7 +183,7 @@ export const IDENT = {
     barks: { idle: ['見了本神還不跪？', '香火拿來', '本神餓了'] },
   },
   flag: {
-    cls: 'spirit', side: 'flag', name: '黑令旗', icon: '🏴', speed: 1.7, hp: 100,
+    cls: 'spirit', side: 'flag', name: '黑令旗', icon: '🏴', speed: 1.7, hp: 200,
     look: () => pick([{}, {}, { old: true }, { hairStyle: 'long' }, { carry: 'bag' }]),
     tells: '外表像孤魂，卻緊跟著某個人不放。令旗平常藏著，被打才會亮出來，而且會反擊。查出他跟的是誰再處理。',
     barks: { idle: ['……', '…欠我的', '跑不掉的'] },
@@ -202,14 +202,14 @@ export const IDENT = {
     barks: { idle: ['公務在身', '時辰快到了', '……'] },
   },
   imp: {
-    cls: 'spirit', side: 'imp', name: '小鬼', icon: '👶', speed: 3.2, hp: 40,
+    cls: 'spirit', side: 'imp', name: '小鬼', icon: '👶', speed: 3.2, hp: 24,
     look: () => ({ scale: 0.55, hairStyle: 'short' }),
     tells: '跟你一樣矮，嘻嘻笑著到處推倒東西。他弄出的聲響，主人都算在鬧鬼值上。跑得很快，用疾行追上去揮拳。',
     barks: { idle: ['嘻嘻', '嘿嘿嘿', '來抓我呀'] },
   },
   // ---- 強敵：剛開始正面打幾乎打不贏（行為在 foes.js） ----
   fierce: {
-    cls: 'spirit', side: 'foe', name: '紅衣厲鬼', icon: '🩸', speed: 1.6, hp: 460, glow: 0xff2412,
+    cls: 'spirit', side: 'foe', name: '紅衣厲鬼', icon: '🩸', speed: 1.6, hp: 400, glow: 0xff2412,
     fight: { sp: 3.3, dmg: 13, cd: 1.4 }, shout: '是紅衣厲鬼！', advice: '正面打不贏就逃。引她到客廳的神明桌旁，她會變弱',
     chaseText: '🩸 厲鬼追來了！引她到神明桌，或找地方躲',
     look: () => pick([{}, { hairStyle: 'long' }, { hairStyle: 'bob' }, { old: true }]),
@@ -217,7 +217,7 @@ export const IDENT = {
     barks: { idle: ['……', '好冷的床…', '還我命來…'] },
   },
   tiger: {
-    cls: 'spirit', side: 'foe', name: '虎姑婆', icon: '🐯', speed: 1.5, hp: 520, glow: 0xffa020,
+    cls: 'spirit', side: 'foe', name: '虎姑婆', icon: '🐯', speed: 1.5, hp: 420, glow: 0xffa020,
     fight: { sp: 4.5, dmg: 11, cd: 1.1 }, shout: '是虎姑婆！', advice: '她專抓小孩，跑得比你快。拿茶壺或茶具丟她，她最怕燙',
     chaseText: '🐯 虎姑婆追來了！拿茶壺丟她，或逃出屋外',
     look: () => ({ old: true, hairStyle: pick(['bun', 'perm']) }),
@@ -239,7 +239,7 @@ export const IDENT = {
     barks: { idle: ['有人在嗎？'] },
   },
   moshin: {
-    cls: 'spirit', side: 'foe', name: '魔神仔', icon: '🍄', speed: 2.2, hp: 200, glow: 0x9dff5a,
+    cls: 'spirit', side: 'foe', name: '魔神仔', icon: '🍄', speed: 2.2, hp: 130, glow: 0x9dff5a,
     fight: { sp: 0, dmg: 0, cd: 9 }, shout: '是魔神仔！', advice: '打不到他。弄出大聲響，把主人吵醒就贏了',
     look: () => ({ scale: 0.58, hairStyle: 'short' }),
     tells: '強敵。矮矮的，半夜溜進主臥室，牽著睡著的主人往大門外走。拳頭會穿過去，打不到。他怕吵：在主人附近打開電視、彈鋼琴、洗麻將、沖馬桶、摔東西，主人一醒他就逃了。',
@@ -255,6 +255,7 @@ export const GUIDE = [
   '家貓橘子看得見靈體：盯著看是有東西，<b>哈氣</b>是惡靈，<b>呼嚕</b>是神明。',
   '訪客頭上<b>沒有名字</b>，只能看他做什麼、聽他說什麼。互動、行禮、揮拳都是試探，試錯了有代價。',
   '揮拳和丟東西打得到靈體，每揮一拳神力 −3，沒打中也算；<b>拳頭會直接穿過活人</b>，完全沒有作用。惡靈、小鬼、冒牌神明<b>該打</b>；<b>水鬼千萬別打</b>，他會去附在主人身上；孤魂、餓鬼、土地公、黑令旗打走只有功德 +1，好好化解才多；打到祖先或隔壁的地基主會<b>倒扣</b>；鬼差打不走，還會還手。',
+  '<b>打惡靈</b>：他舉手的時候退開，就打不到你。位階低時別硬打，先拿<b>聖物</b>或灌注過的東西丟他，一次抵好幾拳。',
   '活人聽不見也看不見你，對他互動<b>不會有任何反應</b>。',
   '家裡的怪事，要主人醒著又在家才會讓<b>鬧鬼</b>上升。但是把人嚇跑、被直播主拍到，會傳出去，他不在也算。',
 ];
@@ -395,5 +396,5 @@ export const STAT_GUIDE = [
   ['⚡ 神力', '所有法術的消耗。自然回復，站在矮桌旁會自動吸香火（隔著牆吸不到），享用供品也能一次補一大口；<b>香火越旺回得越多</b>。'],
   ['🕯️ 香火', '這個家對你的信仰，歸零就沒人拜你。<b>增加</b>：親友來訪 +4、完成心願 +3、化解黑令旗 +5、打倒惡靈 +5、土地公加持 +6、用吸塵器打掃 +2（吸塵器在後陽台）、主人起床後到矮桌上香 +5（租屋學生只有 +2；鬧鬼低於 40 才有，快轉跳過的清晨不算）。<b>減少</b>：嚇跑好人或路人 −8、小偷得手 −12、詐騙或神棍得逞 −10、餓鬼吃掉供品 −5、拜到冒牌神明 −10、惡靈留在屋裡持續流失。'],
   ['👻 鬧鬼', '主人的恐懼和街坊的傳聞，滿 100 他就搬走。<b>主人醒著又在家才會漲</b>：看到你顯靈 +20、看到東西浮在空中 +8、電燈自己開或關 +4、東西摔落 +6、電視或電腦自己開 +6、麻將自己洗牌 +5、書自己翻 +4、吸塵器自己動 +3、小鬼搗蛋 +4、醉漢被發現 +10、被水鬼附身每 4 秒 +2（睡著也算）、惡靈或黑令旗跟著他。<b>他不在也會漲</b>：嚇跑好人或路人 +10、嚇跑鄰居 +22、被直播主拍到 +12、顯靈嚇到醉漢 +15、符包留在床底每天 +5。到 20、50、80 主人會請道士，降低的方法寫在「怎麼降低鬧鬼」。小家庭膽子小漲得快，租屋學生漲得慢。'],
-  ['📿 功德', '滿了就升位階；比這一階的門檻少 20 點以上會<b>降階</b>，神力上限和揮拳跟著變弱。完成心願 +11、化解黑令旗 +15、趕走壞人 +6、打倒惡靈 +9、向神明行禮 +6、看書 +1、把孤魂、餓鬼、土地公、黑令旗打出家門只有 +1；看走眼會倒扣。<b>被打倒</b>：功德 −20、神力 −30，從家裡隨便一處地板冒出來，只能用爬的，<b>爬到地基主的矮桌旁才會恢復</b>（畫面上的 🍗 會指路）；這段時間靈體不會再打你，<b>但道士會</b>；也不能揮拳、顯靈、穿牆、疾行。'],
+  ['📿 功德', '滿了就升位階；比這一階的門檻少 20 點以上會<b>降階</b>，神力上限和揮拳跟著變弱。完成心願 +11、化解黑令旗 +15、趕走壞人 +6、打倒惡靈 +9（見習 +15、地基主 +12）、向神明行禮 +6、看書 +1、把孤魂、餓鬼、土地公、黑令旗打出家門只有 +1；看走眼會倒扣。<b>位階越高，拳頭越重、越耐打</b>（各位階打惡靈要幾拳寫在「位階」）。<b>被打倒</b>：功德 −20、神力 −30，從家裡隨便一處地板冒出來，只能用爬的，<b>爬到地基主的矮桌旁才會恢復</b>（畫面上的 🍗 會指路）；這段時間靈體不會再打你，<b>但道士會</b>；也不能揮拳、顯靈、穿牆、疾行。'],
 ];

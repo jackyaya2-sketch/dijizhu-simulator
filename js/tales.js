@@ -135,8 +135,8 @@ function drop(id) {
 let guest = null;
 const claimOf = c => CLAIMS.find(x => x.id === c.claim);
 const story = state.story;
-// 主線在兩章中間的空檔、或主線演完之後，才會有客人的故事
-const free = () => !story.scene && !state.lockIn && (story.ch === 6 ? !story.after : story.ch >= 2 && story.step === 0);
+// 主線演完之後，才會有客人的故事
+const free = () => !story.scene && !state.lockIn && story.ch === 6 && !story.after;
 function newTale() {
   const all = CLAIMS.flatMap(c => [0, 1, 2].map(k => `${c.id}${k}`));
   if (G.used.length >= all.length) G.used.splice(0, all.length - 1);

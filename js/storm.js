@@ -116,7 +116,7 @@ function settle(v, kind, open) {
       banner('主人放錯人進來了！', 'bad', T`那個東西一進門就笑了　鬧鬼 +${addHaunt(8)}　香火 -5`);
       addIncense(-5); judged(v, false);
       flickerRoom(null, 0.8);
-      v.idleBarks = IDENT.evil.barks.idle; v.hp = v.maxHp = 220;
+      v.idleBarks = IDENT.evil.barks.idle; v.hp = v.maxHp = 300;
       resetTasks(v, follow(() => (owner.visible ? owner.mesh.position : null), { dist: 1.6 }));
     }
     return;
@@ -139,7 +139,7 @@ const typhoon = { n: 0, t: 20, left: [] };
 export function stormDawn() {
   if (state.typhoon) { state.typhoon = null; if (!state.story.scene) stormOff(); }
   const since = state.dayCount - (state.lastStorm || 1);
-  if (state.dayCount < 4 || since < 5 || state.lore.festival || (state.story.ch > 2 && state.story.ch < 6)) return null;   // 主線第四章自己有一場颱風
+  if (state.dayCount < 4 || since < 5 || state.lore.festival || state.story.ch < 6) return null;   // 主線第四章自己有一場颱風
   if (since < 9 && Math.random() > 0.4) return null;
   state.typhoon = { day: state.dayCount, on: false, dark: false }; state.lastStorm = state.dayCount;
   return () => banner('🌀 颱風警報', 'bad', '今晚颱風登陸，會停電，也會有人來敲門');

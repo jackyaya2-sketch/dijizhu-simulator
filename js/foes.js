@@ -24,7 +24,7 @@ const OPEN = {   // 照順序一種一種出現
   tiger: () => (state.foes.fierce || 0) + (state.foes.metfierce || 0) > 0 || state.dayCount >= 5,
   moshin: () => (state.foes.tiger || 0) + (state.foes.mettiger || 0) > 0 || state.dayCount >= 7,
 };
-hooks.foeOk = type => state.isNight && !state.movingOut && !state.lockIn && !state.story.scene && !state.visitors.some(v => v.side === 'foe' || v.side === 'sister')
+hooks.foeOk = type => state.isNight && !state.movingOut && !state.lockIn && !hooks.storyNight() && !state.visitors.some(v => v.side === 'foe' || v.side === 'sister')
   && nightNo() - state.foeDay >= (state.dayCount < 8 ? 2 : 1) && OPEN[type]() && (type === 'tiger' || owner.lying);
 Object.assign(WEIGHTS.asleep, { fierce: 5, tiger: 4, moshin: 4 });
 Object.assign(WEIGHTS.awake, { tiger: 1.2 });

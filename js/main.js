@@ -1,6 +1,6 @@
 // 進入點：把各模組接起來，跑主迴圈與每秒結算。
 import './nozoom.js';
-import { THREE, state, player, SFX, audio, gainMana, addHaunt, power } from './core.js';
+import { THREE, state, player, SFX, audio, gainMana, addHaunt, power, hooks } from './core.js';
 import { scene, camera, renderer, updateWorld, setDayNight, endFlicker, easeLoad } from './world.js';
 import { updateHUD, dialog, toast, banner, openCodex, showSummary, showStart, back } from './ui.js';
 import { getLang, setLang } from './i18n.js';
@@ -61,7 +61,8 @@ function advanceMinutes(n, skipped = false) {
 let tick = 0;
 function secondTick() {
   tick++;
-  if (!state.story.scene && !state.lockIn) advanceMinutes(2);   // 現實 1 秒 = 遊戲 2 分鐘，一天約 12 分鐘
+  const held = hooks.storyNight() && state.minutes >= 240 && state.minutes < 330;   // 主線今晚的份還沒演完，天不會亮
+  if (!state.story.scene && !state.lockIn && !held) advanceMinutes(2);   // 現實 1 秒 = 遊戲 2 分鐘，一天約 12 分鐘
   // 神力回復：香火越旺回得越快
   if (tick % 4 === 0) gainMana((state.incense >= 70 ? 2 : 1) + power('rich'));
   if (state.nearAltar) gainMana(1 + Math.floor(state.incense / 40));
@@ -92,10 +93,14 @@ $('btn-full').onclick = async () => {
     await screen.orientation.lock('landscape');
   } catch { /* 有些瀏覽器不能鎖方向，全螢幕就好 */ }
 };
+hooks.jumpTo = to => advanceMinutes((to - state.minutes + 1440) % 1440);
 let skipAt = -1e9;
 $('btn-skip').onclick = () => {
   if (state.paused || state.gameOver || dialog.active) return;
   if (state.story.scene || state.lockIn) { toast('⏭️ 現在不能快轉'); return; }
+  if (hooks.storyNight()) { toast('⏭️ 天亮以前，先把今晚的事做完'); return; }
+  const to = hooks.skipTo();
+  if (to) { hooks.jumpTo(to); SFX.phase(); toast('⏭️ 直接到天黑'); updateHUD(); return; }   // 主線第二天的白天：準備好了就直接到晚上
   // 連按可以一分鐘內跳過一整天、把每天的次數刷回來，所以每次要隔 8 秒
   if (performance.now() - skipAt < 8000) { toast('⏭️ 才剛快轉過，等一下再按'); return; }
   skipAt = performance.now();
@@ -154,10 +159,9 @@ showStart(() => {
     '活人看不見你，靈體會回頭看你。',
     '別急著動手，先看清楚。',
     '鬧鬼鬧大了，主人會請道士。',
-    '道士看得見你，記得躲好。',
-    '主人擲筊問你時，要回答。',
     '對了，客廳電視旁邊有個賽錢箱。',
     '投錢支持開發者，名字和想說的話會上電視。',
+    '今晚的風不太對。天黑以後，顧好大門。',
   ]);
 }, savedDay(), clearSave);
 window.__state = state;

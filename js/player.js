@@ -1,12 +1,13 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
 import { askShare, sharePC } from './share.js';
-import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power } from './core.js';
+import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power, guardMax, punchesFor, EVIL_HIT } from './core.js';
 import {
   scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
   removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, scatterBurst, ROOMS, cleanDirt, rocker, fishTank, sparks,
 } from './world.js';
 import { buildGuardian } from './guardian.js';
 import { buildFist } from './acts.js';
+import { guideTick, guideBar, guiding } from './guide.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
   talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, catPrey, owner, ownerAt,
@@ -335,7 +336,7 @@ function findTarget() {
     const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
     const score = d - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0) + (e.kind === 'seat' ? 0.45 : 0)   // 椅子到處都是，別的東西稍微優先
       - (e.kind === 'memento' || e.kind === 'spot' ? 1.2 : 0)   // 劇情的東西最優先，不會被旁邊的髒亂、椅子搶走
-      - (e.kind === 'prop' && e.prop.holy && hooks.goal() ? 3 : 0)   // 水鬼纏上來時，聖物比什麼都優先
+      - (e.kind === 'prop' && e.prop.holy && state.visitors.some(v => v.type === 'water' && v.turned) ? 3 : 0)   // 水鬼纏上來時，聖物比什麼都優先
       - (e.kind === 'shrine' && state.shrineLeft > 0 ? 0.6 : 0);   // 還沒請安時，神明桌比前面的蒲團優先
     if (score < bestScore) { bestScore = score; best = e; }
   }
@@ -416,7 +417,7 @@ function renderButtons() {
       name = '？？？';
       cls = 'talk'; ic = '✋'; tx = '互動';
       hint = ['evil', 'flag', 'foe', 'sister'].includes(v.side) && v.revealed && v.hp < v.maxHp
-        ? T`剩 ${Math.max(0, Math.round(v.hp / v.maxHp * 100))}%` : '互動、行禮、揮拳都是試探';
+        ? T`剩 ${Math.max(0, Math.round(v.hp / v.maxHp * 100))}%，大約還要 ${punchesFor(v.hp)} 拳` : '互動、行禮、揮拳都是試探';
       sIc = '🙏'; sTx = '行禮';
     }
   }
@@ -677,7 +678,7 @@ function placeGoal() {
     a = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos);
     x = w / 2 + Math.sin(a) * w * (w > h ? 0.24 : 0.36); y = h / 2 - Math.cos(a) * Math.max(60, h * 0.2);   // 不要壓到右邊的按鈕
   }
-  goalEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(1.25)`;
+  goalEl.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${guiding() ? 1.8 : 1.25})`;
   goalEl.style.setProperty('--a', `${a.toFixed(3)}rad`);
 }
 function randomFloor() {   // 離現在的位置 9 公尺以上、離矮桌 8 公尺以上、道士不在附近、沒有家具的地板
@@ -779,17 +780,21 @@ export function updatePlayer(dt, t) {
   state.tvOddT = Math.max(0, state.tvOddT - live);
   if (!wait && !state.tvOn && !state.bedtime && !state.blackout && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
 
-  const chasing = state.visitors.find(v => v.aggro > 0);
+  guideTick(dt, lookId !== null);
+  const chasing = state.visitors.find(v => v.aggro > 0), guide = guideBar();
   if (wait) { /* 停住的時候，上面那行字先不換 */ }
   else if (state.downT > 0) setStatusBar('💀 魂飛魄散中…', 'danger');
   else if (state.weakTimer > 0 && state.toAltar) setStatusBar(T`🐌 爬到矮桌才會恢復（還有 ${altarLeft()} 公尺）`);
   else if (state.weakTimer > 0) setStatusBar(T`🐌 只能用爬的（剩 ${Math.ceil(state.weakTimer)} 秒）`);
   else if (hooks.bar()) setStatusBar(...hooks.bar());
-  else if (chasing) setStatusBar(chasing.def.chaseText || (chasing.side === 'flag' ? '🏴 黑令旗追擊中！逃到屋外等他冷靜' : '👹 惡靈纏上你了！打倒他'), 'danger');
+  else if (chasing?.wind > 0) setStatusBar('⚠️ 他舉手了，快退開！', 'danger');
+  else if (chasing) setStatusBar(chasing.def.chaseText || (chasing.side === 'flag' ? '🏴 黑令旗追擊中！逃到屋外等他冷靜'
+    : T`👹 惡靈還要 ${punchesFor(chasing.hp)} 拳　你再挨 ${Math.max(1, Math.ceil((guardMax() - state.hitsTaken) / EVIL_HIT))} 下就倒`), 'danger');
   else if (state.stunT > 0) setStatusBar('📜 被符咒定住了！', 'danger');
   else if (state.manifestTimer > 0) setStatusBar(T`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
   else if (state.tvOddT > 0) setStatusBar('📺 奇異靈騷現象自己開電視');
   else if (state.tvWatch && (state.tvWatch.t -= dt) > 0) setStatusBar(T`📺 陪他看電視（剩 ${state.tvWatch.left} 秒）`);
+  else if (guide) setStatusBar(...guide);
   else if (state.hiding) setStatusBar('🫥 躲藏中');
   else if (state.sitting) setStatusBar(state.sitting.seat.lie || state.sitting.seat.zen ? '😌 休息中：每秒神力 +1，推搖桿起身' : '😌 休息中：每 2 秒神力 +1，推搖桿起身');
   else setStatusBar('');

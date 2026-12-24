@@ -1,7 +1,7 @@
 // 訪客、主人與家貓：行為腳本、線索表現、試探結果、心願任務、黑令旗、出場導演。
 import {
   THREE, state, player, SFX, clamp, rand, pick, dist2, lerpAngle, blobShadow, disposeTree,
-  addHaunt, addIncense, addMerit, gainMana, hauntIfSeen, ownerSees, ownerSchedule, punchDamage, hooks, power,
+  addHaunt, addIncense, addMerit, gainMana, hauntIfSeen, ownerSees, ownerSchedule, punchDamage, guardMax, punchesFor, EVIL_HIT, RANKS, hooks, power,
 } from './core.js';
 import {
   scene, camera, POI, STREET, interactables, doorWalkers, doorShut, roomAt, insideHouse, losClear, canStand, standSpot,
@@ -1301,7 +1301,7 @@ export function propLanded(pos, infused, prop = null) {
   hit.forEach(smack);
   gaze([...hit, ...seen, ...hooks.bothered(pos), ...host(), ...hooks.heard(pos)], () => {
     for (const v of seen) seeWeird(v, '東西怎麼自己飛過來！');
-    for (const v of hit) hurt(v, (infused ? 75 : 15) + power('throw') * 25, prop);
+    for (const v of hit) hurt(v, (infused ? 75 : 15) + power('throw') * 25 + (prop?.holy && DARK(v) ? 60 : 0), prop);   // 聖物打惡鬼特別痛
     hooks.noise(pos); hooks.loud(pos);
     spookOwner(6, '💥 主人聽到東西摔落', '什麼聲音！');
   });
@@ -1316,7 +1316,7 @@ export function hitPlayer(dmg, priest = false) {
   if (state.weakTimer > 0) {
     for (const v of state.visitors) if (v.aggro > 0) calm(v);
     if (!priest || state.downT > 0) return;
-    state.hitsTaken = 30;
+    state.hitsTaken = guardMax();
   }
   if (state.lockIn) return;
   state.mana = Math.max(0, state.mana - dmg);
@@ -1324,14 +1324,21 @@ export function hitPlayer(dmg, priest = false) {
   state.shakeTime = 0.28;
   SFX.hit();
   flash('rgba(220,38,38,0.42)');
-  if (state.hitsTaken >= 30 && state.doll && power('doll')) {   // 替身紙人擋一次
+  const beaten = state.hitsTaken >= guardMax();   // 位階越高越耐打
+  if (beaten && state.doll && power('doll')) {   // 替身紙人擋一次
     state.doll = false; state.hitsTaken = 0;
     toast('🧍 替身紙人替你倒下了（今天用完了）'); SFX.ward();
     for (const v of state.visitors) if (v.aggro > 0) v.stun = 1.5;
     hooks.hud();
     return;
   }
-  if (state.hitsTaken >= 30) {
+  if (beaten && hooks.fallen()) {
+    state.hitsTaken = 0;
+    for (const v of state.visitors.filter(x => x.aggro > 0)) { calm(v); v.onWin?.(v); }
+    hooks.hud();
+    return;
+  }
+  if (beaten) {
     // 被打散：倒在地上慢慢消失，再從家裡隨便一處地板冒出來，只能用爬的，爬到矮桌才恢復（動畫在 player.js）
     state.hitsTaken = 0;
     state.weakTimer = 1; state.toAltar = true;
@@ -1343,6 +1350,7 @@ export function hitPlayer(dmg, priest = false) {
     state.mana = Math.max(0, state.mana - DOWN_MANA);
     addMerit(-DOWN_MERIT);
     toast(T`💀 被打倒了（功德-${DOWN_MERIT}　神力-${DOWN_MANA}）`);
+    if (state.rank < 2 && by.some(v => v.side === 'evil')) toast(T`💡 位階太低，硬打會輸。再 ${RANKS[state.rank + 1].at - state.merit} 功德升到「${RANKS[state.rank + 1].title}」就輕鬆多了`, 6500);
   }
   hooks.hud();
 }
@@ -1474,7 +1482,7 @@ function hurt(v, dmg, src) {
   if (!v.revealed) {
     d *= 2;
     reveal(v, '識破！是惡靈！', 'good', '先手一擊，傷害加倍　功德 +2');
-    addMerit(2); judged(v, true);
+    addMerit(2); judged(v, true); sizeUp();
   }
   v.hp -= d;
   if (v.hp > 0 && v.aggro <= 0) say(v, '滾！');
@@ -1482,15 +1490,21 @@ function hurt(v, dmg, src) {
   flash('rgba(251,191,36,0.28)');
   refreshLabel(v);
   if (v.hp <= 0) gaze([v], () => {
-    addMerit(9); addIncense(5); gainMana(10);
+    const gain = EVIL_MERIT[state.rank] ?? 9;
+    addMerit(gain); addIncense(5); gainMana(10);
     SFX.good();
-    toast('💥 擊退惡靈（功德+9　香火+5）');
+    toast(T`💥 擊退惡靈（功德+${gain}　香火+5）`);
     sparks.burst(v.mesh.position.x, 1.1, v.mesh.position.z, { n: 60, r: 2.1, up: 0.9, color: 0xa050ff, size: 0.2, dur: 1.1 }); SFX.shriek();
     removeVisitor(v);
   }, LAST);
 }
+const EVIL_MERIT = [15, 12];   // 位階低卻打贏了，功德比較多；資深以上 +9
+// 一認出是惡靈，就說打不打得過
+function sizeUp() {
+  toast(['⚠️ 他比你強很多！他舉手就退開，或拿聖物、灌注過的東西丟他', '⚔️ 他跟你差不多強，別讓他連打你', '💪 你的位階比他高，放手打！'][Math.min(2, state.rank)], 5200);
+}
 function ambush(v, sub) {
-  if (!v.revealed) { reveal(v, '是惡靈！', 'bad', sub); judged(v, false); }
+  if (!v.revealed) { reveal(v, '是惡靈！', 'bad', sub); judged(v, false); sizeUp(); }
   say(v, '滾！');
   v.aggro = 999; v.atkCd = 1.0; v.slashT = 1;
   hitPlayer(15);
@@ -1823,6 +1837,11 @@ function aggroUpdate(v, dt, dP) {
   if (v.chase) { v.chase(v, dt, dP); return; }
   const pos = v.mesh.position;
   const sp = v.side === 'flag' ? 4.4 : 2.7;
+  if (v.wind > 0) {   // 惡靈先舉手，過一下才打下來：這時候退開就打不到
+    v.wind -= dt; v.pose = 'reach';
+    if (v.wind <= 0) { v.atkCd = 1.1; v.slashT = 1; if (dP < 2.3) hitPlayer(EVIL_HIT); else say(v, '可惡…別跑！'); }
+    return;
+  }
   if (dP > 1.3) {
     const s = Math.min(dP, sp * dt);
     pos.x += ((player.x - pos.x) / dP) * s;   // 追擊時直接穿牆
@@ -1832,7 +1851,7 @@ function aggroUpdate(v, dt, dP) {
   v.mesh.rotation.y = lerpAngle(v.mesh.rotation.y, Math.atan2(player.x - pos.x, player.z - pos.z), Math.min(1, dt * 10));
   if (dP < 1.9 && v.atkCd <= 0) {
     if (v.side === 'flag') { v.atkCd = 0.9; v.flagSwing = 1; hitPlayer(14); }
-    else { v.atkCd = 1.8; v.slashT = 1; hitPlayer(8); }
+    else { v.wind = 0.7; SFX.growl(); }
   }
   if (v.side === 'flag') {
     v.aggro -= dt * (insideHouse(player.x, player.z) ? 1 : 2.5);   // 逃到屋外冷靜得更快
@@ -2167,6 +2186,7 @@ export function directorTick() {
   state.spawnT -= 1;
   if (state.spawnT > 0) return;
   if (state.tao.active || state.story.scene || state.lockIn) { state.spawnT = 6; return; }   // 道士在場、主線正在演時不會有新訪客
+  if (hooks.storyNight() && state.story.ch > 2) { state.spawnT = 6; return; }   // 主線後半夜，不讓別人來打斷
   const { all, stay, slots: n } = census(), big = state.lore.maxV > 3;
   if (!roomFor(1, state.lore.maxV)) { state.spawnT = 6; return; }
   const packed = stay >= (big ? 3 : 2);   // 賴著不走的已經夠多，先別再來這幾種
@@ -2181,6 +2201,7 @@ export function directorTick() {
     if (packed && (type === 'flagOwner' || LINGER.has(type))) return false;
     if (type === 'flagOwner') return !hasFlag && state.story.ch > 1;
     if (IDENT[type]?.side === 'foe') return hooks.foeOk(type);
+    if (type === 'water' && hooks.storyNight()) return false;   // 他會附身，主線會演不下去
     if (type === 'streamer' && state.haunt < 40) return false;
     if (type === 'reaper' && (!prey || all > 2)) return false;   // 屋裡有還沒被收走的鬼、又還有空位才來
     if (type === 'hexer' && state.lore.charm) return false;
@@ -2212,7 +2233,7 @@ let guestT = 45;
 function guestTick() {
   if ((guestT -= 1) > 0) return;
   guestT = 5;
-  if (state.spawnCount < 2 || state.tao.active || state.tao.pending || state.story.scene || state.lockIn || state.storm || state.movingOut) return;
+  if (state.spawnCount < 2 || state.tao.active || state.tao.pending || state.story.scene || state.lockIn || state.storm || state.movingOut || (hooks.storyNight() && state.story.ch > 2)) return;
   if (census().total > HOUSE_MAX - 2) return;
   const m = state.minutes, day = m >= 480 && m < 1290, awake = state.owner.home && state.owner.status !== 'asleep';
   const list = Object.entries(GUESTS[!day ? 'asleep' : awake ? 'awake' : 'away'])

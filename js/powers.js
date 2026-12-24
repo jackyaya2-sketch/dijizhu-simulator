@@ -6,7 +6,7 @@ import { staring } from './gaze.js';
 
 // fight：打架用得到的。每次至少會出現一個，才有辦法把打不贏的鬼變成打得贏
 export const POWERS = {
-  fist:   { ic: '👊', name: '重拳', max: 3, fight: true, note: '揮拳傷害 +12' },
+  fist:   { ic: '👊', name: '重拳', max: 3, fight: true, note: '揮拳傷害多三成' },
   double: { ic: '🥊', name: '連環拳', max: 2, fight: true, note: '揮拳的速度變快三成' },
   stun:   { ic: '✋', name: '定身拳', max: 1, fight: true, note: '打中靈體，他會定住半秒' },
   throw:  { ic: '🏺', name: '神投手', max: 2, fight: true, note: '丟東西傷害 +25，神力只要 5' },

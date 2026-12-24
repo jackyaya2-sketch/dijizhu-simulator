@@ -138,6 +138,9 @@ export const hooks = {
   scatter() {}, weaken() {},   // player.js 填入：被打散倒地、變虛弱
   priestNear() { return false; },   // taoist.js 填入：這個位置離道士太近
   chased() { return false; }, heard() { return []; }, bothered() { return []; },   // 道士正在追你；這個聲音會引來哪些道士、會吵到哪個魔神仔
+  fallen() { return false; },   // story.js 填入：和阿蘭對打時被打倒，不用倒地爬回矮桌
+  storyNight() { return false; },   // story.js 填入：主線那兩夜還沒演完
+  skipTo() { return 0; }, jumpTo() {},   // story.js 填入：快轉鍵直接跳到幾點（0＝照平常）；main.js 填入：時間直接走到幾點
   goal() { return null; },   // drowned.js 填入：畫面上的箭頭要指到哪裡
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開
   // 強敵、能力、主線、颱風、隨機故事（foes / powers / story / storm / tales 填入）
@@ -165,7 +168,7 @@ export const state = {
   haunt: 8,               // 鬧鬼：到 100 主人搬家
   merit: 0, rank: 0, topRank: 0,      // 功德：滿了升位階、掉太多降位階；topRank＝到過的最高位階
 
-  dayIdx: 0, minutes: 8 * 60 + 10, dayCount: 1, isNight: false, bedtime: false,   // bedtime：主人睡著了，全屋關燈
+  dayIdx: 0, minutes: 15 * 60 + 50, dayCount: 1, isNight: false, bedtime: false,   // bedtime：主人睡著了，全屋關燈
   owner: { status: 'awake', home: true },
 
   phasing: false, sprinting: false,
@@ -216,7 +219,13 @@ export const player = { x: 2.15, z: 12.6, yaw: 0.7, pitch: -0.05, y: 0.75 };
 // ---------- 數值規則 ----------
 export const power = id => state.powers[id] || 0;
 export const PUNCH_MANA = 3;   // 每揮一拳要的神力，沒打中也算
-export function punchDamage() { return 25 + state.rank * 5 + power('fist') * 12; }
+// 位階＝戰力。惡靈體力 240：見習要打 24 拳（還沒打完自己先倒），地基主 15 拳剛好拚得過，資深 10 拳，鎮宅 6 拳，正神 4 拳
+export const PUNCH = [10, 16, 26, 40, 60];   // 每一拳的傷害
+export const GUARD = [30, 36, 44, 54, 66];   // 挨多少傷害才會被打倒（每秒消退 1）
+export const EVIL_HP = 240, EVIL_HIT = 10;
+export function punchDamage() { return Math.round(PUNCH[state.rank] * (1 + 0.3 * power('fist'))); }
+export const guardMax = () => GUARD[state.rank];
+export const punchesFor = hp => Math.max(1, Math.ceil(hp / punchDamage()));
 // 功德每到一個門檻就能選一個新能力；升階的那幾次剛好也在裡面
 export const POWER_AT = [60, 150, 270, 420, 615, 840, 1140, 1500];
 export const nextPower = () => POWER_AT[state.powerNo] ?? 1500 + (state.powerNo - POWER_AT.length + 1) * 375;
@@ -254,11 +263,12 @@ export function addMerit(n) {
   state.merit = Math.max(0, state.merit + n);
   state.daily.merit += state.merit - before;   // 功德不會低於 0，結算只記真的扣掉的
   while (state.rank < RANKS.length - 1 && state.merit >= RANKS[state.rank + 1].at) {
+    const was = punchesFor(EVIL_HP);
     state.rank++;
     state.maxMana += 20;
     if (state.rank > state.topRank) { state.topRank = state.rank; state.mana = state.maxMana; }   // 降下來再升回去不重複補滿
     SFX.holy();
-    hooks.banner(T`升階・${RANKS[state.rank].title}`, 'good', '神力上限 +20　揮拳更強');
+    hooks.banner(T`升階・${RANKS[state.rank].title}`, 'good', T`神力上限 +20　打惡靈從 ${was} 拳變成 ${punchesFor(EVIL_HP)} 拳`);
     hooks.rankUp(state.rank);
   }
   while (state.rank > 0 && state.merit < RANKS[state.rank].at - DEMOTE) {
@@ -283,7 +293,8 @@ export function clockText() {
   return `${tr(WEEKDAYS[state.dayIdx])} ${hh}:${mm}`;
 }
 export function ownerSchedule() {
-  const m = state.minutes, pf = state.lore.profile;
+  const m = state.minutes, pf = state.lore.profile, mode = state.story.owner;
+  if (mode) return mode === 'bed' ? { status: 'asleep', spot: 'bed' } : { status: 'awake', spot: 'sofa' };   // 主線那一夜
   if (pf === 'night') {
     if (m < 5 * 60) return { status: 'awake', spot: 'desk' };
     if (m < 13 * 60) return { status: 'asleep', spot: 'bed' };

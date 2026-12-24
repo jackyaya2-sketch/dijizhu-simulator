@@ -1,5 +1,5 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
-import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES, power } from './core.js';
+import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES, power, PUNCH, EVIL_HP } from './core.js';
 import { IDENT, GUIDE, STAT_GUIDE, CALM_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE, MEMORIES } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
@@ -285,7 +285,7 @@ export function openCodex() {
     section('身世', MEMORIES.map((m, i) => (lo.memories.includes(i) ? T`<b>${m.name}</b>　${m.gist}` : '？？？（跟著主線找到）'))) +
     section('位階', RANKS.map((r, i) => {
       const name = i === state.rank ? T`<b>▶ ${r.title}</b>` : r.title;
-      return i ? T`${name}　功德 ${r.at}　神力上限 ${100 + i * 20}、揮拳 ${25 + i * 5}` : T`${name}　功德 ${r.at}`;
+      return T`${name}　功德 ${r.at}　神力上限 ${100 + i * 20}、一拳 ${PUNCH[i]}、打惡靈約 ${Math.ceil(EVIL_HP / PUNCH[i])} 拳`;
     })) +
     `<div class="m-sec">${tr('見過的訪客')}</div><div class="codex">`;
   for (const id in IDENT) {

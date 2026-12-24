@@ -124,9 +124,10 @@ function exorcise(x) {
 const oldBar = hooks.bar;
 hooks.bar = () => (owner.poss ? [state.heldHoly ? '💧 手上就是聖物！走近一點，丟向主人' : '💧 主人被附身，鬧鬼一直漲！去拿聖物', 'danger'] : oldBar());
 // 畫面上的箭頭：先指最近的聖物，拿到手以後改指主人（或還沒附身的水鬼）
+const oldGoal = hooks.goal;
 hooks.goal = () => {
   const x = state.visitors.find(v => v.type === 'water' && v.turned && stillHere(v));
-  if (!x) return null;
+  if (!x) return oldGoal();
   if (state.heldHoly) return { ic: '💧', x: x.mesh.position.x, y: 1.9, z: x.mesh.position.z };
   const h = nearestHoly(); return h && { ic: h.label.split(' ')[0], x: h.mesh.position.x, y: h.mesh.position.y + 0.25, z: h.mesh.position.z };
 };

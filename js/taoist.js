@@ -509,7 +509,7 @@ export function updateTaoists(dt, time) {
   // 主人打電話請道士
   if (state.story.scene || state.lockIn) return;   // 主線正在演，道士晚點再來
   updateBolts(dt);
-  if (!tao.active && !tao.pending && (ownerSees() || owner.poss) && !state.movingOut && settled()) {   // 有人剛被嚇到：等他反應完再說
+  if (!tao.active && !tao.pending && (ownerSees() || owner.poss) && !state.movingOut && !hooks.storyNight() && settled()) {   // 有人剛被嚇到：等他反應完再說
     if (!owner.poss && inviteSOS()) return;   // 快要請道士了：先問要不要邀請好友，讓鬧鬼歸零
     for (const k of [3, 2, 1]) {
       if (state.haunt < TH[k] || tao.done[k]) continue;

@@ -78,11 +78,24 @@ const swap = (text, inline) => (inTaiwan() && KOFI
   ? `<button id="offer-swap" style="${SWAP};${inline ? 'display:inline;padding:0 6px' : 'display:block;margin:8px auto 0;padding:4px 6px'}">${tr(text)}</button>` : '');
 function onSwap(to) {
   const b = $('offer-swap');
-  if (b) b.onclick = () => { way = to; openOffer(); };
+  if (b) b.onclick = () => { way = to; showOffer(); };
 }
 
-export function openOffer() {
-  if (API && !inTaiwan()) ask();   // 也許剛開放，問一下，下次按就有了
+// ending：主線剛演完時傳進結局的名字，視窗最上面會先謝謝他玩到最後
+let thanks = '';
+const head = () => (thanks ? `<div class="m-title">${tr(T`🏮 結局・${thanks}`)}</div><div class="m-note"><b>${tr('謝謝你玩到最後！')}</b><br>${tr('這個故事免費給大家玩。喜歡的話，可以請開發者吃一支雞腿 🍗，支持我們寫下一個故事。')}</div>`
+  : `<div class="m-title">${tr('🪙 賽錢箱')}</div>`);
+const back = () => tr(thanks ? '先不用，繼續守這個家' : '回到遊戲');
+export function openOffer(ending = '') {
+  thanks = ending;
+  showOffer();
+  if (!ending) return;
+  const m = $('modal-body');   // 剛剛還在連點看對話，先擋一下，免得不小心點開付款頁
+  m.style.pointerEvents = 'none'; setTimeout(() => { m.style.pointerEvents = ''; }, 700);
+}
+function showOffer() {
+  // 還不知道國內的路開了沒（例如一開始網路不順）：再問一次。主線剛演完時問到了就馬上換過去，不然下次按就有了
+  if (API && !inTaiwan()) ask().then(() => { if (thanks && inTaiwan() && !way && $('modal').classList.contains('show') && $('offer-kofi')) showOffer(); });
   if (!inTaiwan() && !KOFI) {
     openModal(`<div class="m-emoji">🪙</div><div class="m-title">${tr('賽錢箱')}</div>` +
       `<div class="m-note">${tr('贊助還沒開放，謝謝你的心意。')}</div><button class="m-btn" data-close>${tr('回到遊戲')}</button>`);
@@ -129,19 +142,19 @@ export function openBoard() {
     k.scale(0.4, 0.4);
     put(k, +c.dataset.tier, { text: tr('你的留言'), name: tr('你的名字') }, true);
   }
-  $('board-offer').onclick = openOffer;
+  $('board-offer').onclick = () => openOffer();
 }
 
 // 國外：打開 Ko-fi 的頁面，金額和留言都在那邊填。這裡沒辦法知道他付了沒，所以不會跳感謝視窗
 function openKofi() {
   openModal(
-    `<div class="m-title">${tr('🪙 賽錢箱')}</div>` +
+    head() +
     `<div class="m-note">${tr('這是贊助遊戲開發者的真實付款，不會換到遊戲裡的好處。')}</div>` +
     `<div class="m-note">${tr(kofiTv
       ? 'Ko-fi 會開在新分頁，可以用 PayPal 或信用卡付款。想說的話請寫在 Ko-fi 上並選公開，過幾分鐘會在客廳電視輪流播 24 小時，金額高的先播。最多 40 字（英文字母兩個算一個字），超過會截斷。'
       : 'Ko-fi 會開在新分頁，可以用 PayPal 或信用卡付款。')}</div>` +
     `<a class="m-btn" id="offer-kofi" target="_blank" rel="noopener" href="${KOFI}">${tr('打開 Ko-fi')}</a>` +
-    `<button class="m-btn alt" data-close>${tr('回到遊戲')}</button>` + swap(vocus ? '人在台灣？改用 LINE Pay 贊助' : '人在台灣？改用新台幣付款'));
+    `<button class="m-btn alt" data-close>${back()}</button>` + swap(vocus ? '人在台灣？改用 LINE Pay 贊助' : '人在台灣？改用新台幣付款'));
   $('offer-kofi').onclick = () => { fast = Date.now() + 15 * 60000; };   // 接下來十五分鐘勤一點去拿新留言
   onSwap('tw');
 }
@@ -149,11 +162,11 @@ function openKofi() {
 // 國內：到 vocus 用 LINE Pay 付款，付完回來在這裡留言
 function openTip() {
   openModal(
-    `<div class="m-title">${tr('🪙 賽錢箱')}</div>` +
+    head() +
     `<div class="m-note">${tr('這是贊助遊戲開發者的真實付款，不會換到遊戲裡的好處。')}</div>` +
     `<div class="m-note" id="offer-note">${tr('用 LINE Pay 付款，NT$100 起，金額在贊助頁選。姓名和 Email 是開發票用的。')}<br><b>${tr('付完回到這裡，會跳出格子讓你留一句話，在客廳電視播 24 小時。')}</b></div>` +
     `<a class="m-btn" id="offer-tip" target="_blank" rel="noopener" href="${vocus}">${tr('打開贊助頁')}</a>` +
-    `<button class="m-btn alt" data-close>${tr('回到遊戲')}</button>` + swap('人在國外？改用 PayPal 贊助'));
+    `<button class="m-btn alt" data-close>${back()}</button>` + swap('人在國外？改用 PayPal 贊助'));
   $('offer-tip').onclick = () => {
     startTip();
     $('offer-note').textContent = tr('贊助頁開在新分頁了。付完款回到這裡，幾秒後就會跳出留言格。請不要關掉遊戲。');
