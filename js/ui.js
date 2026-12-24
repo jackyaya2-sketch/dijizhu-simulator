@@ -1,6 +1,6 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
 import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, PROFILES, power, PUNCH, EVIL_HP } from './core.js';
-import { IDENT, GUIDE, STAT_GUIDE, CALM_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE, MEMORIES } from './people.js';
+import { IDENT, GUIDE, STAT_GUIDE, CALM_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
 
 const $ = id => document.getElementById(id);
@@ -102,7 +102,7 @@ export function updateHUD() {
 // 數值列多高會隨螢幕變（手機上會換行），底下的提示都跟著它排
 {
   const hud = $('hud');
-  const sync = () => document.documentElement.style.setProperty('--hud-b', `${hud.offsetTop + hud.offsetHeight}px`);
+  const sync = () => { const s = document.documentElement.style; s.setProperty('--hud-b', `${hud.offsetTop + hud.offsetHeight}px`); s.setProperty('--hud-r', `${hud.offsetLeft + hud.offsetWidth}px`); };
   new ResizeObserver(sync).observe(hud);
   window.addEventListener('resize', sync);
   sync();
@@ -147,7 +147,7 @@ export const dialog = {
     show($('dlg-name'), speaker);
     $('dlg-page').textContent = lines.length > 1 ? `1/${lines.length}` : '';
     $('dialog').className = `show ${style}`;
-    document.body.classList.toggle('story-talk', style === 'story');
+    document.body.classList.toggle('story-talk', style === 'story'); document.body.classList.add('talking');
     this.draw();
   },
   update(dt) {
@@ -169,7 +169,7 @@ export const dialog = {
     if (this.idx >= this.lines.length) {
       this.active = false;
       $('dialog').className = '';
-      document.body.classList.remove('story-talk');
+      document.body.classList.remove('story-talk', 'talking');
       const cb = this.onDone; this.onDone = null;
       if (cb) cb();
       return;
@@ -265,15 +265,27 @@ export function choose(title, note, options, cls = '') {   // cls='cards'：三�
 
 const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活人・壞人', deity: '靈・神明', wander: '靈・孤魂野鬼', evil: '靈・惡靈', flag: '靈・黑令旗', ancestor: '靈・祖先', reaper: '靈・官差', imp: '靈・惡靈',
   water: '靈・惡靈', hungry: '靈・餓鬼', peer: '靈・同行', fake: '靈・邪祟', foe: '靈・強敵', sister: '靈・故人', guest: '靈・客人' };
-export const codexParts = [];   // 主線、老物件、能力…由各自的檔案放進來，每個回傳 { name, items, btn }
+export const codexParts = [];   // 老物件、能力…由各自的檔案放進來，每個回傳 { name, items, btn }
 const section = (name, items) => `<div class="m-sec">${tr(name)}</div><ul class="m-list">${items.map(x => `<li>${tr(x)}</li>`).join('')}</ul>`;
+// 手札分兩頁：手札（玩法、屋主、見過的訪客）和主線（任務、線索、說過的話）
+const TABS = [['guide', '📖 手札'], ['main', '📜 主線']];
+const tabBar = on => `<div class="m-tabs">${TABS.map(([id, name]) => `<button class="m-tab${id === on ? ' on' : ''}" data-tab="${id}">${tr(name)}</button>`).join('')}</div>`;
+const wireTabs = () => { for (const b of $('modal-body').querySelectorAll('[data-tab]')) b.onclick = () => (b.dataset.tab === 'main' ? openStory() : openCodex()); $('modal-body').scrollTop = 0; };
+export function openStory() {
+  const p = hooks.storyPage();
+  if (!p) return;
+  openModal(`<div class="m-title">${tr('📖 地基主手札')}</div>${tabBar('main')}${p.html}` +
+    (p.btn ? `<button class="m-btn alt" id="story-btn">${tr(p.btn.text)}</button>` : '') + `<button class="m-btn" data-close>${tr('闔上手札')}</button>`);
+  wireTabs();
+  if (p.btn) $('story-btn').onclick = () => { if (p.btn.stay) { p.btn.fn(); openStory(); return; } $('modal').className = ''; state.paused = false; p.btn.fn(); };
+}
 export function openCodex() {
   const lo = state.lore, pf = PROFILES[lo.profile];
   const owner = [T`第 ${lo.ownerNo + (lo.moved || 0)} 任・<b>${pf.name}</b>：${pf.note}`];
   if (pf.hauntK > 1) owner.push(T`這位屋主的鬧鬼漲得比較快，是上面數字的 ${pf.hauntK} 倍。`);
   if (pf.hauntK < 1) owner.push(T`這位屋主的鬧鬼漲得比較慢，是上面數字的 ${pf.hauntK} 倍。`);
   const parts = codexParts.map(f => f());
-  let html = `<div class="m-title">${tr('📖 地基主手札')}</div>` +
+  let html = `<div class="m-title">${tr('📖 地基主手札')}</div>${tabBar('guide')}` +
     parts.map((p, i) => section(p.name, p.items) + (p.btn ? `<button class="m-btn alt" data-part="${i}">${tr(p.btn.text)}</button>` : '')).join('') +
     section('怎麼降低鬧鬼', CALM_GUIDE) +
     section('怎麼分辨', GUIDE) +
@@ -282,7 +294,6 @@ export function openCodex() {
     section('道士', TAO_GUIDE) +
     section('民俗', LORE_GUIDE) +
     section('屋主', owner) +
-    section('身世', MEMORIES.map((m, i) => (lo.memories.includes(i) ? T`<b>${m.name}</b>　${m.gist}` : '？？？（跟著主線找到）'))) +
     section('位階', RANKS.map((r, i) => {
       const name = i === state.rank ? T`<b>▶ ${r.title}</b>` : r.title;
       return T`${name}　功德 ${r.at}　神力上限 ${100 + i * 20}、一拳 ${PUNCH[i]}、打惡靈約 ${Math.ceil(EVIL_HP / PUNCH[i])} 拳`;
@@ -296,6 +307,7 @@ export function openCodex() {
   }
   html += `</div><button class="m-btn" data-close>${tr('闔上手札')}</button>`;
   openModal(html);
+  wireTabs();
   for (const b of $('modal-body').querySelectorAll('[data-part]')) b.onclick = () => { $('modal').className = ''; state.paused = false; parts[+b.dataset.part].btn.fn(); };
 }
 

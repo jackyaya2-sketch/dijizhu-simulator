@@ -12,6 +12,7 @@ import { IDENT, WISHES, buildFigure, animateFigure, randomLook, makeLabel, setLa
 import { parcel, suitcase as suitcaseKit, buildFlag, footprint, jossSticks, JOSS_AT } from './figures.js';
 import { live } from './shade.js';
 import { evilForm, bathFoam, catRunner, clawMarks } from './acts.js';
+import { hungryForm } from './forms.js';
 import { Puffs } from './fx.js';
 import { gaze, clock } from './gaze.js';
 import { toast, banner, flash, dialog, Bubble, renderQuests } from './ui.js';
@@ -577,13 +578,12 @@ function reveal(v, text = null, tone = 'neutral', sub = '') {
   if (text) banner(text, tone, sub, first && v.form ? 1100 : 0);   // 現形時先讓你看清楚那張臉，字晚一點才出來
 }
 // 惡靈、冒牌神明被識破：電燈亂閃、畫面邊緣一片血紅，露出真面目
-function showTrueForm(v) {
-  v.form = (v.def.form || evilForm)(v.fig); v.formK = 0; v.bubH += 0.42;
+function showTrueForm(v) { takeForm(v, v.def.form || evilForm); v.bubH += 0.42; dreadAt(v.mesh.position); }
+function takeForm(v, make, smoke = 0x0b0410) {
+  v.form = make(v.fig); v.formK = 0;
   v.fig.mat.uniforms.uGlow.value.set(v.def.glow ?? 0xff2412); v.fig.mat.uniforms.uSolid.value = 0.93;
-  const m = new Puffs(20, 0x0b0410); scene.add(m.mesh);
+  const m = new Puffs(20, smoke); scene.add(m.mesh);
   v.form.smoke = { puffs: m, list: Array.from({ length: 20 }, (_, i) => ({ k: i / 20, a: i * 2.4, x: 0, z: 0, live: false })) };
-  const p = v.mesh.position;
-  dreadAt(p);
 }
 // 可怕的東西現身：全屋電燈亂閃、低沉的轟鳴、畫面震一下、邊緣變色。look＝畫面邊緣的顏色（'' 血紅、'violet' 紫、'deep' 深藍）
 export function dreadAt(p, color = 0xff2a14, look = '') {
@@ -598,7 +598,7 @@ function haunting(v, dt, t) {
   for (const s of f.smoke.list) {   // 身上一直冒黑煙，走過的地方留下一道
     s.k += dt * 0.55;
     if (s.k >= 1 || !s.live) { if (s.k >= 1) s.k -= 1; s.live = true; s.x = p.x + Math.sin(s.a) * 0.24; s.z = p.z + Math.cos(s.a) * 0.24; s.a += 1.7; }
-    f.smoke.puffs.set(f.smoke.list.indexOf(s), s.x + Math.sin(t + s.a) * 0.1, 0.1 + s.k * 1.7, s.z, 0.35 + s.k * 0.65, Math.sin(s.k * Math.PI) * 0.62 * v.formK, s.a + t * 0.4);
+    f.smoke.puffs.set(f.smoke.list.indexOf(s), s.x + Math.sin(t + s.a) * 0.1, 0.1 + s.k * (f.low ? 0.7 : 1.7), s.z, 0.35 + s.k * 0.65, Math.sin(s.k * Math.PI) * 0.62 * v.formK, s.a + t * 0.4);
   }
   f.smoke.puffs.flush();
 }
@@ -1361,14 +1361,30 @@ function calm(v) {
 
 // 驅逐：用拳頭或丟東西把靈體打出家門。走得掉，但功德很低
 const EXPEL_MERIT = 1;
+const SIN = 40;   // 對神明、祖先、鬼差動手：一次就扣這麼多
 const FIST = { lead: 0.22 }, LAST = { ...FIST, last: true };   // 拳頭飛過去要的時間（acts.js）；最後一下
 const expel = v => gaze([v], () => {
   sendOff(v); v.cowerT = 0;
-  say(v, v.side === 'deity' ? '哼，老夫走就是了。' : v.side === 'flag' ? '這筆債，我記下了。' : '我走、我走…');
-  addMerit(EXPEL_MERIT);   // 沒看懂他就動手，不算看對
+  if (v.side === 'hungry') crawlOff(v);
+  else say(v, v.side === 'deity' ? '哼，老夫走就是了。' : v.side === 'flag' ? '這筆債，我記下了。' : '我走、我走…');
   SFX.phase();
+  if (v.side === 'deity') { addMerit(-20); toast('💢 你把神明趕出去了（功德-20）'); return; }
+  addMerit(EXPEL_MERIT);   // 沒看懂他就動手，不算看對
   toast(T`💨 把${v.def.name}趕出去了（功德+${EXPEL_MERIT}，用打的功德很低）`);
 }, LAST);
+// 餓鬼被打跑：面向你現出原形嘶吼一聲，再四肢著地飛快爬出家門
+const CRAWL = 5.4;
+function crawlOff(v) {
+  const p = v.mesh.position;
+  takeForm(v, hungryForm, 0x3a2a1c); v.bubH = 1.45;
+  v.mesh.rotation.y = Math.atan2(player.x - p.x, player.z - p.z);
+  v.stun = 1.15;   // 這段時間在變身，還沒開始爬
+  document.getElementById('banner').className = '';   // 大字先收起來，才看得到他變身
+  resetTasks(v, leave({ speed: CRAWL }));
+  say(v, ['嘶——！好餓啊！', '嘶——！我只是想吃一口！']);
+  SFX.shriek(); state.shakeTime = Math.max(state.shakeTime, 0.3);
+  sparks.burst(p.x, 0.7, p.z, { n: 26, r: 1.1, up: 0.6, color: 0xff9a3a, size: 0.14, dur: 0.8 });
+}
 const DARK = v => v.side === 'evil' || v.side === 'foe' || v.side === 'sister';
 // 一次打到好幾個：開燈驅邪、顯靈雷
 function blast(hits, dmg, stun) {
@@ -1407,16 +1423,16 @@ function hurt(v, dmg, src) {
   if (v.side === 'reaper') {
     if (v.atkCd > 0) return;
     v.atkCd = 2;
-    reveal(v, first ? '你竟敢攔鬼差！' : null, 'bad', '妨礙公務　功德 -10');
+    reveal(v, v.sin ? null : '你竟敢攔鬼差！', 'bad', '妨礙公務　功德 -40');
     if (v.mate) reveal(v.mate);
     say(v, '放肆！');
-    addMerit(-10); judged(v, false);
-    hitPlayer(20);
+    if (!v.sin) { v.sin = true; if (v.mate) v.mate.sin = true; addMerit(-SIN); }
+    judged(v, false); hitPlayer(20);
     return;
   }
   if (v.side === 'ancestor') {
-    reveal(v, '你打了這家的祖先！', 'bad', '香火 -10　功德 -8');
-    addIncense(-10); addMerit(-8); judged(v, false);
+    reveal(v, '你打了這家的祖先！', 'bad', '香火 -10　功德 -40');
+    addIncense(-10); addMerit(-SIN); judged(v, false);
     banish(v, '不肖的家神…');
     return;
   }
@@ -1440,7 +1456,7 @@ function hurt(v, dmg, src) {
     reveal(v, '你打了隔壁的地基主！', 'bad', '土地公來訓話　功德 -8');
     addMerit(-8); judged(v, false);
     banish(v, '你這人怎麼這樣！');
-    dialog.open('土地公', ['自己人也打？', '厝邊要互相照應。', '下次看清楚再出手。']);
+    hooks.elder(['自己人也打？', '厝邊要互相照應。', '下次看清楚再出手。'], null, { style: '' });
     return;
   }
   if (v.side === 'fake') {
@@ -1451,7 +1467,11 @@ function hurt(v, dmg, src) {
     return;
   }
   if (v.side === 'deity') {
-    if (!v.revealed) reveal(v, '啊…他是神明！', 'bad', '動手趕神明，得不到什麼功德');
+    if (!v.sin) {
+      v.sin = true;
+      reveal(v, '啊…他是神明！', 'bad', '對神明動手，大不敬　功德 -40');
+      addMerit(-SIN); judged(v, false);
+    }
     v.hp -= dmg;
     flash('rgba(253,224,71,0.5)');
     if (v.hp <= 0) expel(v); else say(v, '沒大沒小！');
@@ -1472,7 +1492,7 @@ function hurt(v, dmg, src) {
     return;
   }
   if (v.side === 'wander' || v.side === 'hungry') {
-    reveal(v, first ? (v.side === 'hungry' ? '原來是餓鬼…' : '原來是孤魂野鬼…') : null, 'bad', v.side === 'hungry' ? '他只是餓，分他一口功德更高' : '他沒有惡意，打走他功德很低');
+    reveal(v, first && !(v.side === 'hungry' && v.hp <= dmg) ? (v.side === 'hungry' ? '原來是餓鬼…' : '原來是孤魂野鬼…') : null, 'bad', v.side === 'hungry' ? '他只是餓，分他一口功德更高' : '他沒有惡意，打走他功德很低');
     v.cowerT = 2.5; v.hp -= dmg;
     if (v.hp <= 0) expel(v); else say(v, '別、別打我…');
     return;
@@ -1658,8 +1678,8 @@ function answerBow(v) {
     return;
   }
   if (v.side === 'fake') {
-    reveal(v, '上當了！他是冒牌神明', 'bad', '香火被吸走　香火 -10');
-    addIncense(-10); judged(v, false);
+    reveal(v, '上當了！他是冒牌神明', 'bad', '香火被吸走　香火 -10　功德 -30');
+    addIncense(-10); addMerit(-30); judged(v, false);
     banish(v, '哈哈哈，多謝款待。');
     return;
   }
@@ -2051,6 +2071,7 @@ export function updateVisitors(dt, t) {
     }
     // 腳步聲：只有活人有
     if (v.cls === 'human' && v.moving) footstep(v, dt, v.pose === 'sneak' ? 0.3 : 1);
+    if (v.form?.low && v.moving && (v.tapT = (v.tapT || 0) - dt) <= 0) { v.tapT = 0.085; if (dP < 11) SFX.step(0.07 * (1 - dP / 11)); }   // 餓鬼手腳並用，噠噠噠地爬
     pose(v, dt, t, dP);
   }
 }
@@ -2201,7 +2222,7 @@ export function directorTick() {
     if (packed && (type === 'flagOwner' || LINGER.has(type))) return false;
     if (type === 'flagOwner') return !hasFlag && state.story.ch > 1;
     if (IDENT[type]?.side === 'foe') return hooks.foeOk(type);
-    if (type === 'water' && hooks.storyNight()) return false;   // 他會附身，主線會演不下去
+    if (type === 'water' && hooks.storyOn()) return false;   // 他會附身，主線會演不下去
     if (type === 'streamer' && state.haunt < 40) return false;
     if (type === 'reaper' && (!prey || all > 2)) return false;   // 屋裡有還沒被收走的鬼、又還有空位才來
     if (type === 'hexer' && state.lore.charm) return false;

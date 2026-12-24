@@ -15,7 +15,7 @@ import { foesTick, foesDawn } from './foes.js';
 import { drownedTick, drownedDawn } from './drowned.js';
 import { stormTick, stormDawn } from './storm.js';
 import { prepare } from './figures.js';
-import { storyTick, storyDawn, startStory } from './story.js';
+import { elder, storyTick, storyDawn, startStory } from './story.js';
 import { talesTick, talesDawn } from './tales.js';
 import { saveNow, saveTick, startSaving, loadSave, savedDay, backToDawn, clearSave } from './save.js';
 import { T } from './i18n.js';
@@ -61,7 +61,7 @@ function advanceMinutes(n, skipped = false) {
 let tick = 0;
 function secondTick() {
   tick++;
-  const held = hooks.storyNight() && state.minutes >= 240 && state.minutes < 330;   // 主線今晚的份還沒演完，天不會亮
+  const held = hooks.storyStay() && state.minutes >= 240 && state.minutes < 330;   // 主線今晚的份還沒演完，天不會亮
   if (!state.story.scene && !state.lockIn && !held) advanceMinutes(2);   // 現實 1 秒 = 遊戲 2 分鐘，一天約 12 分鐘
   // 神力回復：香火越旺回得越快
   if (tick % 4 === 0) gainMana((state.incense >= 70 ? 2 : 1) + power('rich'));
@@ -98,9 +98,9 @@ let skipAt = -1e9;
 $('btn-skip').onclick = () => {
   if (state.paused || state.gameOver || dialog.active) return;
   if (state.story.scene || state.lockIn) { toast('⏭️ 現在不能快轉'); return; }
-  if (hooks.storyNight()) { toast('⏭️ 天亮以前，先把今晚的事做完'); return; }
+  if (hooks.storyStay()) { toast('⏭️ 天亮以前，先把今晚的事做完'); return; }
   const to = hooks.skipTo();
-  if (to) { hooks.jumpTo(to); SFX.phase(); toast('⏭️ 直接到天黑'); updateHUD(); return; }   // 主線第二天的白天：準備好了就直接到晚上
+  if (to) { hooks.jumpTo(to); SFX.phase(); toast(to === 480 ? '⏭️ 直接到早上' : '⏭️ 直接到天黑'); updateHUD(); return; }   // 在等下一段主線：直接跳到那個時候
   // 連按可以一分鐘內跳過一整天、把每天的次數刷回來，所以每次要隔 8 秒
   if (performance.now() - skipAt < 8000) { toast('⏭️ 才剛快轉過，等一下再按'); return; }
   skipAt = performance.now();
@@ -118,6 +118,7 @@ function advance(dt) {
   simT += dt;
   if (state.shakeTime > 0) state.shakeTime -= dt;
   gazeTick(dt);
+  if (dialog.active) return;   // 鏡頭轉到了、對話剛打開：這一格起就停住，不然主線會以為還沒說，再叫他說一次
   updatePlayer(dt, simT);
   const wait = gazing();
   if (wait) holdStill(dt, simT);
@@ -129,7 +130,7 @@ function advance(dt) {
   while (acc >= 1) { acc -= 1; secondTick(); }
 }
 // 主線人物做工細，第一次要花一點時間準備：趁標題或視窗開著、畫面不動的時候先做好，出場才不會頓一下
-const AHEAD = ['seven', 'eight', 'alan', 'earth'];
+const AHEAD = ['earth', 'alan', 'seven', 'eight'];   // 土地公一開場就會出現
 let still = 0;
 function frame() {
   requestAnimationFrame(frame);
@@ -153,7 +154,7 @@ showStart(() => {
   try { again = loadSave(); } catch (e) { console.warn('進度讀不回來，重新開始：', e); clearSave(); location.reload(); return; }
   startStory(); startSaving();
   if (again) { banner(T`第 ${state.dayCount} 天`, 'holy', '歡迎回來，接著守這個家'); return; }
-  dialog.open('土地公的叮嚀', [
+  elder([
     '新來的地基主，聽好。',
     '進這扇門的，不一定是人。',
     '活人看不見你，靈體會回頭看你。',
@@ -162,7 +163,7 @@ showStart(() => {
     '對了，客廳電視旁邊有個賽錢箱。',
     '投錢支持開發者，名字和想說的話會上電視。',
     '今晚的風不太對。天黑以後，顧好大門。',
-  ]);
+  ], null, { name: '土地公的叮嚀', style: '' });
 }, savedDay(), clearSave);
 window.__state = state;
 window.__player = player;

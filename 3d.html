@@ -12,12 +12,12 @@
   <meta property="og:url" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/" />
   <meta property="og:title" content="我愛雞腿｜地基主模擬器" />
   <meta property="og:description" content="你家進門的，是人還是鬼？扮演沒人看得見的地基主，守住這個家。免費，手機打開就能玩。I Love Drumsticks: House Guardian Simulator" />
-  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=4759349e" />
+  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=8933d0fc" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="720" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=4759349e" media="(orientation: landscape)" />
-  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=4759349e" media="(orientation: portrait)" />
+  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=8933d0fc" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=8933d0fc" media="(orientation: portrait)" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     #modal-body, #modal-body * { touch-action: pan-y; }
@@ -296,6 +296,7 @@
     .story-talk #cine::before, .story-talk #cine::after { transform: none; }
     #hud, #quests, #action-cluster, #fabs, #joystick-zone, #sense { transition: opacity 0.3s ease; }
     .story-talk :is(#hud, #quests, #action-cluster, #fabs, #joystick-zone, #sense, #status-bar, #hint-bar, #aim-pill, #crosshair) { opacity: 0 !important; }
+    .talking :is(#aim-pill, #sense) { opacity: 0 !important; }   /* 有人在說話：準星提示別擋住他 */
     .story-talk #cine { pointer-events: auto; cursor: pointer; }   /* 點畫面任何地方都能繼續，也不會按到藏起來的按鈕 */
     #dialog.story, #modal.story #modal-body {
       color: #2a1a10; border: 0; border-radius: 2px;
@@ -368,6 +369,17 @@
     .m-grade { font-family: var(--serif); font-size: 30px; font-weight: 900; letter-spacing: 0.2em; margin: 12px 0 4px; color: #fff7cc; }
     .m-note { font-size: 13px; line-height: 1.6; opacity: 0.88; margin: 10px 0; }
     .m-sec { font-size: 12px; font-weight: 800; color: var(--gold); text-align: left; margin: 14px 0 6px; letter-spacing: 0.1em; }
+    /* 手札上面的兩個分頁 */
+    .m-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0 4px; }
+    .m-tab { padding: 10px 6px; border: 1px solid rgba(216,179,106,0.45); border-radius: 3px; background: rgba(255,255,255,0.06); color: #f3e3c0; font-family: var(--serif); font-size: 15px; font-weight: 900; cursor: pointer; }
+    .m-tab.on { background: #7f1d1d; border-color: var(--gold); color: #fde68a; }
+    .m-now { margin: 12px 0 0; padding: 11px 14px; text-align: left; border-left: 3px solid #fbbf24; background: rgba(251,191,36,0.12); font-size: 14px; font-weight: 700; line-height: 1.6; color: #fde9b5; }
+    .st { margin-top: 8px; text-align: left; border: 1px solid rgba(216,179,106,0.3); border-radius: 4px; background: rgba(255,255,255,0.04); }
+    .st summary { padding: 10px 12px; font-family: var(--serif); font-size: 15px; font-weight: 900; color: #fde68a; cursor: pointer; }
+    .st.off { padding: 10px 12px; opacity: 0.5; font-family: var(--serif); font-size: 15px; font-weight: 900; }
+    .st > p { margin: 0; padding: 0 12px 10px; font-size: 13px; line-height: 1.7; }
+    .st > p.gist { color: #fde9b5; font-weight: 700; }
+    .st > p b { display: block; font-size: 12px; color: var(--gold); }
     .m-list { margin: 0; padding-left: 18px; text-align: left; font-size: 12.5px; line-height: 1.7; opacity: 0.92; }
     .m-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); gap: 6px; margin: 12px 0; }
     .m-grid div { background: rgba(255,255,255,0.07); border-radius: 4px; padding: 8px 4px; }
@@ -402,7 +414,7 @@
     #offer-num, #offer-msg, #offer-name { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
     /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
     #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
-    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=4759349e) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
+    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=8933d0fc) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
     #modal.start::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16,9,5,0.86), rgba(16,9,5,0.62) 30%, rgba(16,9,5,0) 62%), linear-gradient(0deg, rgba(16,9,5,0.5), transparent 34%); }
     @keyframes drift { to { transform: scale(1.05) translate(-0.9%, -0.7%); } }
     #modal.start #modal-body {
@@ -418,7 +430,7 @@
     #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
     #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
     @media (orientation: portrait) {
-      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=4759349e); background-position: 42% 50%; }
+      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=8933d0fc); background-position: 42% 50%; }
       #modal.start::after { background: linear-gradient(0deg, rgba(16,9,5,0.92), rgba(16,9,5,0.5) 13%, transparent 26%), radial-gradient(ellipse 90% 15% at 50% 27%, rgba(16,9,5,0.72), transparent); }
       #modal.start #modal-body { width: 100%; height: 100%; margin: 0; text-align: center; }
       .s-title { position: absolute; left: 0; right: 0; top: 20%; font-size: min(18vw, 110px); }
@@ -551,6 +563,23 @@
       html[lang=en] #toast-box { max-width: 44vw; }
     }
     @media (max-width: 720px) and (orientation: portrait) { html[lang=en] #hud-title i { display: none; } }
+    /* 視窗不夠寬時，置中的提示會壓到左上角的數值框：改放在數值框右邊的空位 */
+    @media (min-width: 721px) and (min-height: 501px) { #quests { top: calc(var(--hud-b, 158px) + 8px); } }
+    @media (min-width: 1501px) and (min-height: 501px) { .guiding #toast-box { top: 112px; } }
+    @media (min-width: 721px) and (max-width: 1500px) and (min-height: 501px) {
+      html #status-bar, html #toast-box { left: calc((100vw + var(--hud-r, 380px)) / 2); width: max-content; max-width: calc(100vw - var(--hud-r, 380px) - 24px); }
+      html[lang=en] #status-bar, html[lang=en] #toast-box { max-width: calc(100vw - var(--hud-r, 380px) - 24px); }
+      #status-bar { top: 12px; white-space: normal; text-align: center; border-radius: 18px; }
+      #toast-box { top: 68px; }
+      .toast { max-width: 100%; }
+    }
+    @media (orientation: landscape) and (max-height: 500px) {
+      .quest, html[lang=en] .quest { max-width: 27vw; }
+      .guiding #toast-box { margin-top: 12px; }
+      html[lang=en] #status-bar { max-width: 41vw; }
+      html[lang=en] #status-bar.guide { font-size: 13px; }
+      html[lang=en].guiding #toast-box, html[lang=en] .guiding #toast-box { margin-top: 20px; }
+    }
   </style>
 </head>
 <body>
@@ -626,49 +655,49 @@
 
   <script type="importmap">
   { "imports": {
-    "./js/acts.js": "./js/acts.js?v=4759349e",
-    "./js/art.js": "./js/art.js?v=4759349e",
-    "./js/bolt.js": "./js/bolt.js?v=4759349e",
-    "./js/build.js": "./js/build.js?v=4759349e",
-    "./js/cast.js": "./js/cast.js?v=4759349e",
-    "./js/core.js": "./js/core.js?v=4759349e",
-    "./js/decor.js": "./js/decor.js?v=4759349e",
-    "./js/donate.js": "./js/donate.js?v=4759349e",
-    "./js/drowned.js": "./js/drowned.js?v=4759349e",
-    "./js/en.js": "./js/en.js?v=4759349e",
-    "./js/enstory.js": "./js/enstory.js?v=4759349e",
-    "./js/figures.js": "./js/figures.js?v=4759349e",
-    "./js/foes.js": "./js/foes.js?v=4759349e",
-    "./js/forms.js": "./js/forms.js?v=4759349e",
-    "./js/fx.js": "./js/fx.js?v=4759349e",
-    "./js/gaze.js": "./js/gaze.js?v=4759349e",
-    "./js/guardian.js": "./js/guardian.js?v=4759349e",
-    "./js/guide.js": "./js/guide.js?v=4759349e",
-    "./js/holy.js": "./js/holy.js?v=4759349e",
-    "./js/i18n.js": "./js/i18n.js?v=4759349e",
-    "./js/kit.js": "./js/kit.js?v=4759349e",
-    "./js/lore.js": "./js/lore.js?v=4759349e",
-    "./js/models.js": "./js/models.js?v=4759349e",
-    "./js/nav.js": "./js/nav.js?v=4759349e",
-    "./js/nozoom.js": "./js/nozoom.js?v=4759349e",
-    "./js/people.js": "./js/people.js?v=4759349e",
-    "./js/player.js": "./js/player.js?v=4759349e",
-    "./js/powers.js": "./js/powers.js?v=4759349e",
-    "./js/save.js": "./js/save.js?v=4759349e",
-    "./js/shade.js": "./js/shade.js?v=4759349e",
-    "./js/share.js": "./js/share.js?v=4759349e",
-    "./js/slides.js": "./js/slides.js?v=4759349e",
-    "./js/stage.js": "./js/stage.js?v=4759349e",
-    "./js/storm.js": "./js/storm.js?v=4759349e",
-    "./js/story.js": "./js/story.js?v=4759349e",
-    "./js/tales.js": "./js/tales.js?v=4759349e",
-    "./js/taoist.js": "./js/taoist.js?v=4759349e",
-    "./js/tvstyles.js": "./js/tvstyles.js?v=4759349e",
-    "./js/ui.js": "./js/ui.js?v=4759349e",
-    "./js/visitors.js": "./js/visitors.js?v=4759349e",
-    "./js/world.js": "./js/world.js?v=4759349e"
+    "./js/acts.js": "./js/acts.js?v=8933d0fc",
+    "./js/art.js": "./js/art.js?v=8933d0fc",
+    "./js/bolt.js": "./js/bolt.js?v=8933d0fc",
+    "./js/build.js": "./js/build.js?v=8933d0fc",
+    "./js/cast.js": "./js/cast.js?v=8933d0fc",
+    "./js/core.js": "./js/core.js?v=8933d0fc",
+    "./js/decor.js": "./js/decor.js?v=8933d0fc",
+    "./js/donate.js": "./js/donate.js?v=8933d0fc",
+    "./js/drowned.js": "./js/drowned.js?v=8933d0fc",
+    "./js/en.js": "./js/en.js?v=8933d0fc",
+    "./js/enstory.js": "./js/enstory.js?v=8933d0fc",
+    "./js/figures.js": "./js/figures.js?v=8933d0fc",
+    "./js/foes.js": "./js/foes.js?v=8933d0fc",
+    "./js/forms.js": "./js/forms.js?v=8933d0fc",
+    "./js/fx.js": "./js/fx.js?v=8933d0fc",
+    "./js/gaze.js": "./js/gaze.js?v=8933d0fc",
+    "./js/guardian.js": "./js/guardian.js?v=8933d0fc",
+    "./js/guide.js": "./js/guide.js?v=8933d0fc",
+    "./js/holy.js": "./js/holy.js?v=8933d0fc",
+    "./js/i18n.js": "./js/i18n.js?v=8933d0fc",
+    "./js/kit.js": "./js/kit.js?v=8933d0fc",
+    "./js/lore.js": "./js/lore.js?v=8933d0fc",
+    "./js/models.js": "./js/models.js?v=8933d0fc",
+    "./js/nav.js": "./js/nav.js?v=8933d0fc",
+    "./js/nozoom.js": "./js/nozoom.js?v=8933d0fc",
+    "./js/people.js": "./js/people.js?v=8933d0fc",
+    "./js/player.js": "./js/player.js?v=8933d0fc",
+    "./js/powers.js": "./js/powers.js?v=8933d0fc",
+    "./js/save.js": "./js/save.js?v=8933d0fc",
+    "./js/shade.js": "./js/shade.js?v=8933d0fc",
+    "./js/share.js": "./js/share.js?v=8933d0fc",
+    "./js/slides.js": "./js/slides.js?v=8933d0fc",
+    "./js/stage.js": "./js/stage.js?v=8933d0fc",
+    "./js/storm.js": "./js/storm.js?v=8933d0fc",
+    "./js/story.js": "./js/story.js?v=8933d0fc",
+    "./js/tales.js": "./js/tales.js?v=8933d0fc",
+    "./js/taoist.js": "./js/taoist.js?v=8933d0fc",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=8933d0fc",
+    "./js/ui.js": "./js/ui.js?v=8933d0fc",
+    "./js/visitors.js": "./js/visitors.js?v=8933d0fc",
+    "./js/world.js": "./js/world.js?v=8933d0fc"
   } }
   </script>
-  <script type="module" src="./js/main.js?v=4759349e"></script>
+  <script type="module" src="./js/main.js?v=8933d0fc"></script>
 </body>
 </html>

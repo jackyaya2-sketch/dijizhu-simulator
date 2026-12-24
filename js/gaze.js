@@ -2,12 +2,13 @@
 // 等的時候大家都站著不動（main.js），所以反應開始時，看到的就是事情發生當下的樣子。
 import { state, player, clamp, dist2, hooks } from './core.js';
 import { sightClear } from './world.js';
-import { lagText } from './ui.js';
+import { lagText, dialog } from './ui.js';
 
 const PAUSE = 0.5;   // 鏡頭轉到以後，停多久
 const STAY = 1.6;    // 反應開始以後，再看著他多久
 const LAG = 1.5;     // 反應開始以後，過多久判定和加減分的字才出來：先看他說話、逃跑
 const FAR = 15;      // 太遠就看不清楚，不轉過去
+let level = null;                // 說話時鏡頭往下壓，說完要轉回原本的高低角度
 let now = 0, cue = null, stay = null, firing = false, lastAt = -99;   // cue：正在等的那一拍；stay：反應開始後還在看的人
 const seenAt = new WeakMap();   // 上次停下來看某個人是什麼時候
 const texts = [];               // 晚一點才出來的字：{ at 第幾秒, fn }
@@ -35,6 +36,16 @@ export function gaze(who, react, { lead = 0, gap = 0, last = false } = {}) {
   cue ||= { who: [], fns: [], lead: 0, t: 0, drag: 0, at: null, free: false, on: false };
   cue.who.push(...list); cue.fns.push(react); cue.lead = Math.max(cue.lead, lead);
 }
+// 有人要對你說話（對話框）：不管多遠、有沒有別的事，鏡頭一定先轉向他、停一下，他才開口。看不到他（隔著牆）就直接說
+// at：說話的人；也可以是一個地點 { mesh: { position }, point: true }，例如牆上的灶神、敲過的那扇門
+export const spotOf = (x, z) => ({ point: true, mesh: { position: { x, y: 0, z } } });
+export const seen = a => !!a && !a.gone && a.mesh.visible !== false && (a.point || sightClear(player.x, player.z, place(a).x, place(a).z));
+export function lookThen(at, fn) {
+  if (cue) { cue.fns.push(() => lookThen(at, fn)); return; }   // 鏡頭正轉去看別人：等那邊演完再輪到他，兩段對話才不會蓋掉彼此
+  const can = state.downT <= 0 && seen(at);
+  if (!can && !dialog.active) { fn(); return; }
+  cue = { who: can ? [at] : [], fns: [fn], lead: 0, t: 0, drag: 0, at: null, free: false, on: false, talk: can ? at : null };
+}
 // 不是你做的事（主線的姊姊幫忙打）：不動鏡頭，馬上反應
 export function noGaze(fn) {
   const was = firing; firing = true;
@@ -44,26 +55,32 @@ export function noGaze(fn) {
 const rank = a => (a.hitT > 0 || a.questOn ? -50 : a.cls || a.role ? 0 : 100) + away(a);
 function aim(c) {
   c.on = true;
-  c.at = c.who.filter(inView).sort((a, b) => rank(a) - rank(b))[0] || null;
+  c.at = c.talk || c.who.filter(inView).sort((a, b) => rank(a) - rank(b))[0] || null;
   c.from = player.yaw;
+  if (c.talk && !c.talk.point) { level ??= player.pitch; c.tilt = [player.pitch, innerWidth > innerHeight ? -0.3 : -0.16]; }   // 人往上移，才不會被對話框擋住
   c.by = c.at && away(c.at) > 0.3 ? wrap(yawTo(c.at) - player.yaw) : 0;
   if (Math.abs(c.by) < 0.05) c.by = 0;
   c.spin = c.by ? 0.18 + 0.42 * Math.abs(c.by) / Math.PI : 0;   // 轉得越多花越久，最久 0.6 秒
   c.end = Math.max(c.spin, c.lead) + PAUSE;
-  for (const a of c.who) a.bubble?.cut();   // 話講到一半就停住
+  if (!c.talk) for (const a of c.who) a.bubble?.cut();   // 話講到一半就停住
 }
 // 每一格呼叫一次
 export function gazeTick(dt) {
   now += dt;
+  if (level !== null && !cue) {   // 說完了：轉回去
+    player.pitch += (level - player.pitch) * Math.min(1, dt * 6);
+    if (Math.abs(level - player.pitch) < 0.01) level = null;
+  }
   while (texts.length && texts[0].at <= now) texts.shift().fn();
   if (!cue) { if (stay) follow(dt); return; }
   const c = cue;
   if (!c.on) aim(c);
   c.t += dt;
   if (c.by && !c.free) { const k = Math.min(1, c.t / c.spin); player.yaw = c.from + c.by * k * k * (3 - 2 * k); }
+  if (c.tilt && !c.free) { const k = Math.min(1, c.t / 0.45); player.pitch = c.tilt[0] + (c.tilt[1] - c.tilt[0]) * k * k * (3 - 2 * k); }
   if (c.t < c.end) return;
   cue = null; lastAt = now;
-  stay = c.at && !c.free ? { a: c.at, t: STAY, drag: 0 } : null;
+  stay = c.at && !c.free && !c.talk ? { a: c.at, t: STAY, drag: 0 } : null;
   for (const a of c.who) seenAt.set(a, now);
   lagText(() => noGaze(() => { for (const f of c.fns) f(); }), fn => texts.push({ at: now + LAG, fn }));
 }
@@ -75,6 +92,7 @@ function follow(dt) {
 }
 // 玩家自己在轉視角（手指移動了幾點）：動得夠明顯，就把鏡頭還給他
 export function nudge(px) {
+  if (!cue) level = null;
   if (cue && (cue.drag += px) > 30) cue.free = true;
   if (stay && (stay.drag += px) > 8) stay = null;
 }

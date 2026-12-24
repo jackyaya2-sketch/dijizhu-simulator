@@ -19,6 +19,8 @@ const LV = [
   { skin: 0xf6cda8, cloth: 0xd9302a, trim: 0xf2b63c, pants: 0xdcc79c, glow: 0xffc765, hem: 0.24, item: 'leg', shoes: true, numb: 0.22 },
   { skin: 0xf8d2ae, cloth: 0xdc2f28, trim: 0xf5bd42, pants: 0xb3231f, glow: 0xffd070, hem: 0.17, item: 'gold', shoes: true },
 ];
+// 主人的夢裡：他還活著的那一晚。同一個小孩，正常的膚色、紅紅的臉頰、腳上一雙草鞋，兩手空空
+const ALIVE = { skin: 0xf1c49c, cheek: 0xe98c78, cloth: 0x9a7350, trim: 0x6f4f36, pants: 0x5d6b80, straw: true };
 const GOLD = mt(0xf2b63c, 0.42, { m: 0.3, e: 0.16 }), GOLD2 = mt(0xb8781e, 0.5, { m: 0.2 }), BLACK = mt(0x2b2a30, 0.7, { d: CLOTH }), RED = mt(0xe0352c, 0.35), HAIR = mt(0x2a2524, 0.55), BEIGE = mt(0xefdcb4, 0.9, { d: CLOTH });
 
 // ---------- 身體的形狀：上窄下寬的小圓筒，a＝角度（0 正前方、PI 背後） ----------
@@ -85,7 +87,7 @@ function bodyOf(lv) {
 function headOf(lv) {
   const c = LV[lv], k = new Kit(), skin = mt(c.skin, 0.55);
   k.add(surf(28, 20, (u, v) => onHead(u * TAU, Math.max(0.0005, v) * PI)), skin);
-  const a = k.p.length / 3; face(k, { eyes: 'dot', scale: lv ? 0.5 : 1, prop: 0, worry: lv === 0, tilt: [-0.055, -0.02, -0.02, -0.004, 0.004][lv], cheek: lv === 0 ? 0x8a6fae : lv === 1 ? 0xe59aa0 : 0xf08470, brow: 0.015, ear: 1.22, nose: 0.021, eye: lv === 0 ? 0.043 : 0.039 }, skin, HAIR);
+  const a = k.p.length / 3; face(k, { eyes: 'dot', scale: lv ? 0.5 : 1, prop: 0, worry: lv === 0, tilt: [-0.055, -0.02, -0.02, -0.004, 0.004][lv], cheek: lv === 0 ? c.cheek || 0x8a6fae : lv === 1 ? 0xe59aa0 : 0xf08470, brow: 0.015, ear: 1.22, nose: 0.021, eye: lv === 0 ? 0.043 : 0.039 }, skin, HAIR);
   if (c.numb) paint(k, a, 0x7f9cc8, x => sm(0.258, 0.29, Math.abs(x)) * c.numb);   // 耳朵尖還有一點烏青
   if (lv === 0) {   // 亂髮：一撮一撮翹起來
     k.add(hairCap(0.95, 1.62, 2.2, 1.09), HAIR); let i = 0;
@@ -146,7 +148,13 @@ function legOf(lv) {
     k.add(soft(0.084, 0.05, 0.165, 0.024, 2, 0.006), skin, 0, -LY + 0.052, 0.026);
     for (const [z0, z1, q] of [[0.028, 0.094, 1]]) k.add(surf(14, 3, (u, v) => { const a = lerp(-HP, HP, u); return [Math.sin(a) * 0.057 * q, -LY + 0.024 + Math.cos(a) ** 0.7 * 0.066, lerp(z0, z1, v)]; }, { axis: false }), mt(0x2f76cc, 0.5));
   }
-  else { k.add(soft(0.1, 0.055, 0.17, 0.026, 3, 0.006), skin, 0, -LY + 0.03, 0.03); for (let i = 0; i < 4; i++) k.add(ball(0.0155, 7, 5), skin, -0.033 + i * 0.022, -LY + 0.022, 0.115 - Math.abs(i - 1.2) * 0.004); }
+  if (c.straw) {   // 草鞋：編的鞋底，腳背交叉兩條草繩
+    const st = mt(0xc9a05a, 0.95, { d: CLOTH }), rope = mt(0xa87f3e, 0.95, { d: CLOTH });
+    k.add(slab(rrect(0.118, 0.216, 0.054, 4), 0.026, 0.006), st, 0, -LY + 0.013, 0.03, { rx: -HP });
+    for (const s of [-1, 1]) k.add(tube([[s * 0.054, -LY + 0.028, 0.0], [s * 0.03, -LY + 0.078, 0.045], [-s * 0.02, -LY + 0.066, 0.098]], 0.009, 6, { curve: true, steps: 8 }), rope);
+    k.add(tube(arc(16, t => [Math.sin(t * PI) * 0.05, -LY + 0.085, Math.cos(t * PI) * 0.05 - 0.004]), 0.0085, 6, { caps: false }), rope);
+  }
+  if (!c.shoes) { k.add(soft(0.1, 0.055, 0.17, 0.026, 3, 0.006), skin, 0, -LY + 0.03, 0.03); for (let i = 0; i < 4; i++) k.add(ball(0.0155, 7, 5), skin, -0.033 + i * 0.022, -LY + 0.022, 0.115 - Math.abs(i - 1.2) * 0.004); }
   return softShade(k, 0, LY, 0, [], [[0, 0.42, 0, 0.17]]);
 }
 function itemOf(kind) {   // 手上拿的：空碗、白飯、雞腿、金雞腿。握把在原點、往上長
@@ -191,18 +199,18 @@ export function buildGuardian() {
   // 站進家具裡或被擋住時，透出淡淡的藍色身影，才找得到自己
   const veil = new THREE.MeshBasicMaterial({ color: 0x8fc4ff, transparent: true, opacity: 0.34, depthFunc: THREE.GreaterDepth, depthWrite: false, stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc, stencilZPass: THREE.ReplaceStencilOp });
   for (const m of Object.values(meshes)) { const q = new THREE.Mesh(m.geometry, veil); q.renderOrder = 0.5; q.raycast = () => {}; m.add(q); }
-  const bake = (lv, weak) => {   // 每一級第一次用到才做；虛弱＝同一套衣服，皮膚變回烏青
-    const key = lv + (weak ? 'w' : ''); if (cache[key]) return cache[key];
-    const skin = LV[lv].skin; if (weak) LV[lv].skin = BLUE;
-    const k = { torso: bodyOf(lv), head: headOf(lv), armL: armOf(lv, 1), armR: armOf(lv, -1), footL: legOf(lv), item: itemOf(LV[lv].item), ...(lv === 4 ? { ribL: ribbonOf(1), ribR: ribbonOf(-1) } : {}) }; LV[lv].skin = skin;
+  const bake = (lv, weak, alive) => {   // 每一級第一次用到才做；虛弱＝同一套衣服，皮膚變回烏青；alive＝夢裡還活著的樣子
+    const key = lv + (alive ? 'a' : weak ? 'w' : ''); if (cache[key]) return cache[key];
+    const was = LV[lv]; if (alive) LV[lv] = { ...was, ...ALIVE }; else if (weak) LV[lv] = { ...was, skin: BLUE };
+    const k = { torso: bodyOf(lv), head: headOf(lv), armL: armOf(lv, 1), armR: armOf(lv, -1), footL: legOf(lv), item: itemOf(LV[lv].item), ...(lv === 4 ? { ribL: ribbonOf(1), ribR: ribbonOf(-1) } : {}) }; LV[lv] = was;
     const geo = Object.fromEntries(Object.entries(k).map(([n, q]) => [n, q.geometry()])); geo.footR = geo.footL; return (cache[key] = geo);
   };
   const none = new THREE.BufferGeometry();
   const me = {
-    group: g, spin, body, head, armL, armR, footL, footR, torso, item, halo, aura, ribL, ribR, mat, pre, level: -1, weak: false, base: { head: HY },
-    dress(lv, weak = false) {
-      if (me.level === lv && me.weak === weak) return; me.level = lv; me.weak = weak;
-      const geo = bake(lv, weak); for (const n in meshes) { const m = meshes[n]; m.geometry = geo[n] || none; m.visible = !!geo[n]; for (const p of m.children) if (p.isMesh) p.geometry = m.geometry; }
+    group: g, spin, body, head, armL, armR, footL, footR, torso, item, halo, aura, ribL, ribR, mat, pre, level: -1, weak: false, alive: false, base: { head: HY },
+    dress(lv, weak = false, alive = false) {
+      if (me.level === lv && me.weak === weak && me.alive === alive) return; me.level = lv; me.weak = weak; me.alive = alive; veil.visible = !alive;
+      const geo = bake(lv, weak, alive); for (const n in meshes) { const m = meshes[n]; m.geometry = geo[n] || none; m.visible = !!geo[n]; for (const p of m.children) if (p.isMesh) p.geometry = m.geometry; }
       const col = weak ? 0x6fa8ff : LV[lv].glow; mat.uniforms.uGlow.value.set(col); halo.material.color.set(col); aura.visible = lv === 4;
     },
   };

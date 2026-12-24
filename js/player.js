@@ -1,6 +1,6 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
 import { askShare, sharePC } from './share.js';
-import { THREE, state, player, SFX, clamp, dist2, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power, guardMax, punchesFor, EVIL_HIT } from './core.js';
+import { THREE, state, player, SFX, clamp, dist2, blobShadow, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power, guardMax, punchesFor, EVIL_HIT } from './core.js';
 import {
   scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
   removeProp, POI, HOUSE, insideHouse, setPC, shuffleMahjong, fadeOccluders, scatterBurst, ROOMS, cleanDirt, rocker, fishTank, sparks,
@@ -328,6 +328,7 @@ function findTarget() {
   if (state.sitting) return state.sitting;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bestScore = 99;
+  const want = { 請教: 'stove', 托夢: 'owner' }[guiding()?.act];   // 主線正要找的人：旁邊站了別人也不會被搶走
   for (const e of interactables) {
     if (held && e.kind === 'hide') continue;   // 主按鈕留給丟東西
     const d = reach(e);
@@ -335,7 +336,7 @@ function findTarget() {
     const dx = tmp.x - player.x, dz = tmp.z - player.z;
     const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
     const score = d - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0) + (e.kind === 'seat' ? 0.45 : 0)   // 椅子到處都是，別的東西稍微優先
-      - (e.kind === 'memento' || e.kind === 'spot' ? 1.2 : 0)   // 劇情的東西最優先，不會被旁邊的髒亂、椅子搶走
+      - (e.kind === 'memento' || e.kind === 'spot' ? 1.2 : e.kind === want ? 2.4 : 0)   // 劇情的東西最優先，不會被旁邊的髒亂、椅子搶走
       - (e.kind === 'prop' && e.prop.holy && state.visitors.some(v => v.type === 'water' && v.turned) ? 3 : 0)   // 水鬼纏上來時，聖物比什麼都優先
       - (e.kind === 'shrine' && state.shrineLeft > 0 ? 0.6 : 0);   // 還沒請安時，神明桌比前面的蒲團優先
     if (score < bestScore) { bestScore = score; best = e; }
@@ -742,7 +743,7 @@ export function updatePlayer(dt, t) {
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;
-    const speed = state.weakTimer > 0 ? 0.8 : state.phasing ? 5.6 : (fast ? 6.2 * (1 + 0.2 * power('step')) : 3.7) * (1 - 0.5 * state.chill);
+    const speed = state.weakTimer > 0 ? 1.04 : state.phasing ? 5.6 : (fast ? 6.2 * (1 + 0.2 * power('step')) : 3.7) * (1 - 0.5 * state.chill);
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     const vx = (sin * ny + cos * nx) * speed * dt;
     const vz = (cos * ny - sin * nx) * speed * dt;
@@ -800,15 +801,16 @@ export function updatePlayer(dt, t) {
   else setStatusBar('');
 
   // 地基主本人：平時半透明，顯靈時變實體；位階變了就換一身打扮，虛弱時皮膚變回烏青
-  const solidNow = state.manifestTimer > 0, weak = state.weakTimer > 0, st = state.sitting?.seat, lv = state.lockIn ? 0 : state.rank;
-  if (wasIn !== state.lockIn) { wasIn = state.lockIn; avatar.dress(lv, weak); rankT = 0; }   // 夢裡是當年那個孩子的樣子
+  const solidNow = state.manifestTimer > 0, weak = state.weakTimer > 0, st = state.sitting?.seat, lv = state.lockIn ? 0 : state.rank, alive = !!state.lockIn;
+  if (wasIn !== state.lockIn) { wasIn = state.lockIn; avatar.dress(lv, weak, !!wasIn); rankT = 0; if (!lifeShadow) avatar.group.add(lifeShadow = blobShadow(1.5, 1.5)); lifeShadow.visible = !!wasIn; }   // 夢裡是當年那個孩子，還活著：身體是實的、有影子
   if (rankT > 0) rankT = Math.max(0, rankT - dt);
   if (lv > avatar.level) {      // 升級：鏡頭先轉到正面，轉一圈的時候換裝
     if (rankT) { if (rankT < 1.7) avatar.dress(lv, weak); } else if (!staring()) rankT = 3.4;   // 先讓你看完眼前那個人的反應
-  } else if (lv < avatar.level) avatar.dress(lv, weak);
-  if (avatar.weak !== weak && avatar.level === lv) avatar.dress(lv, weak);
+  } else if (lv < avatar.level) avatar.dress(lv, weak, alive);
+  if (avatar.weak !== weak && avatar.level === lv) avatar.dress(lv, weak, alive);
   const au = avatar.mat.uniforms, flashK = rankT > 0 ? Math.max(0, 1 - Math.abs(rankT - 1.7) / 0.7) : 0;
-  au.uGhost.value += ((solidNow ? 0.35 : 1) - au.uGhost.value) * Math.min(1, dt * 5); au.uSolid.value = solidNow || rankT > 0 ? 1 : 0.88;
+  if (alive) au.uGhost.value = 0; else au.uGhost.value += ((solidNow ? 0.35 : 1) - au.uGhost.value) * Math.min(1, dt * 5);
+  au.uSolid.value = alive || solidNow || rankT > 0 ? 1 : 0.88;
   avatar.halo.material.opacity += ((solidNow || rankT > 0 ? 0.9 : 0.34) - avatar.halo.material.opacity) * Math.min(1, dt * 5);
   // 背影也看得出心情：賺到功德蹦蹦跳、嚇到人偷笑抖肩膀、香火快沒了垂頭駝背
   if (state.merit > lastMerit) merryT = 6; else if (state.merit < lastMerit) merryT = 0;
@@ -824,7 +826,7 @@ export function updatePlayer(dt, t) {
   avatar.body.rotation.x = st?.lie ? -Math.PI / 2 : st?.rock ? -rocker.tilt.rotation.x : bow * 0.42 + slump * 0.16;   // 模型面向前方：正值是往前彎
   avatar.spin.rotation.y = (st?.lie ? 0 : Math.PI) + (rankT > 0 && rankT < 2.4 ? (1 - Math.cos(Math.min(1, (2.4 - rankT) / 1.4) * Math.PI)) * Math.PI : 0);   // 躺著時臉朝上、頭朝床頭
   avatar.body.rotation.z = weak ? Math.sin(t * 4.5) * 0.14 : giggle ? Math.sin(t * 34) * 0.025 : walk ? step * 0.045 : 0;
-  avatar.halo.visible = !st && !weak; avatar.item.visible = !st && !held && !weak;
+  avatar.halo.visible = !st && !weak && !alive; avatar.item.visible = !st && !held && !weak && !alive;
   // 右手拿碗或雞腿，舉在身體旁邊，從背後也看得到；左手出拳
   const R = avatar.armR.rotation, L = avatar.armL.rotation, cheer = rankT > 0 && rankT < 1.7 ? Math.min(1, (1.7 - rankT) * 4, rankT * 4) : 0;
   R.set(held ? -1.3 : st ? -0.9 : -0.8 + slump * 0.35 + swing * 0.25 - bow * 0.3, 0, held || st ? 0.12 : -0.95 + slump * 0.45); R.x -= cheer * 1.5;
@@ -853,7 +855,7 @@ export function updatePlayer(dt, t) {
     avatar.body.rotation.set(-Math.PI / 2 * fall, 0, 0); avatar.head.rotation.set(0.12 * fall, 0, Math.sin(t * 2.2) * 0.12);
     R.set(-0.25, 0, -1.25 * fall); L.set(-0.25, 0, 1.25 * fall); avatar.footL.rotation.set(0, 0, 0.3 * fall); avatar.footR.rotation.set(0, 0, -0.3 * fall);
   } else if (crawlK > 0.01) {
-    const c = Math.sin(t * 2.6) * (walk ? 1 : 0.06), k = crawlK;
+    const c = Math.sin(t * 3.4) * (walk ? 1 : 0.06), k = crawlK;
     avatar.group.position.y = 0.1 * k + Math.abs(c) * 0.012;
     avatar.body.rotation.set(1.36 * k, 0, c * 0.1 * k); avatar.head.rotation.set(-0.95 * k + (walk ? 0 : 0.28), c * 0.12, 0);
     R.set(-2.75 * k + c * 0.42, 0, -0.32 * k); L.set(-2.75 * k - c * 0.42, 0, 0.32 * k);
@@ -878,7 +880,7 @@ export function updatePlayer(dt, t) {
   setRoom(roomName(player.x, player.z));
 }
 
-let wasIn = null, lunge = 0, swingLeg = 0;   // 揮拳時往前撲多遠、腿跨多開
+let lifeShadow = null, wasIn = null, lunge = 0, swingLeg = 0;   // 揮拳時往前撲多遠、腿跨多開
 let fadeK = 1, weakOn = false, lieK = 0, rankT = 0, merryT = 0, slump = 0, lastMerit = state.merit, faceK = 0;
 let camDistNow = 2.9, camLast = performance.now();
 const sight = Array.from({ length: 5 }, () => new THREE.Vector3());

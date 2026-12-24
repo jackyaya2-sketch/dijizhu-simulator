@@ -139,7 +139,9 @@ export const hooks = {
   priestNear() { return false; },   // taoist.js 填入：這個位置離道士太近
   chased() { return false; }, heard() { return []; }, bothered() { return []; },   // 道士正在追你；這個聲音會引來哪些道士、會吵到哪個魔神仔
   fallen() { return false; },   // story.js 填入：和阿蘭對打時被打倒，不用倒地爬回矮桌
-  storyNight() { return false; },   // story.js 填入：主線那兩夜還沒演完
+  elder() {},   // story.js 填入：土地公現身說幾句話
+  storyNight() { return false; }, storyStay() { return false; }, storyOn() { return false; },   // story.js 填入：今晚有主線要演；演完天才會亮；主線還沒結束的晚上
+  storyPage() { return null; },   // story.js 填入：手札的「主線」分頁
   skipTo() { return 0; }, jumpTo() {},   // story.js 填入：快轉鍵直接跳到幾點（0＝照平常）；main.js 填入：時間直接走到幾點
   goal() { return null; },   // drowned.js 填入：畫面上的箭頭要指到哪裡
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開

@@ -1,4 +1,4 @@
-// 強敵現出真面目的造型：虎姑婆、魔神仔、水鬼。介面和 acts.js 的 evilForm 一樣（pose 每幀呼叫）
+// 現出真面目的造型：虎姑婆、魔神仔、水鬼、餓鬼。介面和 acts.js 的 evilForm 一樣（pose 每幀呼叫）
 import { THREE } from './core.js';
 import { Kit, mt, tube, surf, ball, CLOTH } from './kit.js';
 import { material } from './shade.js';
@@ -133,4 +133,77 @@ export function drownedForm(fig) {
     if (pre) for (const p of pre) p.visible = on;
   };
   return form;
+}
+
+// 餓鬼：圓鼓鼓的大肚子、細得像針的脖子、竹竿手腳。先直起身子嘶吼一聲，再四肢著地爬走
+const REAR = 1.0;   // 直起身子多久（秒）
+export function hungryForm(fig) {
+  const mat = own(material('live', { skin: true })), mesh = k => new THREE.Mesh(k.geometry(), mat), sm = (a, b, x) => { const q = Math.min(1, Math.max(0, (x - a) / (b - a))); return q * q * (3 - 2 * q); };
+  const SKIN = mt(0xa98c6c, 0.75, { e: 0.08 }), BONE = mt(0xc9b08c, 0.7, { e: 0.08 }), DARK = mt(0x2a1712, 0.6), BELLY = mt(0xc2a07a, 0.5, { e: 0.1 }), VEIN = mt(0x7a4a4a, 0.6), HAIR = mt(0x2b211c, 0.8), EYE = mt(0xffb52e, 0.3, { e: 1.4 }), TOOTH = mt(0xf1e4bd, 0.4, { e: 0.1 }), TONGUE = mt(0xb8433f, 0.4), RAG = mt(0x6b5a4e, 0.95, { d: CLOTH });
+  const root = new THREE.Group(), up = new THREE.Group(), head = new THREE.Group(), HIP = [0, 0.44, -0.26];
+  // 以下座標都從屁股算起：往前是 +Z
+  const b = new Kit();
+  b.add(ball(0.13, 16, 12), SKIN, 0, 0, 0, { sy: 0.85 });
+  b.add(tube([[0, 0.02, -0.04], [0, 0.1, 0.16], [0, 0.1, 0.34], [0, 0.07, 0.48]], t => 0.105 + 0.03 * Math.sin(t * PI), 14), SKIN);
+  b.add(ball(0.27, 24, 18), BELLY, 0, -0.1, 0.2, { sy: 0.92, sz: 1.02 });   // 大肚子，快要拖到地上
+  b.add(ball(0.022, 10, 8), VEIN, 0, -0.33, 0.28, { sy: 0.5 });
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const a = 0.55 + i * 0.5; b.add(tube([0, 1, 2, 3].map(j => { const e = a + 0.16 * Math.sin(j * 2 + i), o = -0.5 + j * 0.36; return [s * Math.sin(e) * Math.cos(o) * 0.272, -0.1 - Math.cos(e) * Math.cos(o) * 0.25, 0.2 + Math.sin(o) * 0.277]; }), t => 0.0065 * (1 - t * 0.6), 5), VEIN); }
+  for (let i = 0; i < 8; i++) { const t = i / 7; b.add(ball(0.03, 10, 8), BONE, 0, 0.13 + 0.09 * Math.sin(t * PI), -0.02 + t * 0.5, { sx: 0.65, sy: 1.15, sz: 0.75 }); }   // 一節一節突出來的背脊
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const z = 0.24 + i * 0.065; b.add(tube([[0, 0.2, z - 0.02], [s * 0.1, 0.15, z], [s * 0.145, 0.05, z + 0.02], [s * 0.13, -0.03, z + 0.03]], () => 0.0125, 6), BONE); }   // 肋骨
+  b.add(surf(40, 7, (u, v) => {   // 腰間圍一塊破布，下襬撕得一條一條的
+    const a = u * TAU, tear = 0.72 + 0.28 * Math.abs(Math.sin(a * 5.5 + Math.sin(a * 2))), q = v * tear, r = (0.152 + 0.035 * q) * (1 + 0.05 * Math.sin(a * 9) * v);
+    return [Math.sin(a) * r, Math.cos(a) * r * 0.95 - 0.05 * q, 0.05 - 0.27 * q];
+  }), RAG);
+  b.add(tube(Array.from({ length: 21 }, (_, i) => { const a = i / 20 * TAU; return [Math.sin(a) * 0.156, Math.cos(a) * 0.15, 0.05]; }), () => 0.013, 6), VEIN);
+  b.add(tube([[0, 0.1, 0.46], [0, 0.17, 0.6], [0, 0.3, 0.68], [0, 0.4, 0.72]], t => 0.036 - 0.017 * Math.sin(t * PI), 8, { curve: true, steps: 12 }), SKIN);   // 針一樣細的脖子
+  up.add(mesh(b)); up.position.set(...HIP);
+  const h = new Kit();
+  h.add(surf(26, 18, (u, v) => { const az = u * TAU, po = Math.max(0.0005, v) * PI, side = Math.abs(Math.sin(az)) * Math.sin(po); return onHead(az, po, 1.03 - 0.13 * side * sm(1.5, 2.1, po)); }), SKIN);   // 兩頰凹進去
+  for (const s of [-1, 1]) {
+    h.add(ball(0.082, 16, 12), DARK, ...onHead(s * 0.42, 1.5, 0.97), { sy: 1.05, sz: 0.5 }); h.add(ball(0.034, 12, 10), EYE, ...onHead(s * 0.4, 1.53, 1.08));
+    h.add(tube([onHead(s * 0.14, 1.36, 1.05), onHead(s * 0.42, 1.18, 1.08), onHead(s * 0.72, 1.32, 1.05)], t => 0.02 * Math.sin(PI * (0.15 + t * 0.75)), 6), BONE);
+    h.add(tube([onHead(s * 1.5, 1.6, 0.98), onHead(s * 1.6, 1.5, 1.25)], t => 0.04 * (1 - t) + 0.004, 8), SKIN);
+  }
+  h.add(surf(18, 6, (u, v) => { const x = u * 2 - 1; return onHead(x * 0.5, 1.93 - 0.05 * x * x + v * 0.5 * Math.sqrt(Math.max(0, 1 - x * x)), 1.045); }), DARK);   // 張得很開的嘴
+  for (let i = 0; i < 5; i++) { const x = (i - 2) / 2.6; h.add(tube([onHead(x * 0.5, 1.94 - 0.05 * x * x, 1.06), onHead(x * 0.48, 2.07 + 0.03 * (i % 2), 1.075)], t => 0.017 * (1 - t) + 0.003, 6), TOOTH); }
+  for (const x of [-0.42, 0.4]) h.add(tube([onHead(x * 0.5, 2.36, 1.06), onHead(x * 0.5, 2.22, 1.07)], t => 0.016 * (1 - t) + 0.003, 6), TOOTH);
+  { const a = onHead(0.05, 2.22, 1.0), c = onHead(0.08, 2.36, 1.14); h.add(tube([a, c, [c[0] + 0.01, c[1] - 0.09, c[2] + 0.03], [c[0] + 0.02, c[1] - 0.18, c[2] + 0.005]], t => 0.034 - t * 0.014, 8, { curve: true, steps: 10, flat: 0.6 }), TONGUE); }   // 垂下來的舌頭
+  for (let i = 0; i < 22; i++) { const az = PI + (i / 21 * 2 - 1) * 2.5, po = 0.16 + (i % 4) * 0.2, a = onHead(az, po, 1.02), c = onHead(az, po + 0.55, 1.2 + 0.05 * (i % 3)), e = onHead(az + 0.12 * Math.sin(i * 3), po + 1.0 + 0.2 * (i % 3), 1.2); h.add(tube([a, c, e], t => 0.015 * (1 - t) + 0.0015, 5, { curve: true, steps: 8 }), HAIR); }   // 稀稀疏疏的亂髮
+  head.add(mesh(h)); head.position.set(0, 0.52, 0.76); head.scale.setScalar(0.86); up.add(head);
+  // 四隻手腳：關節往外、往上拱，像蜘蛛
+  const limb = (s, front) => {
+    const k = new Kit(), g = new THREE.Group(), y = front ? -0.5 : -0.41, ex = front ? 0.27 : 0.3, ez = front ? 0.04 : -0.02, fx = front ? 0.4 : 0.42, fz = front ? 0.12 : 0.05, r = front ? 0.03 : 0.036;
+    k.add(tube([[0, 0, 0], [s * ex, 0.13, ez]], t => r * (1 - 0.25 * t), 9), SKIN); k.add(ball(r * 1.35, 12, 10), BONE, s * ex, 0.13, ez);
+    k.add(tube([[s * ex, 0.13, ez], [s * fx, y + 0.04, fz]], t => r * (0.85 - 0.25 * t), 9), SKIN); k.add(ball(0.04, 12, 8), SKIN, s * fx, y + 0.028, fz + 0.015, { sy: 0.55 });
+    for (let i = 0; i < 4; i++) { const a = (i - 1.5) * 0.42 + s * 0.12, d = [Math.sin(a), Math.cos(a)]; k.add(tube([[s * fx, y + 0.03, fz], [s * fx + d[0] * 0.07, y + 0.045, fz + d[1] * 0.07], [s * fx + d[0] * 0.13, y + 0.006, fz + d[1] * 0.13]], t => 0.0125 * (1 - t * 0.7), 6), i % 2 ? SKIN : BONE); }
+    g.add(mesh(k)); return g;
+  };
+  const arms = [-1, 1].map(s => { const g = limb(s, true); g.position.set(s * 0.1, 0.06, 0.44); up.add(g); return g; });
+  const legs = [-1, 1].map(s => { const g = limb(s, false); g.position.set(HIP[0] + s * 0.09, HIP[1] - 0.03, HIP[2]); root.add(g); return g; });
+  root.add(up); root.visible = false; fig.group.add(root);
+  const aura = disc(1.7, 0xff8a2a, 0.3); aura.position.set(0, 0.5, -0.1); aura.renderOrder = 2; fig.group.add(aura);
+  const eyes = [-1, 1].map(s => { const e = disc(0.2, 0xffa030, 0.9); e.position.set(...onHead(s * 0.4, 1.53, 1.12)); e.renderOrder = 6; head.add(e); return e; });
+  const last = fig.group.position.clone(); let go = 0, w = 0;
+  return {
+    aura, t: 0, low: true,
+    pose(t, dt, k) {
+      this.t += dt;
+      const p = fig.group.position, moved = Math.hypot(p.x - last.x, p.z - last.z), S = fig.look.scale || 1; last.copy(p);
+      const out = this.t < 0.3;   // 前 0.3 秒還是人形：縮成一團、發抖，肚子一鼓就變了
+      fig.body.visible = out; root.visible = !out;
+      if (out) { const q = this.t / 0.3; fig.body.scale.set(S * (1 + 0.35 * q), S * (1 - 0.45 * q), S * (1 + 0.35 * q)); fig.body.rotation.z += Math.sin(this.t * 90) * 0.08; }
+      const rear = 1 - sm(REAR - 0.22, REAR + 0.04, this.t), born = sm(0.3, 0.52, this.t);
+      go += ((moved > 0.004 ? 1 : 0) - go) * Math.min(1, dt * 14); w += dt * 27 * go;
+      root.scale.setScalar(S * (0.55 + 0.45 * born + 0.22 * Math.sin(born * PI)));
+      root.position.y = Math.abs(Math.sin(w)) * 0.035 * go; root.rotation.z = Math.sin(w) * 0.07 * go;
+      up.rotation.x = -1.0 * rear + Math.sin(w * 2) * 0.05 * go; up.position.y = HIP[1] + 0.05 * rear;
+      const shake = rear * born;
+      head.rotation.set(0.95 * rear - 0.12 * (1 - rear), Math.sin(w * 0.5) * 0.3 * go, Math.sin(this.t * 38) * 0.13 * shake + Math.sin(w + 1) * 0.16 * go);
+      const step = (g, s, a, lift) => { g.rotation.y = -s * Math.sin(a) * 0.72 * go; g.rotation.z = s * Math.max(0, Math.cos(a)) * 0.5 * go + lift; };
+      arms.forEach((g, i) => { const s = i ? 1 : -1; step(g, s, w + (i ? PI : 0), s * (1.15 + 0.2 * Math.sin(this.t * 30 + i)) * rear); });
+      legs.forEach((g, i) => { const s = i ? 1 : -1; step(g, s, w + (i ? 0 : PI), 0); });
+      aura.material.opacity = 0.16 * k + 0.5 * Math.sin(Math.min(1, k) * PI);
+      for (const e of eyes) e.material.opacity = 0.65 + 0.25 * Math.sin(t * 9);
+    },
+  };
 }

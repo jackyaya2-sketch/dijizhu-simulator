@@ -1,9 +1,8 @@
 // 幻燈片：全螢幕一張一張播圖，下面出字，慢慢推近，配雨聲、敲門聲、閃電。點一下看下一張，右上角可以跳過。
-// 圖放在 assets/，檔名照 DREAM 裡寫的。圖還沒放進來之前，主人的夢照舊用玩的（story.js 的 enterDream）。
+// 圖放在 assets/，檔名照 DREAM 裡寫的。圖載不到的時候，主人的夢改用玩的（story.js 的 enterDream）。
 import { state, SFX, stormSound, audio } from './core.js';
 import { show } from './i18n.js';
 
-export const DREAM_READY = false;   // 九張圖都放進 assets/ 之後改成 true
 // rain：雨聲多大（0 沒有）　move：鏡頭怎麼動　knock：敲幾下　flash：閃電
 const DREAM = [
   { pic: 'dream-1.webp', sec: 5.5, rain: 0.9, move: 'in', flash: 1.2, text: ['很久以前，有一個颱風夜。', '雨好大，什麼都看不見。'] },
@@ -19,11 +18,12 @@ const DREAM = [
 const DIR = './assets/';
 const local = ['localhost', '127.0.0.1'].includes(location.hostname) && new URLSearchParams(location.search);
 const dir = (local && local.get('slides')) || DIR;   // 在自己電腦上可以用 ?slides=/資料夾/ 先試還沒放進來的圖
-export const dreamReady = () => DREAM_READY || !!(local && local.get('slides'));
 
 const cache = new Map();
 const pic = s => { let i = cache.get(s.pic); if (!i) { i = new Image(); i.decoding = 'async'; i.draggable = false; i.src = dir + s.pic; cache.set(s.pic, i); } return i; };
-export const preloadDream = () => { if (dreamReady()) DREAM.forEach(pic); };
+export const preloadDream = () => DREAM.forEach(pic);
+export const dreamReady = () => DREAM.every(s => { const i = pic(s); return !i.complete || i.naturalWidth > 0; });   // 還在下載也算有圖
+export const dreamText = () => DREAM.flatMap(s => s.text);
 export const playDream = done => play(DREAM, done);
 
 function play(list, done) {

@@ -12,7 +12,7 @@ import { stoveArt } from './cast.js';
 import { liveArt } from './stage.js';
 import { live } from './shade.js';
 import { charmPacket, memento } from './figures.js';
-import { gaze } from './gaze.js';
+import { gaze, lookThen, spotOf } from './gaze.js';
 
 const $ = id => document.getElementById(id);
 const L = state.lore;
@@ -256,17 +256,18 @@ export function readMemento(e) {
   scene.add(paper);
   interactables.push({ kind: 'stove', obj: paper, name: '灶神', r: 2.6 });
 }
+const STOVE = spotOf(-7.1, 16.2);
 export function askStove() {
   if (hooks.stove()) return;   // 主線要問的事
   if (L.stoveLeft <= 0) { toast('灶神：今天問夠了，自己看。'); return; }
   L.stoveLeft--;
   const d = state.daily;
   const n = state.visitors.filter(v => v.cls === 'spirit' && !v.gone && insideHouse(v.mesh.position.x, v.mesh.position.z)).length;
-  dialog.open('灶神', [
+  lookThen(STOVE, () => dialog.open('灶神', [
     T`今日功 ${d.right + d.wishes}、過 ${d.wrong}，我都記著。`,
     n ? T`屋裡現在有 ${n} 位不是人。是誰，你自己看。` : '屋裡現在沒有別的靈體。',
     L.charm ? '主臥床底有髒東西，快拿到屋外丟掉。' : T`今天還能問我 ${L.stoveLeft} 次。`,
-  ]);
+  ]));
 }
 
 // ====================================================================

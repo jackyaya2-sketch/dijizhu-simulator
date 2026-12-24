@@ -8,6 +8,7 @@ import { Kit, mt, ball, tube, CLOTH, WOOD } from './kit.js';
 import { live } from './shade.js';
 import { roomFor, say, spawnVisitor, banish, stillHere, go, wait, resetTasks, FOREVER, reveal, judged, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
 import { toast, banner, dialog, choose, codexParts } from './ui.js';
+import { lookThen } from './gaze.js';
 import { bonusPower } from './powers.js';
 import { T } from './i18n.js';
 
@@ -176,10 +177,10 @@ function task() {
 function meet(v) {
   const c = G.cur, cl = claimOf(c), name = WHO[c.who].name;
   if (!c.met) {
-    dialog.open(name, [...cl.say, T`去${clueName(c, 0)}和${clueName(c, 1)}看看吧。`], () => {
+    lookThen(v, () => dialog.open(name, [...cl.say, T`去${clueName(c, 0)}和${clueName(c, 1)}看看吧。`], () => {
       c.met = true; reveal(v); finishQuest(GUEST); task();
       if (c.night) toast(T`🌙 ${clueName(c, 1)}的東西，夜裡才看得見`);
-    });
+    }));
     return;
   }
   if (c.got.length < 2) { say(v, ['找到了嗎？', '不急，我等很久了。']); return; }
@@ -199,7 +200,11 @@ function decide(v, k) {
   finishQuest(GUEST); judged(v, right); G.done++;
   if (right) {
     addMerit(12); addIncense(4);
-    dialog.open(WHO[c.who].name, [cl.end[c.truth]], () => banner('你看得很清楚', 'good', '功德 +12　香火 +4'));
+    lookThen(v, () => {   // 他說完才離開
+      dialog.open(WHO[c.who].name, [cl.end[c.truth]], () => banner('你看得很清楚', 'good', '功德 +12　香火 +4'));
+      close(v, c.truth < 2);
+    });
+    return;
   } else if (c.truth === 2 && k === 0) {
     addIncense(-6);
     banner('他騙了你！', 'bad', T`他一拿到東西就笑了　鬧鬼 +${addHaunt(12)}　香火 -6`);

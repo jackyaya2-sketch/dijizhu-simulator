@@ -494,9 +494,9 @@ async function load() {
     if (own > 0) return;   // 自己的留言正在播，下次再換
     // 接著現在播的這一則往下播。每次更新都從頭來的話，排在後面的永遠輪不到
     const now = list[at];
-    const same = now ? got.findIndex(m => same(m, now) && m.tier === now.tier) : -1;
+    const keep = now ? got.findIndex(m => same(m, now) && m.tier === now.tier) : -1;
     list = got;
-    if (same >= 0) { at = same; return; }
+    if (keep >= 0) { at = keep; return; }
     at = now && got.length ? at % got.length : 0;
     hold = 0;
     draw();
