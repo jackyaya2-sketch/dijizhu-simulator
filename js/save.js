@@ -19,7 +19,7 @@ function pack() {
   const L = state.lore;
   return JSON.stringify({
     v: 1, mk: 2, at: Date.now(), top: take(state, TOP), lore: { ...take(L, LORE), festival: L.festival?.name || null, charm: !!L.charm },
-    tao: state.tao.done, story: { ...state.story, scene: null }, tales: state.tales, me: [player.x, player.z, player.yaw],
+    tao: state.tao.done, taoLast: state.tao.last, story: { ...state.story, scene: null }, tales: state.tales, me: [player.x, player.z, player.yaw],
   });
 }
 // 主線演到一半不存：讀回來時從那一段的開頭再演一次
@@ -46,7 +46,7 @@ export function loadSave() {
   if (!s.mk) state.merit = Math.max(Math.round(state.merit * 1.5), RANKS[state.rank].at - (state.rank ? DEMOTE : 0));
   Object.assign(L, take(s.lore, LORE));
   L.festival = FESTS.find(f => f.name === s.lore.festival) || null;
-  state.tao.done = s.tao || {};
+  state.tao.done = s.tao || {}; state.tao.last = s.taoLast || null;
   Object.assign(state.story, s.story, { scene: null });
   Object.assign(state.tales, s.tales);
   if (state.typhoon) { state.typhoon.on = false; state.typhoon.dark = false; }   // 風雨會照時間再開始

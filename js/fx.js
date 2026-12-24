@@ -3,7 +3,7 @@ import { THREE } from './core.js';
 import { G, ROOM_MAX } from './shade.js';
 
 // ---------- 天空：白天和晚上各畫成一張圖，之後只要貼圖，不用每一格重算雲 ----------
-export const SKY = { uDaySky: { value: null }, uNightSky: { value: null }, uNight: { value: 0 }, uHaze: { value: 0 } };
+export const SKY = { uDaySky: { value: null }, uNightSky: { value: null }, uNight: { value: 0 } };
 export const MOON = new THREE.Vector3(-0.42, 0.52, 0.74).normalize();
 const UV = `vec2 skyUv(vec3 d) { return vec2(atan(d.x, d.z) / 6.2831853 + 0.5, (asin(clamp(d.y, -1.0, 1.0)) + 0.2) / 1.7708); }`;
 export function makeSky(renderer) {
@@ -69,8 +69,8 @@ export function skyDome() {
   const m = new THREE.ShaderMaterial({
     uniforms: { ...SKY, uFogCol: G.uFogCol, uDim: G.uDim }, side: THREE.BackSide, depthWrite: false,
     vertexShader: 'varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix * mat4(mat3(modelViewMatrix)) * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `varying vec3 vD; uniform sampler2D uDaySky, uNightSky; uniform float uNight, uHaze, uDim; uniform vec3 uFogCol; ${UV}
-void main() { vec2 u = skyUv(normalize(vD)); vec3 c = mix(textureLod(uDaySky, u, 0.0).rgb, textureLod(uNightSky, u, 0.0).rgb, uNight); c = mix(c, vec3(0.80, 0.78, 0.72), uHaze); gl_FragColor = vec4(c * uDim, 1.0); }` });
+    fragmentShader: `varying vec3 vD; uniform sampler2D uDaySky, uNightSky; uniform float uNight, uDim; uniform vec3 uFogCol; ${UV}
+void main() { vec2 u = skyUv(normalize(vD)); vec3 c = mix(textureLod(uDaySky, u, 0.0).rgb, textureLod(uNightSky, u, 0.0).rgb, uNight); gl_FragColor = vec4(c * uDim, 1.0); }` });
   const d = new THREE.Mesh(new THREE.SphereGeometry(40, 32, 16), m);
   d.frustumCulled = false; d.renderOrder = -10;
   return d;

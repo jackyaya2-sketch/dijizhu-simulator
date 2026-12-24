@@ -30,7 +30,7 @@ const lineUrl = text => (phone ? `https://line.me/R/share?text=${encodeURICompon
 const esc = s => s.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
 function ask(kind, onSent) {
-  const text = `${tr(LETTER[kind]())}\n${tr('▶ 地基主模擬器（免費，手機打開就能玩）')}`;
+  const text = `${tr(LETTER[kind]())}\n${tr('▶ 我愛雞腿：地基主模擬器（免費，手機打開就能玩）')}`;
   const [title, note] = ASK[kind];
   const system = getLang() === 'en' && !!navigator.share;   // 國外的玩家多半沒有 LINE，用手機自己的分享選單
   openModal(`<div class="m-title">${tr(title)}</div><div class="m-note">${tr(note)}</div>` +

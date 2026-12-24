@@ -6,18 +6,18 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>地基主模擬器 3D</title>
+  <title>我愛雞腿｜地基主模擬器</title>
   <!-- 貼到 LINE、臉書時的預覽 -->
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/" />
-  <meta property="og:title" content="地基主模擬器｜你家進門的，是人還是鬼？" />
-  <meta property="og:description" content="扮演沒人看得見的地基主，守住這個家。免費，手機打開就能玩。House Guardian Simulator" />
-  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=66874980" />
+  <meta property="og:title" content="我愛雞腿｜地基主模擬器" />
+  <meta property="og:description" content="你家進門的，是人還是鬼？扮演沒人看得見的地基主，守住這個家。免費，手機打開就能玩。I Love Drumsticks: House Guardian Simulator" />
+  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=b6b15319" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="720" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=66874980" media="(orientation: landscape)" />
-  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=66874980" media="(orientation: portrait)" />
+  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=b6b15319" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=b6b15319" media="(orientation: portrait)" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     #modal-body, #modal-body * { touch-action: pan-y; }
@@ -42,6 +42,8 @@
     /* 惡靈現形：畫面邊緣一圈血紅，像心跳一樣縮放 */
     #dread { position: fixed; inset: 0; pointer-events: none; z-index: 6; opacity: 0; background: radial-gradient(ellipse at center, transparent 34%, rgba(120,0,0,0.55) 78%, rgba(40,0,0,0.92) 100%); }
     #dread.on { animation: dread 1.9s ease-out; }
+    #dread.violet { background: radial-gradient(ellipse at center, transparent 30%, rgba(96,30,190,0.55) 76%, rgba(22,4,54,0.94) 100%); }
+    #dread.deep { background: radial-gradient(ellipse at center, transparent 32%, rgba(0,72,110,0.6) 78%, rgba(0,18,36,0.94) 100%); }
     #fade { position: fixed; inset: 0; pointer-events: none; z-index: 40; opacity: 0; background: #06050a; transition: opacity 0.85s; }
     #fade.on { opacity: 1; }
     #chapter { position: fixed; inset: 0; pointer-events: none; z-index: 41; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; opacity: 0; text-align: center; background: linear-gradient(180deg, rgba(6,5,10,0.94), rgba(6,5,10,0.72) 50%, rgba(6,5,10,0.94)); color: #fff3d6; }
@@ -108,6 +110,8 @@
       background: rgba(24,17,13,0.78); border-left: 3px solid var(--gold); color: #fde68a;
     }
 
+    @media (orientation: landscape) and (max-height: 500px) { .quest { max-width: 32vw; } }
+    @media (orientation: portrait) and (max-width: 720px) { .quest { max-width: 62vw; } }   /* 不要蓋到中間的狀態列和右邊的按鈕 */
     .quest.main { background: rgba(58,34,10,0.94); border-left-color: #fbbf24; color: #fde9b5; font-weight: 700; }
     .quest.done { background: rgba(9,46,31,0.92); border-left-color: #34d399; color: #a7f3d0; padding: 9px 14px; font-size: 13px; animation: questDone 0.35s cubic-bezier(.2,1.7,.5,1); }
     .quest.done b { display: block; font-size: 16px; color: #ecfdf5; margin-bottom: 2px; }
@@ -362,26 +366,27 @@
     #offer-num, #offer-msg, #offer-name { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
     /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
     #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
-    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=66874980) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
+    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=b6b15319) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
     #modal.start::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16,9,5,0.86), rgba(16,9,5,0.62) 30%, rgba(16,9,5,0) 62%), linear-gradient(0deg, rgba(16,9,5,0.5), transparent 34%); }
     @keyframes drift { to { transform: scale(1.05) translate(-0.9%, -0.7%); } }
     #modal.start #modal-body {
       position: relative; z-index: 1; width: min(46vw, 460px); max-width: none; max-height: none; margin-left: calc(6vw + var(--sl)); padding: 0; overflow: visible; text-align: left;
       background: none; border: 0; box-shadow: none;
     }
-    .s-title { font-family: "Songti TC", "Noto Serif TC", "PMingLiU", "STSong", serif; font-size: clamp(32px, 5.6vw, 66px); line-height: 1.15; font-weight: 900; letter-spacing: 0.08em; white-space: nowrap; color: #ffe9b0; text-shadow: 0 2px 0 #6d1f14, 0 4px 18px rgba(0,0,0,0.85), 0 0 34px rgba(255,186,84,0.45); }
-    .s-sub { margin: 6px 0 22px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(13px, 1.5vw, 18px); letter-spacing: 0.12em; color: #e9c98a; text-shadow: 0 1px 8px rgba(0,0,0,0.9); }
+    .s-title { font-family: "Songti TC", "Noto Serif TC", "PMingLiU", "STSong", serif; font-size: clamp(40px, 7.4vw, 88px); line-height: 1.15; font-weight: 900; letter-spacing: 0.08em; white-space: nowrap; color: #ffe9b0; text-shadow: 0 2px 0 #6d1f14, 0 4px 18px rgba(0,0,0,0.85), 0 0 34px rgba(255,186,84,0.45); }
+    .s-sub { margin: 6px 0 22px; font-family: Georgia, "Times New Roman", serif; font-size: clamp(13px, 1.5vw, 18px); letter-spacing: 0.12em; color: #e9c98a; text-shadow: 0 1px 8px rgba(0,0,0,0.9); line-height: 1.5; letter-spacing: 0.03em; white-space: nowrap; }
+    .s-sub b { font-family: "Songti TC", "Noto Serif TC", "PMingLiU", serif; font-size: 1.7em; letter-spacing: 0.22em; color: #ffe9b0; }
     .s-load { height: 64px; line-height: 64px; font-size: 14px; letter-spacing: 0.1em; color: #ffe9b0; text-shadow: 0 1px 8px rgba(0,0,0,0.9); animation: pulse 1.6s ease infinite; }
     .s-pick { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; max-width: 400px; }
     .s-new { grid-column: 1 / -1; padding: 9px; border: 0; background: none; color: #e9d3a6; font: 600 13px system-ui, sans-serif; text-decoration: underline; text-underline-offset: 4px; text-shadow: 0 1px 6px #000; cursor: pointer; }
     #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
     #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
     @media (orientation: portrait) {
-      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=66874980); background-position: 42% 50%; }
+      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=b6b15319); background-position: 42% 50%; }
       #modal.start::after { background: linear-gradient(0deg, rgba(16,9,5,0.92), rgba(16,9,5,0.5) 13%, transparent 26%), radial-gradient(ellipse 90% 15% at 50% 27%, rgba(16,9,5,0.72), transparent); }
       #modal.start #modal-body { width: 100%; height: 100%; margin: 0; text-align: center; }
-      .s-title { position: absolute; left: 0; right: 0; top: 22%; font-size: min(12.4vw, 76px); }
-      .s-sub { position: absolute; left: 0; right: 0; top: calc(22% + min(15.4vw, 96px)); margin: 0; font-size: min(3.9vw, 22px); }
+      .s-title { position: absolute; left: 0; right: 0; top: 20%; font-size: min(18vw, 110px); }
+      .s-sub { position: absolute; left: 0; right: 0; top: calc(20% + min(21.5vw, 132px)); margin: 0; font-size: min(3.7vw, 22px); }
       .s-pick, .s-load { position: absolute; left: 20px; right: 20px; bottom: calc(22px + var(--sb)); margin: 0 auto; }
     }
     @media (prefers-reduced-motion: reduce) { #modal.start::before { animation: none; } }
@@ -581,48 +586,51 @@
     </div>
   </div>
   <div id="toast-box"></div>
-  <div id="modal" class="show start"><div id="modal-body"><div class="s-title">地基主模擬器</div><div class="s-sub">House Guardian Simulator</div><div class="s-load">🏮 …</div></div></div>
+  <div id="modal" class="show start"><div id="modal-body"><div class="s-title">我愛雞腿</div><div class="s-sub"><b>地基主模擬器</b><br>I Love Drumsticks: House Guardian Simulator</div><div class="s-load">🏮 …</div></div></div>
 
   <script type="importmap">
   { "imports": {
-    "./js/acts.js": "./js/acts.js?v=66874980",
-    "./js/art.js": "./js/art.js?v=66874980",
-    "./js/build.js": "./js/build.js?v=66874980",
-    "./js/cast.js": "./js/cast.js?v=66874980",
-    "./js/core.js": "./js/core.js?v=66874980",
-    "./js/decor.js": "./js/decor.js?v=66874980",
-    "./js/donate.js": "./js/donate.js?v=66874980",
-    "./js/en.js": "./js/en.js?v=66874980",
-    "./js/enstory.js": "./js/enstory.js?v=66874980",
-    "./js/figures.js": "./js/figures.js?v=66874980",
-    "./js/foes.js": "./js/foes.js?v=66874980",
-    "./js/forms.js": "./js/forms.js?v=66874980",
-    "./js/fx.js": "./js/fx.js?v=66874980",
-    "./js/gaze.js": "./js/gaze.js?v=66874980",
-    "./js/guardian.js": "./js/guardian.js?v=66874980",
-    "./js/i18n.js": "./js/i18n.js?v=66874980",
-    "./js/kit.js": "./js/kit.js?v=66874980",
-    "./js/lore.js": "./js/lore.js?v=66874980",
-    "./js/models.js": "./js/models.js?v=66874980",
-    "./js/nav.js": "./js/nav.js?v=66874980",
-    "./js/nozoom.js": "./js/nozoom.js?v=66874980",
-    "./js/people.js": "./js/people.js?v=66874980",
-    "./js/player.js": "./js/player.js?v=66874980",
-    "./js/powers.js": "./js/powers.js?v=66874980",
-    "./js/save.js": "./js/save.js?v=66874980",
-    "./js/shade.js": "./js/shade.js?v=66874980",
-    "./js/share.js": "./js/share.js?v=66874980",
-    "./js/stage.js": "./js/stage.js?v=66874980",
-    "./js/storm.js": "./js/storm.js?v=66874980",
-    "./js/story.js": "./js/story.js?v=66874980",
-    "./js/tales.js": "./js/tales.js?v=66874980",
-    "./js/taoist.js": "./js/taoist.js?v=66874980",
-    "./js/tvstyles.js": "./js/tvstyles.js?v=66874980",
-    "./js/ui.js": "./js/ui.js?v=66874980",
-    "./js/visitors.js": "./js/visitors.js?v=66874980",
-    "./js/world.js": "./js/world.js?v=66874980"
+    "./js/acts.js": "./js/acts.js?v=b6b15319",
+    "./js/art.js": "./js/art.js?v=b6b15319",
+    "./js/bolt.js": "./js/bolt.js?v=b6b15319",
+    "./js/build.js": "./js/build.js?v=b6b15319",
+    "./js/cast.js": "./js/cast.js?v=b6b15319",
+    "./js/core.js": "./js/core.js?v=b6b15319",
+    "./js/decor.js": "./js/decor.js?v=b6b15319",
+    "./js/donate.js": "./js/donate.js?v=b6b15319",
+    "./js/drowned.js": "./js/drowned.js?v=b6b15319",
+    "./js/en.js": "./js/en.js?v=b6b15319",
+    "./js/enstory.js": "./js/enstory.js?v=b6b15319",
+    "./js/figures.js": "./js/figures.js?v=b6b15319",
+    "./js/foes.js": "./js/foes.js?v=b6b15319",
+    "./js/forms.js": "./js/forms.js?v=b6b15319",
+    "./js/fx.js": "./js/fx.js?v=b6b15319",
+    "./js/gaze.js": "./js/gaze.js?v=b6b15319",
+    "./js/guardian.js": "./js/guardian.js?v=b6b15319",
+    "./js/holy.js": "./js/holy.js?v=b6b15319",
+    "./js/i18n.js": "./js/i18n.js?v=b6b15319",
+    "./js/kit.js": "./js/kit.js?v=b6b15319",
+    "./js/lore.js": "./js/lore.js?v=b6b15319",
+    "./js/models.js": "./js/models.js?v=b6b15319",
+    "./js/nav.js": "./js/nav.js?v=b6b15319",
+    "./js/nozoom.js": "./js/nozoom.js?v=b6b15319",
+    "./js/people.js": "./js/people.js?v=b6b15319",
+    "./js/player.js": "./js/player.js?v=b6b15319",
+    "./js/powers.js": "./js/powers.js?v=b6b15319",
+    "./js/save.js": "./js/save.js?v=b6b15319",
+    "./js/shade.js": "./js/shade.js?v=b6b15319",
+    "./js/share.js": "./js/share.js?v=b6b15319",
+    "./js/stage.js": "./js/stage.js?v=b6b15319",
+    "./js/storm.js": "./js/storm.js?v=b6b15319",
+    "./js/story.js": "./js/story.js?v=b6b15319",
+    "./js/tales.js": "./js/tales.js?v=b6b15319",
+    "./js/taoist.js": "./js/taoist.js?v=b6b15319",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=b6b15319",
+    "./js/ui.js": "./js/ui.js?v=b6b15319",
+    "./js/visitors.js": "./js/visitors.js?v=b6b15319",
+    "./js/world.js": "./js/world.js?v=b6b15319"
   } }
   </script>
-  <script type="module" src="./js/main.js?v=66874980"></script>
+  <script type="module" src="./js/main.js?v=b6b15319"></script>
 </body>
 </html>

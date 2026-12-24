@@ -12,6 +12,7 @@ import { updateWall } from './donate.js';
 import { loreTick, loreSecond, loreDawn, loreMorning } from './lore.js';
 import { powersTick, powersDawn } from './powers.js';
 import { foesTick, foesDawn } from './foes.js';
+import { drownedTick, drownedDawn } from './drowned.js';
 import { stormTick, stormDawn } from './storm.js';
 import { prepare } from './figures.js';
 import { storyTick, storyDawn, startStory } from './story.js';
@@ -29,6 +30,7 @@ function newDay(skipped) {
   state.shrineLeft = 1;
   state.wardLeft = 3;
   foesDawn();
+  drownedDawn();
   onDawn();
   powersDawn();
   taoDawn();
@@ -105,7 +107,7 @@ $('btn-skip').onclick = () => {
 
 const clock = new THREE.Clock();
 let simT = 0, acc = 0;
-function modes(dt) { loreTick(dt); foesTick(dt); stormTick(dt, simT); storyTick(dt); talesTick(); powersTick(dt); saveTick(dt); }
+function modes(dt) { loreTick(dt); foesTick(dt); drownedTick(dt); stormTick(dt, simT); storyTick(dt); talesTick(); powersTick(dt); saveTick(dt); }
 // 世界往前走一格。有人受到影響、鏡頭正轉過去看他的時候，大家都站著不動，時間也不走
 function advance(dt) {
   simT += dt;

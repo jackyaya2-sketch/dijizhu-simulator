@@ -299,7 +299,7 @@ export function newOwner(profile) {
   state.movingOut = false;
   state.haunt = 20;
   state.incense = 50;   // 入厝有拜地基主
-  state.tao.pending = null; state.tao.done = { 1: true };
+  state.tao.pending = null; state.tao.done = { 1: true }; state.tao.last = null;
   L.remind = null; L.askedMeal = true; L.incenseDue = false; L.going = false;
   state.companyLeft = 1;
   if (L.oracle) closeOracle();

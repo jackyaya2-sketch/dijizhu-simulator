@@ -1,8 +1,8 @@
-// 強敵現出真面目的造型：虎姑婆、魔神仔。介面和 acts.js 的 evilForm 一樣（pose 每幀呼叫）
+// 強敵現出真面目的造型：虎姑婆、魔神仔、水鬼。介面和 acts.js 的 evilForm 一樣（pose 每幀呼叫）
 import { THREE } from './core.js';
 import { Kit, mt, tube, surf, ball, CLOTH } from './kit.js';
 import { material } from './shade.js';
-import { onHead } from './figures.js';
+import { onHead, addPrepass } from './figures.js';
 
 const PI = Math.PI, TAU = PI * 2, lerp = (a, b, t) => a + (b - a) * t;
 const own = m => { m.userData.own = true; return m; };
@@ -94,4 +94,43 @@ export function moshinForm(fig) {
   if (fig.carry) fig.carry.visible = false;
   const aura = disc(1.9, 0x7dff5a, 0.3); aura.position.set(0, 0.6, -0.1); aura.renderOrder = 2; fig.group.add(aura);
   return stage(fig, { big: 1.12, aura, eyes: eyeGlow(fig, 0.4, 1.55, 0xd8ff5a, 0.17), extra(t) { fig.body.position.y += Math.abs(Math.sin(t * 5)) * 0.05; } });
+}
+
+// 水鬼：泡得發青的皮膚，濕透的長黑髮蓋住臉，只露出一隻眼睛；手指很長，身上纏著水草
+export function drownedForm(fig) {
+  const mat = own(material('live', { skin: true, ghost: true, glow: 0x8fe6ff })), mesh = k => new THREE.Mesh(k.geometry(), mat);
+  const SKIN = mt(0x7fb0ae, 0.28, { e: 0.1 }), DARK = mt(0x0c1518, 0.4), HAIR = mt(0x0b1013, 0.22), HAIR2 = mt(0x17242a, 0.2), EYE = mt(0xd8fbff, 0.3, { e: 1.3 }), WEED = mt(0x3f6a3a, 0.5, { e: 0.05 });
+  const h = new Kit();
+  h.add(surf(26, 18, (u, v) => onHead(u * TAU, Math.max(0.0005, v) * PI, 1.045)), SKIN);
+  for (const s of [-1, 1]) { h.add(ball(0.064, 16, 12), DARK, ...onHead(s * 0.4, 1.58, 1.02), { sy: 1.15, sz: 0.5 }); h.add(ball(0.021, 10, 8), EYE, ...onHead(s * 0.39, 1.6, 1.13)); }
+  h.add(surf(16, 6, (u, v) => { const x = u * 2 - 1; return onHead(x * 0.24, 1.98 - 0.03 * x * x + v * 0.42 * Math.sqrt(1 - x * x), 1.055); }), DARK);   // 張得很大的嘴
+  h.add(surf(28, 12, (u, v) => onHead(u * TAU, Math.max(0.001, v * (Math.cos(u * TAU) > 0.4 ? 0.95 : 2.1)), 1.185)), HAIR);
+  for (let i = 0; i < 26; i++) {   // 一條一條貼在臉上、垂到胸口的濕頭髮；右眼前面留一道縫
+    const az = -1.55 + i * 0.124; if (az > 0.22 && az < 0.6) continue;
+    const l = 0.42 + 0.13 * ((i * 7) % 5) / 4, a = onHead(az, 0.5, 1.18), b = onHead(az, 1.35, 1.2), c = onHead(az * 0.94, 2.0, 1.19), wob = 0.014 * Math.sin(i * 2.3);
+    h.add(tube([a, b, c, [c[0] * 1.05 + wob, -l * 0.72, c[2] * 1.02 + 0.01], [c[0] * 0.98 - wob, -l, c[2] * 0.96]], t => 0.026 * Math.sin(PI * (0.22 + 0.76 * t)) ** 0.7 + 0.002, 7, { curve: true, steps: 14, flat: 1.5 }), i % 3 ? HAIR : HAIR2);
+  }
+  for (let i = 0; i < 15; i++) { const az = PI + (i / 14 * 2 - 1) * 1.6, a = onHead(az, 0.7, 1.17), b = onHead(az, 1.6, 1.19); h.add(tube([a, b, [b[0] * 1.08, -0.4, b[2] * 1.05], [b[0] * 0.95, -0.66 - 0.05 * (i % 3), b[2] * 0.95]], t => 0.036 * Math.sin(PI * (0.25 + 0.72 * t)) ** 0.7 + 0.002, 7, { curve: true, steps: 12, flat: 1.4 }), i % 2 ? HAIR : HAIR2); }
+  fig.head.add(mesh(h));
+  for (const [arm, s] of [[fig.armL, -1], [fig.armR, 1]]) {   // 泡皺的長手指
+    const k = new Kit(); k.add(ball(0.066, 14, 10), SKIN, s * 0.084, -0.42, 0.03, { sy: 1.1 });
+    for (let i = 0; i < 4; i++) { const x = s * 0.084 + (i - 1.5) * 0.03; k.add(tube([[x, -0.45, 0.05], [x * 1.04, -0.55, 0.075], [x * 1.06, -0.64, 0.05]], t => 0.0125 * (1 - t * 0.75), 7), SKIN); }
+    for (const [y, a0] of [[-0.18, 0], [-0.3, 2]]) k.add(tube(Array.from({ length: 13 }, (_, i) => { const a = a0 + i / 12 * TAU * 1.4; return [s * 0.07 + Math.sin(a) * 0.066, y - i * 0.006, Math.cos(a) * 0.066]; }), t => 0.011 * Math.sin(PI * (0.15 + 0.8 * t)), 5), WEED);
+    arm.add(mesh(k));
+  }
+  const wk = new Kit();   // 纏在身上的水草
+  for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + 0.3, r = 0.245; wk.add(tube([[Math.sin(a) * r, 0.86 - 0.05 * (i % 3), Math.cos(a) * r * 0.86], [Math.sin(a + 0.35) * r * 1.05, 0.62, Math.cos(a + 0.35) * r * 0.9], [Math.sin(a + 0.2) * r * 1.16, 0.34 - 0.06 * (i % 2), Math.cos(a + 0.2) * r]], t => 0.021 * Math.sin(PI * (0.12 + t * 0.84)), 6, { curve: true, steps: 10, flat: 1.6 }), WEED); }
+  fig.body.add(mesh(wk));
+  if (fig.carry) fig.carry.visible = false;
+  const aura = disc(2.3, 0x38c8ff, 0.3); aura.position.set(0, 0.85, -0.12); aura.renderOrder = 2; fig.group.add(aura);
+  mat.uniforms.uGhost.value = 0;
+  const form = stage(fig, { big: 1.14, aura, eyes: [eyeGlow(fig, 0.39, 1.6, 0x9af4ff, 0.2)[1]], extra(t) { fig.body.rotation.z += Math.sin(t * 2.1) * 0.05; } });
+  // 附在主人身上時變成半透明，主人的臉才看得見
+  let pre = null;
+  form.fade = on => {
+    mat.uniforms.uGhost.value = on ? 1 : 0; mat.uniforms.uAlpha.value = on ? 0.6 : 1; mat.uniforms.uSolid.value = 0.55; mat.transparent = on; mat.depthWrite = !on;
+    if (on) pre ||= addPrepass(fig.group, mat);
+    if (pre) for (const p of pre) p.visible = on;
+  };
+  return form;
 }

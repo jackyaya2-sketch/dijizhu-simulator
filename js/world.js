@@ -180,7 +180,7 @@ const DAY = { day: [0.72, 0.73, 0.72], sun: [0.8, 0.72, 0.56], amb: [0.235, 0.23
 const NIGHT = { day: [0.1, 0.1, 0.32], sun: [0.2, 0.22, 0.6], amb: [0.08, 0.075, 0.17], fog: [0.09, 0.09, 0.24], lamp: 0.6, out: 1 };
 const NAP = { day: [0.085, 0.03, 0.29], sun: [0.17, 0.08, 0.52], amb: [0.062, 0.025, 0.15], fog: [0.05, 0.018, 0.12] };   // 主人睡著、全屋關燈：整間屋子只剩紫色
 const LAMP_DAY = [1, 0.95, 0.86], LAMP_NIGHT = [1, 0.85, 0.58];   // 燈光的顏色：白天淡、晚上暖
-let nightK = 0, nightTo = 0, haze = 0, napK = 0, napTo = 0;
+let nightK = 0, nightTo = 0, napK = 0, napTo = 0;
 const mixTo = (c, a, b, k) => c.setRGB(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k);
 function applySky() {
   const k = nightK, dusk = Math.sin(k * Math.PI) * 0.5;
@@ -196,9 +196,9 @@ function applySky() {
     G.uFogCol.value.lerp(k > 0.5 ? GALE_N : GALE, stormK * 0.75);
     if (bolt > 0) { const b = bolt * bolt; G.uDayCol.value.lerp(BOLT, b * 0.8); G.uInDay.value.lerp(BOLT, b * 0.75); G.uInSun.value.lerp(BOLT, b); G.uFogCol.value.lerp(BOLT, b * 0.5); }
   }
-  G.uFogCol.value.lerp(HAZE, haze); G.uFogDen.value = 0.006 + haze * 0.2 + stormK * 0.02;
+  G.uFogDen.value = 0.006 + stormK * 0.02;
   scene.fog.color.copy(G.uFogCol.value); scene.fog.density = G.uFogDen.value;
-  SKY.uNight.value = k; SKY.uHaze.value = haze;
+  SKY.uNight.value = k;
 }
 let stormK = 0, stormTo = 0, bolt = 0;
 const GALE = new THREE.Color(0.42, 0.47, 0.52), GALE_N = new THREE.Color(0.07, 0.085, 0.15), BOLT = new THREE.Color(1.5, 1.7, 2.3);
@@ -206,7 +206,7 @@ const GALE = new THREE.Color(0.42, 0.47, 0.52), GALE_N = new THREE.Color(0.07, 0
 export function setStorm(on, now = false) { stormTo = on ? 1 : 0; if (now) { stormK = stormTo; applySky(); } }
 export function strike(k = 1) { bolt = k; applySky(); }
 export const stormLevel = () => stormK;
-const HAZE = new THREE.Color(0.72, 0.69, 0.6), NAPC = Object.fromEntries(Object.entries(NAP).map(([n, c]) => [n, new THREE.Color(...c)]));
+const NAPC = Object.fromEntries(Object.entries(NAP).map(([n, c]) => [n, new THREE.Color(...c)]));
 // now：馬上切換；平常會花三秒慢慢變亮、變暗
 export function setDayNight(isNight, now = false) {
   nightTo = isNight ? 1 : 0;
@@ -1118,8 +1118,6 @@ function updateBedtime(dt) {
 }
 export function allLightsOn() { for (const id in roomLights) if (!roomLights[id].on) toggleLight(id); }
 
-// 淨宅煙霧：畫面變得灰濛濛
-export function setHaze(k) { haze = k; applySky(); }
 // 封門符：貼在前後門內側，貼著的時候地基主出不了屋子
 const seals = [];
 for (const z of [HOUSE.z0, HOUSE.z1]) {

@@ -1,4 +1,4 @@
-# 地基主模擬器（House Guardian Simulator）
+# 我愛雞腿：地基主模擬器（I Love Drumsticks: House Guardian Simulator）
 
 台灣民俗題材 × 3D 守護家園 × 手機優先網頁版遊戲原型。
 

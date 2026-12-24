@@ -59,6 +59,7 @@ const OWNER_TEXT = {
   asleep: ['💤 主人睡著了', '#86efac'],
   awake: ['👀 主人醒著', '#fca5a5'],
   away: ['🚪 主人不在家', '#93c5fd'],
+  possessed: ['💧 主人被附身了！', '#67e8f9'],
   moving: ['📦 主人要搬家了！', '#f87171'],
 };
 function setBar(id, v, max, text) {
@@ -339,7 +340,7 @@ export function showGameOver(kind) {
 export function showStart(onPick, day = 0, wipe = null) {
   const go = { zh: day ? `繼續・第 ${day} 天` : LANGS.zh[1], en: day ? `Continue · Day ${day}` : LANGS.en[1] };
   $('modal-body').innerHTML =
-    '<div class="s-title">地基主模擬器</div><div class="s-sub">House Guardian Simulator</div><div class="s-pick">' +
+    '<div class="s-title">我愛雞腿</div><div class="s-sub"><b>地基主模擬器</b><br>I Love Drumsticks: House Guardian Simulator</div><div class="s-pick">' +
     Object.entries(LANGS).map(([id, [name]]) =>
       `<button class="m-btn m-lang ${id === getLang() ? '' : 'alt'}" lang="${id}" data-lang="${id}">${name}<small>${go[id]}</small></button>`).join('') +
     (day ? '<button class="s-new" id="s-new">重新開始　New game</button>' : '') + '</div>';

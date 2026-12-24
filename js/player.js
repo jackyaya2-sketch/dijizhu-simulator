@@ -128,6 +128,7 @@ function setHeld(p) {
   // 活人看不見地基主，只會看到這樣東西浮在空中
   state.heldName = p ? p.label.replace(/^\S+\s/, '') : null;
   state.heldCry = isVac(p) ? '吸塵器怎麼自己在動！' : null;
+  state.heldHoly = !!p?.holy;
   state.heldId = (state.heldId || 0) + 1;
   btnDrop.classList.toggle('show', !!p);
   btnInfuse.classList.toggle('show', !!p && !isVac(p));
@@ -147,6 +148,12 @@ function dropHeld(silent) {
   if (!silent) { SFX.clatter(); toast(T`把${p.label}放回原位`); }
 }
 const THROW_V = 10.5, GRAV = 14.5, THROW_FAR = 10;
+// 主人被附身時：在前方、丟得到的距離內，就自動瞄準他
+function possAim() {
+  if (!owner.poss) return null;
+  const p = owner.mesh.position, dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
+  return d < THROW_FAR && (d < 1.5 || (-dx * Math.sin(player.yaw) - dz * Math.cos(player.yaw)) / d > 0.82) && losClear(player.x, player.z, p.x, p.z) ? owner.poss : null;
+}
 // 平常丟向畫面中央；點了某個人（aim）就算好拋物線丟向他，他在走動也打得到
 function throwHeld(aim = null) {
   if (!spendMana(power('throw') ? 5 : 10)) return;
@@ -255,11 +262,11 @@ const tmp = new THREE.Vector3();
 // 這個東西現在能不能互動：能的話回傳距離，否則 -1（-2＝只是太遠）
 function reach(e, extra = 0) {
   if (e.kind === 'prop' && (e.prop === held || e.prop.state === 'flying')) return -1;
-  if (e.kind === 'visitor' && !stillHere(e.visitor)) return -1;
+  if (e.kind === 'visitor' && (!stillHere(e.visitor) || e.visitor.inside)) return -1;   // 附在主人身上的，只碰得到主人
   if (e.kind === 'owner' && !owner.visible) return -1;
   // 手上有東西時只鎖定訪客，拿吸塵器時只鎖定髒亂；道士要來或在場時，藏身處照樣能躲
   const canHide = e.kind === 'hide' && (state.tao.active || state.tao.pending || state.visitors.some(v => v.side === 'foe' && v.aggro > 0));
-  if (held && !canHide && e.kind !== (isVac(held) ? 'dirt' : 'visitor')) return -1;
+  if (held && !canHide && !(e.kind === 'owner' && owner.poss && !isVac(held)) && e.kind !== (isVac(held) ? 'dirt' : 'visitor')) return -1;
   e.obj.getWorldPosition(tmp);
   const d = Math.hypot(tmp.x - player.x, tmp.z - player.z);
   if (d > e.r + extra) return -2;
@@ -282,11 +289,11 @@ function tapPick(cx, cy) {
     const d = reach(e, 1);   // 用點的可以比對準再遠一公尺
     if (d === -1 || (d === -2 && e.kind === 'seat')) continue;   // 椅子太遠就當沒點到，免得擋住後面的東西
     // 手上有東西時點人＝丟向他，離遠一點也丟得到；他要的東西還是得走近遞給他
-    const toss = held && e.kind === 'visitor' && !wantsItem(e.visitor, held);
+    const toss = held && (e.kind === 'owner' || (e.kind === 'visitor' && !wantsItem(e.visitor, held)));
     if (toss && !losClear(player.x, player.z, tmp.x, tmp.z)) continue;   // 隔著牆丟不到
     if (toss ? dist2(tmp.x, tmp.z, player.x, player.z) > THROW_FAR : d === -2) { toast('太遠了，走近一點'); return; }
     if (sprintBlock()) return;
-    if (toss) { throwHeld(e.visitor); return; }
+    if (toss) { throwHeld(e.visitor || owner.poss); return; }
     if (held && e.kind === 'hide') { toggleHide(e); return; }
     target = e;
     primary();
@@ -328,6 +335,7 @@ function findTarget() {
     const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
     const score = d - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0) + (e.kind === 'seat' ? 0.45 : 0)   // 椅子到處都是，別的東西稍微優先
       - (e.kind === 'memento' || e.kind === 'spot' ? 1.2 : 0)   // 劇情的東西最優先，不會被旁邊的髒亂、椅子搶走
+      - (e.kind === 'prop' && e.prop.holy && hooks.goal() ? 3 : 0)   // 水鬼纏上來時，聖物比什麼都優先
       - (e.kind === 'shrine' && state.shrineLeft > 0 ? 0.6 : 0);   // 還沒請安時，神明桌比前面的蒲團優先
     if (score < bestScore) { bestScore = score; best = e; }
   }
@@ -356,11 +364,12 @@ function renderButtons() {
     else if (isVac(held)) {
       ic = '🌀'; tx = t ? '吸乾淨' : '找髒亂'; hint = t ? '香火 +2' : '靠近髒亂就能打掃，小心被活人看到';
     }
+    else if (owner.poss) { ic = '📤'; tx = power('throw') ? '丟出 5' : '丟出 10'; hint = held.holy ? (possAim() ? '是聖物！現在就丟過去' : '是聖物！走到主人附近，對著他丟') : '這不是聖物，丟了沒用'; }
     else { ic = '📤'; tx = power('throw') ? '丟出 5' : '丟出 10'; hint = held.infused ? '已灌注神力，直擊靈體傷害大增' : '點誰就丟向誰，按鈕丟向正前方'; }
     if (hideNear()) { sIc = '🫥'; sTx = '躲進去'; }
   } else if (t) {
     name = t.name; cls = 'ready';
-    if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = '活人會看到它浮在空中'; }
+    if (t.kind === 'prop') { ic = '✋'; tx = '拿起'; hint = t.prop.holy ? '聖物：趕得走附在主人身上的水鬼' : '活人會看到它浮在空中'; }
     else if (t.kind === 'switch') { ic = '💡'; tx = lightOn(t.room) ? '關燈 5' : '開燈 5'; hint = '燈自己開關，會嚇到房間裡的活人'; }
     else if (t.kind === 'tv') { ic = '📺'; tx = state.tvOn ? (state.bedtime ? '關電視' : '關掉一下下') : '開電視'; hint = state.bedtime ? '主人睡了，電視不會自己打開' : '花 5 神力，5 秒後會自己打開嚇人'; }
     else if (t.kind === 'offer') { ic = '🪙'; tx = '投錢'; hint = '贊助開發者，想說的話會在電視播出'; }
@@ -397,7 +406,8 @@ function renderButtons() {
       sIc = '🛡️'; sTx = '鎮煞 30';
     } else if (t.kind === 'owner') {
       const dv = dreamTarget();
-      if (dv) { ic = '🌙'; tx = '托夢'; hint = owner.lying ? '走進他的夢裡化解舊債' : '要等主人睡著'; }
+      if (owner.poss) { name = '主人（被附身）'; ic = '💧'; tx = '拿聖物'; cls = ''; hint = '拳頭會打到他的靈魂，拿聖物丟他'; }
+      else if (dv) { ic = '🌙'; tx = '托夢'; hint = owner.lying ? '走進他的夢裡化解舊債' : '要等主人睡著'; }
       else if (owner.lying) { ic = '🌙'; tx = '托夢 15'; cls = state.lore.dreamUsed ? '' : 'ready'; hint = state.lore.dreamUsed ? '今天已經托過夢了' : '走進他的夢裡說一句話，一天一次'; }
       else { ic = '👀'; tx = '主人'; cls = ''; hint = '他看不見你'; }
     } else if (t.kind === 'visitor') {
@@ -455,7 +465,7 @@ function primary() {
       onClean(dp);
       return;
     }
-    throwHeld();
+    throwHeld(possAim());
     return;
   }
   if (!t) { toast('靠近人、物品或開關再互動'); return; }
@@ -544,7 +554,8 @@ function primary() {
     }
     updateHUD();
   } else if (t.kind === 'owner') {
-    if (!hooks.dream() && !doDream() && !openDream()) toast('主人看不見你，也聽不見你');
+    if (owner.poss) toast('💧 主人被水鬼附身了！跟著箭頭去拿聖物，回來丟他');
+    else if (!hooks.dream() && !doDream() && !openDream()) toast('主人看不見你，也聽不見你');
   } else if (t.kind === 'visitor') {
     talkTo(t.visitor);
   }
@@ -648,19 +659,21 @@ hooks.weaken = weaken;
 hooks.scatter = () => { weaken(); state.downT = DOWN_T; downStage = 0; };
 const byAltar = () => dist2(player.x, player.z, POI.altar.x, POI.altar.z) < 2.6 && losClear(player.x, player.z, POI.altar.x, POI.altar.z);
 const altarLeft = () => Math.max(1, Math.round(dist2(player.x, player.z, POI.altar.x, POI.altar.z) - 2.6));
-// 爬行時指出矮桌在哪裡：看得到就停在矮桌上方，不在畫面裡就退到邊緣用箭頭指方向
+// 爬行時指出矮桌、主人被附身時指出聖物在哪裡：看得到就停在它上方，不在畫面裡就退到邊緣用箭頭指方向
 const goalEl = document.createElement('div'), goalAt = new THREE.Vector3();
 goalEl.className = 'sense'; goalEl.textContent = '🍗'; $('sense').appendChild(goalEl);
+const ALTAR_GOAL = { ic: '🍗', x: POI.altar.x, y: 0.95, z: POI.altar.z };
 function placeGoal() {
-  const on = state.toAltar && state.downT <= 0 && !state.gameOver;
+  const at = state.gameOver || state.downT > 0 ? null : state.toAltar ? ALTAR_GOAL : hooks.goal(), on = !!at;
   goalEl.style.display = on ? 'block' : 'none';
   if (!on) return;
+  if (goalEl.textContent !== at.ic) goalEl.textContent = at.ic;
   camera.updateMatrixWorld();
-  goalAt.set(POI.altar.x, 0.95, POI.altar.z).project(camera);
+  goalAt.set(at.x, at.y, at.z).project(camera);
   const { w, h } = view;
-  let x = (goalAt.x * 0.5 + 0.5) * w, y = (-goalAt.y * 0.5 + 0.5) * h, a = Math.PI;   // 看得到：箭頭朝下指著矮桌
+  let x = (goalAt.x * 0.5 + 0.5) * w, y = (-goalAt.y * 0.5 + 0.5) * h, a = Math.PI;   // 看得到：箭頭朝下指著它
   if (goalAt.z <= -1 || goalAt.z >= 1 || Math.abs(goalAt.x) > (w > h ? 0.48 : 0.9) || Math.abs(goalAt.y) > 0.9) {
-    const dx = POI.altar.x - player.x, dz = POI.altar.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    const dx = at.x - player.x, dz = at.z - player.z, sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
     a = Math.atan2(dx * cos - dz * sin, -dx * sin - dz * cos);
     x = w / 2 + Math.sin(a) * w * (w > h ? 0.24 : 0.36); y = h / 2 - Math.cos(a) * Math.max(60, h * 0.2);   // 不要壓到右邊的按鈕
   }
@@ -708,7 +721,7 @@ export function updatePlayer(dt, t) {
   if (state.sitting) {
     const s = state.sitting.seat;
     sitT += dt;
-    if (Math.hypot(player.x - s.x, player.z - s.z) > 0.05) standUp(false);            // 被道士或煙霧逼走了
+    if (Math.hypot(player.x - s.x, player.z - s.z) > 0.05) standUp(false);            // 被道士逼走了
     else if (state.phasing || (Math.hypot(ix, iy) > 0.4 && sitT > 0.5)) standUp();   // 推搖桿或開穿牆就起身
     else if (owner.visible && dist2(owner.mesh.position.x, owner.mesh.position.z, s.x, s.z) < 0.7) {
       standUp(); mutter(['哎呀，讓座讓座。', '主人要坐，你趕緊讓開。']);   // 主人一屁股坐下來

@@ -106,6 +106,9 @@ export const SFX = {
   // 惡靈現形：低沉的轟鳴，加上往上竄的尖叫
   dread: () => { beep(58, 1.8, 'sawtooth', 0.11, 34); beep(233, 1.1, 'sawtooth', 0.035, 247); beep(311, 1.1, 'square', 0.02, 294); later(120, () => beep(500, 0.9, 'sawtooth', 0.045, 1750)); later(560, () => beep(1700, 0.8, 'sawtooth', 0.03, 260)); },
   shriek: () => { beep(1500, 0.9, 'sawtooth', 0.045, 160); later(60, () => beep(980, 0.9, 'square', 0.02, 90)); },
+  // 大師兄的雷法：蓄力時越來越尖的嗡鳴、打下來的炸裂聲
+  charge: () => { beep(120, 1.2, 'sawtooth', 0.045, 760); beep(240, 1.2, 'triangle', 0.05, 1500); },
+  bolt: () => { noise(0.5, 5200, 0.34, 500); beep(1400, 0.22, 'square', 0.06, 90); later(70, () => { noise(1.5, 700, 0.24, 70); beep(60, 0.9, 'sawtooth', 0.1, 28); }); },
   smash: () => { beep(95, 0.24, 'square', 0.1, 36); beep(480, 0.09, 'sawtooth', 0.06, 90); },
   creak: () => { beep(190, 0.5, 'sawtooth', 0.016, 128); later(420, () => beep(150, 0.7, 'sawtooth', 0.014, 230)); },
   moan: () => { beep(82, 2.6, 'sine', 0.05, 61); later(300, () => beep(123, 2.2, 'triangle', 0.018, 98)); },
@@ -135,6 +138,7 @@ export const hooks = {
   scatter() {}, weaken() {},   // player.js 填入：被打散倒地、變虛弱
   priestNear() { return false; },   // taoist.js 填入：這個位置離道士太近
   chased() { return false; }, heard() { return []; }, bothered() { return []; },   // 道士正在追你；這個聲音會引來哪些道士、會吵到哪個魔神仔
+  goal() { return null; },   // drowned.js 填入：畫面上的箭頭要指到哪裡
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開
   // 強敵、能力、主線、颱風、隨機故事（foes / powers / story / storm / tales 填入）
   foeHit() {}, loud() {}, powerUp() {}, moved() {}, stove() { return null; }, startle() { return false; },
@@ -180,7 +184,8 @@ export const state = {
   daily: { right: 0, wrong: 0, wishes: 0, merit: 0 },
 
   // 道士：pending＝已經打電話、還沒到；active＝正在屋裡的是第幾級；done＝今天來過的級別
-  tao: { pending: null, active: 0, done: {}, sealed: false, watched: false, smokeT: 0, smokeR: 0 },
+  tao: { pending: null, active: 0, done: {}, last: null,   // last：上次請道士是哪一級、第幾天
+    sealed: false, watched: false },
   hiding: null, stunT: 0, moving: false,
 
   // 民俗內容：節日、春聯、符包、補拜提醒、托夢、身世、歷任屋主、供品、擲筊

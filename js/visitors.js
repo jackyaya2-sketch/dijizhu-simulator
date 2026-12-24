@@ -95,6 +95,7 @@ export const owner = {
   mesh: new THREE.Group(), fig: ownerFig, path: null, pi: 0, moving: false,
   visible: true, lying: false, goal: null, arrived: true, awakeSpot: null, wanderT: 30, bathT: rand(40, 70),
   bubble: new Bubble(), seeT: 0, stepT: 0, barkT: 12,
+  poss: null, possT: 0, frozen: 0,   // poss：附在他身上的水鬼（drowned.js）；frozen：站著不能動的秒數
 };
 {
   owner.shadow = blobShadow(1.05, 1.05);
@@ -115,7 +116,7 @@ export const owner = {
 const ownerPos = () => (owner.visible ? owner.mesh.position : null);
 const OWNER_GOALS = {
   bed: POI.bedSide, sofa: POI.sofaSeat, dining: POI.dining, shrine: POI.shrineFront, desk: POI.deskSeat, altar: POI.altarFront,
-  bath: POI.tubSide, away: STREET, moveout: STREET, led: { x: 9, z: -19.4 }, door: { x: 9, z: -7.5 },
+  bath: POI.tubSide, poss: { ...POI.entryIn }, away: STREET, moveout: STREET, led: { x: 9, z: -19.4 }, door: { x: 9, z: -7.5 },
 };
 const OWNER_FACE = { sofa: Math.PI, dining: -Math.PI / 2, shrine: -Math.PI / 2, desk: -Math.PI / 2, altar: Math.PI / 2, bath: Math.PI / 2, door: Math.PI };
 // 坐下來只是樣子：規則用的位置（owner.mesh）還是站著的那一格，只把身體、影子、名牌移到椅子上
@@ -181,7 +182,7 @@ function splash(n) {
     sparks.emit({ dur: rand(0.45, 0.8), size: rand(0.05, 0.1), color: 0x9fdcff, at: (k, q) => q.set(x + Math.sin(a) * r * k, 0.6 + h * 4 * k * (1 - k) - 0.45 * k * k, z + Math.cos(a) * r * k) });
   }
 }
-const drawOwnerLabel = () => setLabel(owner.label, state.movingOut ? '主人・搬家中' : owner.lying || owner.led ? '主人 💤' : '主人', '#fde047');
+const drawOwnerLabel = () => setLabel(owner.label, state.movingOut ? '主人・搬家中' : owner.poss ? '主人・被附身' : owner.lying || owner.led ? '主人 💤' : '主人', '#fde047');
 onLang(drawOwnerLabel);
 // 叫醒著的主人走到某個地方待一下（上香、擲筊、補拜、洗澡用）
 export function ownerGoTo(spot, secs = 14) {
@@ -198,6 +199,7 @@ function ownerBath() {
 }
 // 換一任屋主：舊主人消失，新主人換件衣服從街上走進來
 export function resetOwner(look) {
+  if (owner.poss) banish(owner.poss);   // 附在他身上的跟著走
   owner.visible = false; owner.mesh.visible = false;
   owner.lying = false; ownerFig.group.rotation.x = 0;
   owner.goal = null; owner.arrived = true; owner.awakeSpot = null; owner.wanderT = 30;
@@ -206,6 +208,7 @@ export function resetOwner(look) {
 
 // 主人一睡著就全屋關燈、關電視，只剩神明桌的紅光；睡醒再全部打開
 let nightNoiseT = 9;
+const POSSESSED = ['我手怎麼自己動了…', '怎麼不受控制…', '腳…停不下來…', '誰在動我的身體？', '救、救命…', '好冷…水好冷…', '我…恨…'];
 function bedtime(dt) {
   const asleep = state.owner.status === 'asleep';
   if (asleep !== state.bedtime) {
@@ -238,7 +241,13 @@ function updateOwner(dt, t) {
   } else {
     owner.awakeSpot = null;
   }
-  const goal = owner.led ? 'led' : state.movingOut ? 'moveout' : sch.status === 'away' ? 'away' : sch.status === 'asleep' ? 'bed' : (owner.awakeSpot || sch.spot);
+  if (owner.frozen > 0) owner.frozen -= dt;
+  // 被附身：整間屋子亂走，走到一個地方停一下又去下一個
+  if (owner.poss && owner.goal === 'poss' && owner.arrived && (owner.possT -= dt) <= 0) {
+    const p = owner.mesh.position; owner.possT = rand(0.8, 2); owner.goal = null;
+    OWNER_GOALS.poss = pick(POI.roam.filter(r => { const d = dist2(r.x, r.z, p.x, p.z); return d > 4 && d < 20; }));
+  }
+  const goal = owner.led ? 'led' : state.movingOut ? 'moveout' : owner.poss ? 'poss' : sch.status === 'away' ? 'away' : sch.status === 'asleep' ? 'bed' : (owner.awakeSpot || sch.spot);
   if (goal !== owner.goal) {
     owner.goal = goal;
     if (owner.lying) {
@@ -255,7 +264,7 @@ function updateOwner(dt, t) {
   }
   owner.suitcase.visible = state.movingOut;
   owner.moving = false;
-  if (!owner.arrived && stepAgent(owner, dt, goal === 'led' ? 0.85 : goal === 'moveout' ? 1.15 : owner.run ? 3.4 : 1.75)) {
+  if (!owner.arrived && owner.frozen <= 0 && stepAgent(owner, dt, goal === 'poss' ? 1.05 : goal === 'led' ? 0.85 : goal === 'moveout' ? 1.15 : owner.run ? 3.4 : 1.75)) {
     owner.arrived = true;
     if (goal === 'led') { const f = owner.led; owner.led = null; f(); }
     if (goal === 'away') {
@@ -271,7 +280,7 @@ function updateOwner(dt, t) {
       owner.mesh.rotation.y = OWNER_FACE[goal];
     }
   }
-  state.owner.status = !owner.visible ? 'away' : owner.lying || owner.led ? 'asleep' : 'awake';   // 被魔神仔牽著走的時候，其實還在睡
+  state.owner.status = !owner.visible ? 'away' : owner.lying || owner.led || (owner.poss && sch.status === 'asleep') ? 'asleep' : owner.poss ? 'possessed' : 'awake';   // 被魔神仔牽著走的時候，其實還在睡；半夜被附身，屋裡一樣是暗的
   state.owner.home = owner.visible && insideHouse(owner.mesh.position.x, owner.mesh.position.z);
   bedtime(dt);
   drawOwnerLabel();
@@ -308,13 +317,14 @@ function updateOwner(dt, t) {
   if (owner.visible && !owner.lying) {
     owner.barkT -= dt;
     if (owner.barkT <= 0) {
-      owner.barkT = rand(14, 24);
+      owner.barkT = owner.poss ? rand(3.5, 6) : rand(14, 24);
+      if (owner.poss) { if (!owner.bubble.busy) say(owner, POSSESSED); } else
       if (!tub.on && !owner.bubble.busy && state.owner.home) say(owner, ['晚餐吃什麼好', '來泡個茶', '今天好累', '記得拜拜']);
     }
   }
   const seated = seatOwner(dt), bathing = seated && sitAt === OWNER_SEAT.bath, pray = owner.arrived && !owner.lying && (owner.goal === 'altar' || owner.goal === 'shrine');
   bathTime(dt, t, bathing);
-  owner.pose = bathing ? 'bath' : seated ? 'chair' : pray ? (owner.run ? 'cower' : 'pray') : owner.led ? 'zombie' : owner.run && owner.moving ? 'panic' : 'idle';
+  owner.pose = bathing ? 'bath' : seated ? 'chair' : pray ? (owner.run ? 'cower' : 'pray') : owner.poss ? 'puppet' : owner.led ? 'zombie' : owner.run && owner.moving ? 'panic' : 'idle';
   animateFigure(ownerFig, t, owner.moving, owner.pose, 1.3);
   owner.joss.visible = pray && !seated && !owner.run;
   if (owner.lying) ownerFig.body.position.y = 0;
@@ -573,9 +583,13 @@ function showTrueForm(v) {
   const m = new Puffs(20, 0x0b0410); scene.add(m.mesh);
   v.form.smoke = { puffs: m, list: Array.from({ length: 20 }, (_, i) => ({ k: i / 20, a: i * 2.4, x: 0, z: 0, live: false })) };
   const p = v.mesh.position;
+  dreadAt(p);
+}
+// 可怕的東西現身：全屋電燈亂閃、低沉的轟鳴、畫面震一下、邊緣變色。look＝畫面邊緣的顏色（'' 血紅、'violet' 紫、'deep' 深藍）
+export function dreadAt(p, color = 0xff2a14, look = '') {
   flickerRoom(null, state.bedtime ? 0.3 : 1.1); SFX.dread(); state.shakeTime = Math.max(state.shakeTime, 0.45);
-  sparks.burst(p.x, 1.1, p.z, { n: 34, r: 1.5, up: 0.7, color: 0xff2a14, size: 0.16, dur: 0.9 });
-  const el = document.getElementById('dread'); el.className = ''; void el.offsetWidth; el.className = 'on';
+  sparks.burst(p.x, 1.1, p.z, { n: 34, r: 1.5, up: 0.7, color, size: 0.16, dur: 0.9 });
+  const el = document.getElementById('dread'); el.className = ''; void el.offsetWidth; el.className = `on ${look}`;
 }
 function haunting(v, dt, t) {
   const f = v.form, p = v.mesh.position;
@@ -724,7 +738,7 @@ function impLoop(v) {
     if (dirts.length < 6) spawnDirt(1);
   }), act(x => { if (x.pranks >= 7) q(x, leave()); else impLoop(x); }));
 }
-// 把靈體趕出屋子，不給任何獎勵（道士、鬼差、淨宅煙霧用）。回傳有沒有真的趕走
+// 把靈體趕出屋子，不給任何獎勵（道士、鬼差用）。回傳有沒有真的趕走
 export function banish(v, line) {
   if (!stillHere(v)) return false;
   sendOff(v);
@@ -733,6 +747,7 @@ export function banish(v, line) {
 }
 // 轉身離開：之後不能再互動，話說到一半、心願做到一半都算了
 function sendOff(v) {
+  v.onOff?.(v);
   v.expelled = true;
   v.aggro = 0; v.questOn = false;
   v.lineQ = null; v.lineThen = null;
@@ -768,24 +783,6 @@ function pitch(v, lose) {
       if (ownerGone()) say(y, b.alone);   // 主人出門或睡了，沒談成
       else lose(y, false);
     }), leave({ bark: b.leave }));
-  }));
-}
-// 水鬼：只在浴室裡徘徊，等主人進來洗澡。待久了，主人總會進來
-const BATH_PTS = POI.bathPts;
-function waterLoop(v) {
-  q(v, go(pick(BATH_PTS)), wait(rand(3, 5)), act(x => {
-    x.loops = (x.loops || 0) + 1;
-    const p = owner.mesh.position;
-    if (ownerSees() && roomAt(p.x, p.z)?.id === 'bath') {
-      reveal(x, '浴室裡有水鬼！', 'bad', T`主人洗澡時被纏上　鬧鬼 +${addHaunt(15)}　香火 -3`);
-      addIncense(-3); judged(x, false);
-      say(owner, '水、水裡有手！');
-      banish(x);
-      return;
-    }
-    if (x.loops >= 11) { banish(x); return; }   // 等不到人，自己退回去
-    if (x.loops >= 5) ownerBath();
-    waterLoop(x);
   }));
 }
 const prints = [];
@@ -867,11 +864,6 @@ const SCRIPTS = {
       state.codex.hexer = true; judged(x, false);
       banner('剛才那個人…在床底塞了東西', 'bad', '把符包拿到屋外丟掉，否則惡靈會一直來');
     };
-  },
-  water(v) {
-    v.idleBarks = v.def.barks.idle;
-    v.mesh.position.set(POI.bathOut.x, 0, POI.bathOut.z);   // 直接從浴室的水裡冒出來
-    q(v, act(waterLoop));
   },
   hungry(v) {
     v.idleBarks = v.def.barks.idle;
@@ -1071,6 +1063,7 @@ export function spawnVisitor(type, opts = {}) {
 
 function removeVisitor(v, left = false) {
   if (v.gone) return;
+  v.onOff?.(v);
   v.gone = true;
   dropForm(v);
   scene.remove(v.mesh);
@@ -1435,19 +1428,6 @@ function hurt(v, dmg, src) {
     }
     return;
   }
-  if (v.side === 'water') {
-    if (first) { reveal(v, '是水鬼！', 'good', '趁他纏上主人前打跑'); judged(v, true); }
-    v.hp -= dmg;
-    flash('rgba(56,189,248,0.3)');
-    if (v.hp <= 0) gaze([v], () => {
-      addMerit(6); addIncense(2);
-      SFX.good();
-      toast('💧 把水鬼打回水裡了（功德+6　香火+2）');
-      removeVisitor(v);
-    }, LAST);
-    else say(v, '咕嚕…');
-    return;
-  }
   if (v.side === 'peer') {
     reveal(v, '你打了隔壁的地基主！', 'bad', '土地公來訓話　功德 -8');
     addMerit(-8); judged(v, false);
@@ -1526,7 +1506,8 @@ function mediumHint(self) {
   let s;
   if ((s = find('foe'))) return T`穿${shirtOf(s)}的那個，你現在惹不起。`;
   if ((s = find('evil'))) return T`小心，穿${shirtOf(s)}的那個很兇。`;
-  if (find('water')) return '浴室裡有東西，別讓主人進去。';
+  if (owner.poss) return '主人被水鬼附身了！快拿聖物丟他。';
+  if (find('water')) return '一直說「我恨」的那個是水鬼，千萬別打他。';
   if ((s = find('fake'))) return '那個老人家怪怪的，別亂拜。';
   if (state.lore.charm) return '主臥床底有不乾淨的東西。';
   if (find('imp')) return '有個小鬼在屋裡搗蛋。';
@@ -1541,7 +1522,7 @@ function mediumHint(self) {
 }
 
 // 看得見你的：靈體、陰陽眼朋友、小孩。你一互動，鏡頭就轉過去，停半秒他才開口
-const sensesYou = v => v.aggro <= 0 && (v.cls === 'spirit' || v.def.seesYou || v.type === 'kid');
+const sensesYou = v => !v.numb && v.aggro <= 0 && (v.cls === 'spirit' || v.def.seesYou || v.type === 'kid');
 export function talkTo(v) {
   if (!stillHere(v)) return;
   if (v.lineQ) return;   // 等他把話說完，不然說到一半的結果會不見
@@ -1549,7 +1530,7 @@ export function talkTo(v) {
 }
 function answerTalk(v) {
   if (!stillHere(v)) return;
-  if (v.onTalk && v.aggro <= 0) { v.touched = true; faceTo(v, player); v.onTalk(v); return; }
+  if (v.onTalk && v.aggro <= 0) { v.touched = true; if (!v.numb) faceTo(v, player); v.onTalk(v); return; }
   if (v.cls === 'human') {
     if (v.type === 'kid') {
       faceTo(v, player);
@@ -1579,13 +1560,6 @@ function answerTalk(v) {
   faceTo(v, player);
   if (v.side === 'evil') { ambush(v, '一開口就被攻擊'); return; }
   if (v.side === 'imp') { markKnown(v, 'spirit'); say(v, '略略略～'); return; }
-  if (v.side === 'water') {
-    markKnown(v, 'spirit');
-    say(v, '下來…陪我…');
-    state.mana = Math.max(0, state.mana - 8); hooks.hud();
-    toast('💧 腳被冰冷的手拉了一下（神力-8）');
-    return;
-  }
   if (v.side === 'hungry') { markKnown(v, 'spirit'); speak(v, ['好餓…', '桌上那個…分我一口好嗎？']); return; }
   if (v.side === 'fake') { markKnown(v, 'spirit'); speak(v, ['大膽！見了本神還不行禮？', '把香火獻上來。']); return; }
   if (v.side === 'peer') {
@@ -1649,7 +1623,7 @@ function answerBow(v) {
   if (v.aggro > 0) { toast('他正在氣頭上！'); return; }
   const first = !v.touched;
   v.touched = true;
-  if (v.onBow) { faceTo(v, player); v.onBow(v); return; }
+  if (v.onBow) { if (!v.numb) faceTo(v, player); v.onBow(v); return; }
   if (v.side === 'evil') { ambush(v, '行禮時被偷襲'); return; }
   if (v.side === 'ancestor') {
     if (v.revealed) { say(v, '乖。'); return; }
@@ -1980,7 +1954,7 @@ function pose(v, dt, t, dP) {
   const pos = v.mesh.position;
   // 視線：靈體（和陰陽眼）會轉頭看你，活人不會
   let want = 0;
-  if ((v.cls === 'spirit' || v.def.seesYou) && dP < 7.5) {
+  if ((v.cls === 'spirit' || v.def.seesYou) && !v.numb && dP < 7.5) {
     want = clamp(wrap(Math.atan2(player.x - pos.x, player.z - pos.z) - v.mesh.rotation.y), -1.35, 1.35);
   } else if (v.type === 'thief' && !v.fleeing) {
     want = Math.sin(t * 2.2 + v.phase) * 0.9;
@@ -2263,7 +2237,7 @@ function passBy() {
 // 主線要開演了：作客的人先回家
 export function guestsGo() {
   lineup.length = 0;
-  for (const v of [...state.visitors]) if (v.extra && stillHere(v) && !v.fleeing) { if (v.cls === 'spirit') sendOff(v); else resetTasks(v, leave({ speed: 2.8 })); }
+  for (const v of [...state.visitors]) if ((v.extra || v.type === 'water') && stillHere(v) && !v.fleeing) { if (v.cls === 'spirit') sendOff(v); else resetTasks(v, leave({ speed: 2.8 })); }
 }
 
 function spawnReapers(prey) {

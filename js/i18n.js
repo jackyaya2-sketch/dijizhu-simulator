@@ -41,7 +41,7 @@ export function setLang(l) {
   lang = l;
   try { localStorage.setItem('lang', l); } catch { /* 有些瀏覽器不給存 */ }
   document.documentElement.lang = l === 'en' ? 'en' : 'zh-Hant';
-  document.title = tr('地基主模擬器 3D');
+  document.title = tr('我愛雞腿｜地基主模擬器');
   for (const el of document.querySelectorAll('[data-t]')) show(el, el.msg ?? el.textContent);
   for (const el of document.querySelectorAll('[title]')) { el.tip = el.tip || el.title; el.title = tr(el.tip); }
   for (const fn of watchers) fn();

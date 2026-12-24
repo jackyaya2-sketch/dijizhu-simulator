@@ -82,7 +82,7 @@ function clearHouse() {
 // 手上有別的任務時先等，等超過半分鐘就不等了
 let patience = 0;
 const busy = () => state.quests.some(q => q.v && !q.v.main && !q.v.tale);
-const quiet = () => !sc && !state.tao.active && !state.movingOut && !state.lore.oracle && !state.lockIn && !state.weakTimer && !state.hiding && (!busy() || patience > 30)
+const quiet = () => !sc && !state.tao.active && !state.movingOut && !state.lore.oracle && !state.lockIn && !state.weakTimer && !state.hiding && !owner.poss && (!busy() || patience > 30)
   && !state.visitors.some(v => v.aggro > 0 || v.lineQ || v.side === 'foe' || v.side === 'sister');
 function finishChapter(n, sub) {
   S.ch = n + 1; S.step = 0; S.day = state.dayCount;

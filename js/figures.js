@@ -284,7 +284,7 @@ function robeShape(k, m, trim, { hem = 0.13, top = 1.055, belt = null, flare = 0
 }
 // 雲紋：兩個捲捲加一條尾巴
 export const cloud = (k, m, x, y, z, s = 1, ry = 0, rx = 0) => { for (const q of [-1, 1]) k.add(tube([[q * 0.006, 0, 0], [q * 0.03, 0.026, 0], [q * 0.062, 0.014, 0], [q * 0.054, -0.012, 0], [q * 0.036, -0.004, 0]], 0.0048, 4, { curve: true, steps: 10 }), m, x, y, z, { s, ry, rx }); k.add(tube([[-0.085, -0.024, 0], [-0.03, -0.018, 0], [0.03, -0.018, 0], [0.085, -0.024, 0]], 0.0042, 4, { curve: true, steps: 6 }), m, x, y, z, { s, ry, rx }); };
-function bagua(k, x, y, z, r = 0.075) {   // 八卦＋太極
+export function bagua(k, x, y, z, r = 0.075) {   // 八卦＋太極
   const oct = q => Array.from({ length: 8 }, (_, i) => [Math.sin((i + 0.5) / 8 * TAU) * q, Math.cos((i + 0.5) / 8 * TAU) * q]);
   k.add(slab(oct(r), 0.014, 0.004), P.gold, x, y, z); k.add(slab(oct(r * 0.86), 0.016, 0.002), mt(0x7d1f1a, 0.6), x, y, z);
   for (let i = 0; i < 8; i++) for (let j = 0; j < 3; j++) { const a = i / 8 * TAU, q = r * (0.56 + j * 0.095); k.box(r * 0.3, r * 0.045, 0.004, P.gold, x + Math.sin(a) * q, y + Math.cos(a) * q, z + 0.0095, { rz: -a, r: 0.001 }); }
@@ -362,7 +362,7 @@ export const parcel = gift => {   // 放在地上的紙箱、禮盒（中心在�
   k.box(0.36, 0.28, 0.3, P.card, 0, 0, 0, { r: 0.008 }); k.box(0.362, 0.006, 0.05, mt(0xe5cfa0, 0.35), 0, 0.139, 0); k.box(0.362, 0.07, 0.05, mt(0xe5cfa0, 0.35), 0, 0.106, 0, { r: 0.002 }); k.box(0.12, 0.08, 0.004, P.white, 0.06, 0.02, 0.151, { r: 0.001 }); for (let i = 0; i < 4; i++) k.box(0.08 - (i % 2) * 0.03, 0.006, 0.003, P.dark, 0.05 - (i % 2) * 0.012, 0.045 - i * 0.016, 0.1535, { r: 0.0005 }); for (const s of [-1, 1]) k.box(0.004, 0.03, 0.09, tone(P.card, 0.45), s * 0.18, 0.05, 0, { r: 0.001 });
   return k;
 };
-function carryKit(kind, look) {   // 回傳 [零件組, 掛在哪裡, 位置]
+export function carryKit(kind, look) {   // 回傳 [零件組, 掛在哪裡, 位置]
   const k = new Kit(), H = HAND;
   if (kind === 'box') return [parcel(false), 'body', [0, 0.78, 0.37]];
   if (kind === 'gift') { k.put(parcel(true), 0, -0.16, 0); k.add(tube([[-0.06, -0.05, 0], [-0.045, 0.0, 0], [0.045, 0.0, 0], [0.06, -0.05, 0]], 0.006, 5, { curve: true }), P.gold); return [k, 'armL', [-H[0], H[1] - 0.02, H[2]]]; }
@@ -497,7 +497,7 @@ function join(f, up) {
   const z = Math.acos((0.036 - f.armR.position.x) / Math.hypot(HAND[0], HAND[1])) - Math.atan2(-HAND[1], HAND[0]);
   f.armL.rotation.x = f.armR.rotation.x = -up; f.armL.rotation.z = z; f.armR.rotation.z = -z;
 }
-// pose：idle / carry / bow / rummage / cower / talk / sneak / shiver / drunk / sleep / sit / chair / pray / wave / flail / panic / bath
+// pose：idle / carry / bow / rummage / cower / talk / sneak / shiver / drunk / sleep / sit / chair / pray / wave / flail / panic / bath / puppet
 export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
   const w = t * (pose === 'sneak' ? 5.5 : 8.5) + phase;
   const sw = moving ? Math.sin(w) * 0.55 : 0;
@@ -564,6 +564,11 @@ export function animateFigure(f, t, moving, pose = 'idle', phase = 0) {
     f.head.rotation.x = 0.2 * wash + 0.05 * rub - 0.16 * rest; f.head.rotation.z = (s1 * 0.05) * wash + Math.sin(t * 2.4) * 0.17 * rest; f.head.position.y = HEAD - 0.015 * wash;
   } else if (pose === 'zombie') {   // 夢遊：兩手往前平舉、頭垂著
     f.armL.rotation.set(-1.5 + Math.sin(t * 2.2) * 0.06, 0, 0.08); f.armR.rotation.set(-1.5 - Math.sin(t * 2.2) * 0.06, 0, -0.08); f.head.rotation.x = 0.3; f.head.rotation.z = Math.sin(t * 1.4) * 0.12;
+  } else if (pose === 'puppet') {   // 被附身：手腳一格一格地動，像被線拉著的木偶
+    const n = Math.floor(t * 2.4), k = sm(0, 0.3, t * 2.4 - n), at = q => [0, 1, 0, -1][((q % 4) + 4) % 4], s = lerp(at(n), at(n + 1), k), c = lerp(at(n + 1), at(n + 2), k);
+    if (moving) { f.legL.rotation.x = s * 0.62; f.legR.rotation.x = -s * 0.62; f.body.position.y = 0.03 * Math.abs(c); }
+    f.armL.rotation.set(-1.15 + s * 0.75, 0, -0.35 - c * 0.2); f.armR.rotation.set(-1.15 - s * 0.75, 0, 0.35 - c * 0.2);
+    f.body.rotation.z = c * 0.09; f.head.rotation.z = -c * 0.42; f.head.rotation.x = -0.12 + s * 0.12;
   } else if (pose === 'beckon') {   // 招手：過來、過來
     f.armR.rotation.x = -2.3 + Math.sin(t * 6) * 0.45; f.armR.rotation.z = -0.15; f.head.rotation.z = Math.sin(t * 3) * 0.12;
   } else if (pose === 'reach') {   // 雙手往前伸要抓人
