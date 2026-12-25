@@ -232,8 +232,9 @@ function ch1Tick(dt) {
   const v = sc.v;
   if (sc.step === 0 && sc.t > 3.4) { sc.step = 1; SFX.knock(4); flickerRoom(null, 1.4); cry(owner, '這麼晚了，誰啊？'); }
   else if (sc.step === 1 && sc.t > 5.4) {
-    sc.step = 2; sc.v = sister(9, -15.5); untouchable(sc.v);
-    resetTasks(sc.v, follow(() => ownerPos(), { dist: 0.8, speed: 0.62 }));
+    sc.step = 2; sc.v = sister(9, -13.5); untouchable(sc.v);
+    // 先直直穿過大門，再走向主人
+    resetTasks(sc.v, go({ x: 9, z: -7.4 }, { speed: 0.62 }), follow(() => ownerPos(), { dist: 0.8, speed: 0.62 }));
     SFX.moan();
     toast('🥶 有人直接穿過大門走進來了，走得很慢');
     refresh('📜 弄出怪事，把主人嚇到神明桌去');
