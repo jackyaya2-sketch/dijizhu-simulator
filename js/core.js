@@ -177,6 +177,7 @@ export const hooks = {
   storyPage() { return null; },   // story.js 填入：手札的「主線」分頁
   skipTo() { return 0; }, jumpTo() {},   // story.js 填入：快轉鍵直接跳到幾點（0＝照平常）；main.js 填入：時間直接走到幾點
   goal() { return null; },   // drowned.js 填入：畫面上的箭頭要指到哪裡
+  did() {},   // lesson.js 填入：玩家剛做了什麼（新手教學用）
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開
   // 強敵、能力、主線、颱風、隨機故事（foes / powers / story / storm / tales 填入）
   foeHit() {}, loud() {}, powerUp() {}, moved() {}, stove() { return null; }, startle() { return false; },

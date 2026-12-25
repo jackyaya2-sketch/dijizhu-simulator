@@ -104,17 +104,19 @@ const fade = on => { $('fade').className = on ? 'on' : ''; };
 
 // ---------- 目前要做的事 ----------
 // 主線一次只來一段，演完至少有半天是玩家自己的時間（一天約 12 分鐘）：
-//   第一晚　第一章，她來敲門　　第二天白天　第二章，找舊東西　　第二晚　第三章，主人的夢
-//   第三天白天　練功升階　　第三晚　第四、五章，颱風夜 → 開不開門 → 結局
-// 全部放著慢慢等大約 35 分鐘；想快的人按 ⏭️，直接跳到下一段開始的時候。
+//   第一天、第一晚　先熟悉這個家，主線還沒開始
+//   第二晚　第一章，她來敲門　　第三天白天　第二章，找舊東西　　第三晚　第三章，主人的夢
+//   第四天白天　練功升階　　第四晚　第四、五章，颱風夜 → 開不開門 → 結局
+// 全部放著慢慢等大約 47 分鐘；想快的人按 ⏭️，直接跳到下一段開始的時候。
 // 手札的「主線」分頁可以把主線停下來（S.hold），想繼續再打開。
-// 第一晚和第三晚沒演完，天不會亮（main.js 會把時鐘停在凌晨四點）；第三章錯過了，隔天晚上再來。
+// 第二晚和第四晚沒演完，天不會亮（main.js 會把時鐘停在凌晨四點）；第三章錯過了，隔天晚上再來。
 const evening = () => state.minutes >= 1110 || state.minutes < 330;
-const tonight = () => !S.hold && evening() && (S.ch === 1 || S.ch === 3 || (S.ch === 4 && S.night > 1) || S.ch === 5);
+const knocks = () => S.ch === 1 && (state.dayCount > S.day + 1 || (state.dayCount > S.day && state.minutes >= 330));   // 第一夜過了，她才會來（半夜十二點就換日，所以看清晨）
+const tonight = () => !S.hold && evening() && (knocks() || S.ch === 3 || (S.ch === 4 && S.night > 1) || S.ch === 5);
 hooks.storyNight = tonight;   // 今晚有主線：道士先不來攪局
 hooks.storyStay = () => tonight() && S.ch !== 3;
 hooks.storyOn = () => !S.hold && S.ch > 0 && S.ch < 6 && evening();   // 主線結束前的晚上：強敵、水鬼先不來
-const training = () => S.ch === 4 && !S.step && !evening() && !S.hold;   // 第三天白天：練功的時間
+const training = () => S.ch === 4 && !S.step && !evening() && !S.hold;   // 第四天白天：練功的時間
 hooks.skipTo = () => {
   if (S.hold || sc || S.step) return 0;
   const early = evening() || state.minutes < 480;
@@ -127,7 +129,7 @@ function trainText() {
   const r = RANKS[state.rank + 1];
   return r ? T`📜 她今晚會再來。再攢 ${r.at - state.merit} 功德就升階` : '📜 她今晚會再來。準備好就按 ⏭️ 到天黑';
 }
-const REST = ['', '📜 先認識這個家。天黑以後，會有人來', '📜 她走了。明天早上再查線索', '📜 今晚等主人睡著，去看他的夢', '📜 今晚沒事了，好好休息', '📜 天亮以前，她會再來敲一次門'];
+const REST = ['', '📜 天黑以後，會有人來敲門', '📜 她走了。明天早上再查線索', '📜 今晚等主人睡著，去看他的夢', '📜 今晚沒事了，好好休息', '📜 天亮以前，她會再來敲一次門'];
 const STEPS = {
   2: ['📜 找舊東西 1／2：儲藏室的老照片', '📜 找舊東西 2／2：和室的日記', '📜 帶著這兩樣東西，去廚房問灶神'],
   3: ['📜 主人在做惡夢。到他床邊，走進他的夢', '📜 大門口多了一樣東西，去看看'],
@@ -138,6 +140,7 @@ function objective() {
   if (S.ch > 5 || S.hold) return null;
   if (training()) return trainText();
   if (S.ch > 2 && !evening() && !(S.ch === 3 && S.step !== 1)) return '📜 等天黑，故事才會繼續';
+  if (S.ch === 1 && !knocks()) return '📜 先認識這個家，分清楚誰是人、誰是鬼';
   return S.step ? STEPS[S.ch]?.[S.step - 1] || null : REST[S.ch];
 }
 // 現在該去哪裡。寫了 to（地點）和 act（到了要按的鈕）的，地上會鋪箭頭帶路（guide.js）
@@ -672,7 +675,7 @@ const setStep = n => { S.step = n; refresh(); saveNow(); };
 let gale = false;
 // 這一夜主人在做什麼：第一章醒著等人敲門；第三章七點半就去睡，睡到天亮；颱風來了又嚇醒，一直到最後。其他晚上照他平常的作息
 const lateBed = () => state.minutes >= 1170 || state.minutes < 330;
-const ownerMode = () => (S.hold || !evening() ? null : S.ch === 1 || S.ch === 5 || (S.ch === 4 && S.step) ? 'up'
+const ownerMode = () => (S.hold || !evening() ? null : knocks() || S.ch === 5 || (S.ch === 4 && S.step) ? 'up'
   : (S.ch === 3 && (S.step || lateBed())) || (S.ch === 4 && S.night < 2) ? 'bed' : null);
 const ownerReady = () => ownerSees() && owner.goal !== 'bath' && quiet();
 export function storyTick(dt) {
@@ -689,6 +692,8 @@ export function storyTick(dt) {
   if (blow !== gale) { gale = blow; if (blow) { stormOn(); toast('🌀 風雨來了，門窗都在抖'); } else if (state.storm && !state.typhoon) stormOff(); }
   const next = !gap && !state.powerBonus && quiet();   // 上一章送的能力選好了，屋裡也沒別的事
   if (S.ch === 1) {
+    if (!knocks()) { refresh(); return; }
+    if (!dark && m >= 1050 && !S.warned && quiet()) { S.warned = true; elder(['今晚的風不太對。', '天黑以後，顧好大門。']); }
     if (dark && (m >= 1140 || m < 330) && ownerReady()) ch1();
   } else if (S.ch === 2) {
     if (S.step === 0 && next && !dark && m >= 480) { chapterCard(2); setStep(1); }

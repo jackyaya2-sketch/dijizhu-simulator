@@ -2238,6 +2238,8 @@ function census() {
 }
 // 還容得下 k 位嗎：名額沒滿，屋裡總共也不超過 5 位（不算結伴和作客的）
 export function roomFor(k = 1, max = 3) { const c = census(); return c.slots < max && c.all + k <= MAIN_MAX; }
+// 第一天的開場：一個接一個來，玩家一開始就有事做。[誰, 選項, 幾秒後換下一個]；extra＝作客的，不佔名額
+const OPENING = [['delivery', {}, 7], ['wander', {}, 8], ['neighbor', { extra: true }, 9], ['friend', { extra: true }, 10], ['kid', { extra: true }, 14]];
 export function directorTick() {
   nextPal();
   guestTick();
@@ -2250,8 +2252,8 @@ export function directorTick() {
   const packed = stay >= (big ? 3 : 2);   // 賴著不走的已經夠多，先別再來這幾種
   state.spawnT = (rand(15, 24) + n * 5) * state.lore.spawnK;
   state.spawnCount++;
-  if (state.spawnCount === 1) { spawnVisitor('delivery'); return; }
-  if (state.spawnCount === 2) { spawnVisitor('wander'); return; }
+  const first = state.dayCount === 1 && !state.isNight && OPENING[state.spawnCount - 1];
+  if (first) { state.spawnT = first[2]; bringPals(spawnVisitor(first[0], first[1])); return; }
   const mode = !state.owner.home ? 'away' : state.owner.status === 'asleep' ? 'asleep' : 'awake';
   const hasFlag = state.visitors.some(v => v.side === 'flag');
   const prey = state.visitors.find(v => (v.side === 'wander' || v.side === 'evil') && stillHere(v) && v.aggro <= 0 && !v.pal && !v.extra);

@@ -87,7 +87,7 @@ wrapEl.addEventListener('pointerdown', e => {
 });
 wrapEl.addEventListener('pointermove', e => {
   if (e.pointerId !== lookId) return;
-  nudge(Math.hypot(e.clientX - lastX, e.clientY - lastY));
+  nudge(Math.hypot(e.clientX - lastX, e.clientY - lastY)); hooks.did('look', Math.abs(e.clientX - lastX));
   player.yaw -= (e.clientX - lastX) * 0.0055;
   player.pitch = clamp(player.pitch - (e.clientY - lastY) * 0.0045, -0.85, 0.75);
   lastX = e.clientX; lastY = e.clientY;
@@ -460,6 +460,7 @@ function primary() {
   if (sprintBlock()) return;
   if (state.weakTimer > 0 && !(target && CRAWL_OK.has(target.kind)) && tooWeak()) return;
   const t = target;
+  if (t || held) hooks.did('act');
   if (held) {
     if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) {
       const p = held;
@@ -596,7 +597,7 @@ function punch() {
   if (state.lockIn) { mutter(['手好冷，沒有力氣…']); return; }
   if (!spendMana(PUNCH_MANA)) { state.punchCd = 0.6; return; }   // 連按時不要一直跳提示
   state.punchCd = 0.45 * 0.7 ** power('double'); state.punchAnimT = 1; state.shakeTime = Math.max(state.shakeTime, 0.08);
-  SFX.punch();
+  SFX.punch(); hooks.did('punch');
   punchShout();
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bd = 2.7;

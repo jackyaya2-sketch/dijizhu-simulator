@@ -18,6 +18,7 @@ import { prepare } from './figures.js';
 import { elder, storyTick, storyDawn, startStory } from './story.js';
 import { talesTick, talesDawn } from './tales.js';
 import { saveNow, saveTick, startSaving, loadSave, savedDay, backToDawn, clearSave, rescue } from './save.js';
+import { startLesson, lessonTick } from './lesson.js';
 import './carry.js';
 import { T } from './i18n.js';
 import { musicTick } from './music.js';
@@ -127,6 +128,7 @@ function advance(dt) {
   gazeTick(dt);
   if (dialog.active) return;   // 鏡頭轉到了、對話剛打開：這一格起就停住，不然主線會以為還沒說，再叫他說一次
   updatePlayer(dt, simT);
+  lessonTick(dt, player);
   const wait = gazing();
   if (wait) holdStill(dt, simT);
   else { updateVisitors(dt, simT); updateTaoists(dt, simT); modes(dt); }
@@ -170,8 +172,8 @@ showStart(() => {
     '鬧鬼鬧大了，主人會請道士。',
     '對了，客廳電視旁邊有個賽錢箱。',
     '投錢支持開發者，名字和想說的話會上電視。',
-    '今晚的風不太對。天黑以後，顧好大門。',
-  ], null, { name: '土地公的叮嚀', style: '' });
+    '今天先認識這個家，不用急。',
+  ], () => startLesson(player), { name: '土地公的叮嚀', style: '' });
 }, savedDay(), clearSave);
 window.__state = state;
 window.__player = player;
