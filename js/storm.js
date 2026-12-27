@@ -81,12 +81,13 @@ function newKnock() {
   ownerGoTo('door', 60);
 }
 function ask() {
-  const v = knock.v;
+  const { v, kind } = knock;
   const ok = hooks.oracle({
     t: 28, q: '主人問：外面有人敲門。地基主，門可以開嗎？', ask: '地基主…我該開門嗎？', who: v,
-    yes: () => { say(owner, '好，我開門。'); gone('yes'); },
+    yes: () => { say(owner, '好，我開門。'); knock.step = 'open'; knock.t = 0; ownerGoTo('door', 60); },
     no: () => { say(owner, '…對不起，我不敢開。'); gone('no'); },
     none: () => { const y = Math.random() < 0.5; say(owner, y ? '不管了，先讓人家進來再說。' : '還是不要好了…'); gone(y ? 'yes' : 'no'); },
+    wrong: () => { const y = kind === 'evil'; say(owner, y ? '外面雨那麼大，先讓人家進來。' : '還是不要開好了，怪可怕的…'); gone(y ? 'yes' : 'no'); },   // 主人自己猜，一定猜錯
   });
   if (ok) { knock.step = 'ask'; toast('👀 穿過大門出去看看：他有沒有影子？會不會看你？'); }
   return ok;
@@ -161,6 +162,7 @@ export function stormTick(dt, t) {
   if (!stillHere(knock.v)) { knock = null; typhoon.t = 20; return; }
   if (!ownerSees()) { banish(knock.v); knock = null; return; }   // 主人睡了，沒人應門
   if (knock.step === 'come' && (ownerAt('door') || knock.t > 14) && !ask()) knock.t = 6;
+  if (knock.step === 'open') { if (ownerAt('door') || knock.t > 14) gone('yes'); return; }   // 走回大門才開
   if (knock.step === 'ask' && !state.lore.oracle) { banish(knock.v); knock = null; typhoon.t = 20; }
 }
 hooks.bar = (old => () => (knock?.step === 'ask' ? ['🚪 有人敲門：出去看清楚，再擲筊回答主人', ''] : old()))(hooks.bar);

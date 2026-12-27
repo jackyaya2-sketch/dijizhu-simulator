@@ -8,7 +8,7 @@ const KEY = 'dijizhu-save-v1', DAWN = 'dijizhu-dawn-v1', PREV = 'dijizhu-prev-v1
 const TOP = ['mana', 'maxMana', 'incense', 'haunt', 'merit', 'rank', 'topRank', 'dayIdx', 'minutes', 'dayCount', 'worshipReady', 'catLeft', 'readLeft', 'streak',
   'companyLeft', 'shrineLeft', 'wardLeft', 'spawnCount', 'codex', 'daily', 'powers', 'powerNo', 'powerBonus', 'doll', 'foes', 'foeDay', 'typhoon', 'lastStorm',
   'inviteUsed', 'inviteDay', 'pcAskDay'];
-const LORE = ['couplets', 'dreamUsed', 'guard', 'memories', 'ownerNo', 'moved', 'profile', 'offering', 'askedMeal', 'stoveLeft', 'maxV', 'spawnK', 'offerSure', 'offered', 'incenseDue', 'mealAsk', 'mealT', 'outward'];
+const LORE = ['couplets', 'dreamUsed', 'guard', 'memories', 'ownerNo', 'moved', 'profile', 'offering', 'askedMeal', 'stoveLeft', 'maxV', 'spawnK', 'offerSure', 'offerPlain', 'askN', 'offered', 'incenseDue', 'mealAsk', 'mealT', 'outward'];
 const get = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 const put = (k, v) => { try { localStorage.setItem(k, v); } catch { /* 有些瀏覽器不給存，照樣能玩 */ } };
 const del = k => { try { localStorage.removeItem(k); } catch { /* 同上 */ } };

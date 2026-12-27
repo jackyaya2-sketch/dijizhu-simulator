@@ -33,17 +33,23 @@ fist.onLand = (p, hit) => {
 const moveVec = { x: 0, y: 0 };
 const keys = {};
 const joyZone = $('joystick-zone'), joyKnob = $('joystick-knob');
-let joyId = null;
+const touchUI = matchMedia('(pointer: coarse)').matches;
+let joyId = null, joyX = 0, joyY = 0;   // joyX、joyY：從哪一點開始算推了多遠
+function joyFrom(x, y) { joyX = x; joyY = y; }
 function updateJoy(cx, cy) {
-  const r = joyZone.getBoundingClientRect();
-  let dx = cx - (r.left + r.width / 2), dy = cy - (r.top + r.height / 2);
-  const d = Math.hypot(dx, dy), maxR = r.width * 0.35;
+  const maxR = joyZone.getBoundingClientRect().width * 0.35;
+  let dx = cx - joyX, dy = cy - joyY;
+  const d = Math.hypot(dx, dy);
+  // 手指滑得太遠時，中心點跟著走：想往回走時，馬上就能轉向，不用先滑回原點
+  if (d > maxR * 1.5) { const k = (d - maxR * 1.5) / d; joyX += dx * k; joyY += dy * k; }
   if (d > maxR) { dx = dx / d * maxR; dy = dy / d * maxR; }
   joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
-  moveVec.x = dx / maxR; moveVec.y = dy / maxR;
+  // 中間一小點不算（手指輕輕晃不會亂走），推到七成五就是全速
+  const m = Math.min(d, maxR) / maxR, k = m > 0 ? clamp((m - 0.12) / 0.63, 0, 1) / m : 0;
+  moveVec.x = dx / maxR * k; moveVec.y = dy / maxR * k;
 }
 function resetJoy() { joyId = null; joyKnob.style.transform = 'translate(0,0)'; moveVec.x = 0; moveVec.y = 0; }
-joyZone.addEventListener('pointerdown', e => { joyId = e.pointerId; joyZone.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
+joyZone.addEventListener('pointerdown', e => { joyId = e.pointerId; joyZone.setPointerCapture(e.pointerId); const r = joyZone.getBoundingClientRect(); joyFrom(r.left + r.width / 2, r.top + r.height / 2); updateJoy(e.clientX, e.clientY); });
 joyZone.addEventListener('pointermove', e => { if (e.pointerId === joyId) updateJoy(e.clientX, e.clientY); });
 joyZone.addEventListener('pointerup', e => { if (e.pointerId === joyId) resetJoy(); });
 joyZone.addEventListener('pointercancel', resetJoy);
@@ -63,7 +69,7 @@ pad.addEventListener('pointerdown', e => {
   if (padId !== null) return;
   padId = e.pointerId;
   try { pad.setPointerCapture(e.pointerId); } catch { /* 有些瀏覽器不給抓，手指沒離開這一塊照樣能推 */ }
-  padX = e.clientX; padY = e.clientY; padT = performance.now(); padMoved = false;
+  padX = e.clientX; padY = e.clientY; padT = performance.now(); padMoved = false; joyFrom(padX, padY);
   // 頁面被放大時整個遊戲會反向縮小，所以先換算成版面座標
   const b = document.body.getBoundingClientRect(), k = b.width / document.body.offsetWidth || 1;
   const w = joyZone.offsetWidth, h = joyZone.offsetHeight;
@@ -325,6 +331,7 @@ function toggleHide(e) {
 const hideNear = () => (held ? interactables.find(e => e.kind === 'hide' && reach(e) >= 0) : null);
 function sprintBlock() {
   if (!state.sprinting) return false;
+  if (sprintLock && sprintPtr === null && !keys.ShiftLeft && !keys.ShiftRight) { sprintLock = false; state.sprinting = false; updateHUD(); return false; }   // 點一下的疾行：要互動就自己停下來
   toast('💨 疾行中不能互動，放開疾行');
   return true;
 }
@@ -437,7 +444,7 @@ function renderButtons() {
     if (!t || !CRAWL_OK.has(t.kind)) { ic = '🐌'; tx = state.downT > 0 ? '……' : '爬行中'; cls = ''; sIc = null; name = ''; hint = ''; }
     if (t?.kind === 'altar') sIc = null;
   }
-  if (state.sprinting) { ic = '💨'; tx = '疾行中'; cls = ''; sIc = null; hint = '放開疾行才能互動，揮拳照樣可以'; }
+  if (state.sprinting && !sprintLock) { ic = '💨'; tx = '疾行中'; cls = ''; sIc = null; hint = '放開疾行才能互動，揮拳照樣可以'; }
   const key = `${ic}|${tx}|${cls}|${sIc}|${sTx}|${name}|${hint}`;
   if (key === lastKey) return;
   lastKey = key;
@@ -592,6 +599,24 @@ function second() {
     toast(T`🛡️ 鎮煞淨宅（鬧鬼-10，今天還能用 ${state.wardLeft} 次）`);
   }
 }
+// 手機揮拳不用先轉視角：面前沒人時，自動轉向身邊最近的那位（不分活人靈體，不會洩漏身分）；正在追你的優先
+let turnTo = null, turnT = 0;
+function punchYaw() {
+  if (!touchUI) return player.yaw;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  let near = null, bd = 99, front = false;
+  for (const v of state.visitors) {
+    if (!stillHere(v)) continue;
+    const dx = v.mesh.position.x - player.x, dz = v.mesh.position.z - player.z, d = Math.hypot(dx, dz);
+    if (d > 2.7 || !losClear(player.x, player.z, v.mesh.position.x, v.mesh.position.z)) continue;
+    const mad = v.aggro > 0;
+    if ((dx * fx + dz * fz) / Math.max(0.01, d) > 0.3) { if (mad) return player.yaw; front = true; }
+    if (d - (mad ? 9 : 0) < bd) { bd = d - (mad ? 9 : 0); near = v; }
+  }
+  if (!near || (front && !(near.aggro > 0))) return player.yaw;
+  turnTo = Math.atan2(player.x - near.mesh.position.x, player.z - near.mesh.position.z); turnT = 0.3;
+  return turnTo;
+}
 function punch() {
   if (dialog.active || gazing() || state.punchCd > 0 || state.hiding || tooWeak()) return;
   if (state.lockIn) { mutter(['手好冷，沒有力氣…']); return; }
@@ -599,7 +624,7 @@ function punch() {
   state.punchCd = 0.45 * 0.7 ** power('double'); state.punchAnimT = 1; state.shakeTime = Math.max(state.shakeTime, 0.08);
   SFX.punch(); hooks.did('punch');
   punchShout();
-  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const yaw = punchYaw(), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   let best = null, bd = 2.7;
   for (const v of state.visitors) {
     if (!stillHere(v) || v.cls === 'human') continue;   // 拳頭直接穿過活人，打得到他身後的靈體
@@ -607,7 +632,7 @@ function punch() {
     if (d < bd && (dx * fx + dz * fz) / Math.max(0.01, d) > 0.3) { bd = d; best = v; }
   }
   const tx = best ? best.mesh.position.x : player.x + fx * 2.3, tz = best ? best.mesh.position.z : player.z + fz * 2.3;
-  fist.fire(player.x + fx * 0.25, 0.62, player.z + fz * 0.25, player.yaw, tx, best ? 1.0 : 0.95, tz, best);
+  fist.fire(player.x + fx * 0.25, 0.62, player.z + fz * 0.25, yaw, tx, best ? 1.0 : 0.95, tz, best);
   if (best) punchTarget(best);
 }
 function manifest() {
@@ -634,23 +659,36 @@ function infuse() {
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
 tap(btnPrimary, primary);
 tap(btnSecond, second);
-tap($('btn-punch'), punch);
+// 揮拳：按一下打一拳，按住就連續揮
+const btnPunch = $('btn-punch');
+let punchPtr = null, punchHold = 0;
+btnPunch.addEventListener('pointerdown', e => {
+  e.stopPropagation(); e.preventDefault();
+  punchPtr = e.pointerId; punchHold = 0;
+  try { btnPunch.setPointerCapture(e.pointerId); } catch {}
+  punch();
+});
+for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) btnPunch.addEventListener(n, e => { if (e.pointerId === punchPtr) punchPtr = null; });
 tap($('btn-manifest'), manifest);
 tap(btnInfuse, infuse);
 tap(btnDrop, () => dropHeld(false));
-// 疾行：按住才加速，放開就恢復（可以一手推搖桿、一手按住）
+// 疾行：按住會加速，放開就恢復；點一下就一直跑，停下來、再點一次或要互動時自動結束
 const btnSprint = $('btn-sprint');
-let sprintPtr = null;
+let sprintPtr = null, sprintLock = false, sprintAt = 0, sprintIdle = 0;
 btnSprint.addEventListener('pointerdown', e => {
   e.stopPropagation(); e.preventDefault();
-  sprintPtr = e.pointerId;
+  sprintPtr = e.pointerId; sprintAt = sprintLock ? -1e9 : performance.now(); sprintLock = false; sprintIdle = 0;
   try { btnSprint.setPointerCapture(e.pointerId); } catch {}
 });
-const sprintUp = e => { if (e.pointerId === sprintPtr) sprintPtr = null; };
+const sprintUp = e => {
+  if (e.pointerId !== sprintPtr) return;
+  sprintPtr = null;
+  if (e.type === 'pointerup' && performance.now() - sprintAt < 300) sprintLock = true;
+};
 btnSprint.addEventListener('pointerup', sprintUp);
 btnSprint.addEventListener('pointercancel', sprintUp);
 btnSprint.addEventListener('lostpointercapture', sprintUp);
-window.addEventListener('blur', () => { sprintPtr = null; for (const k in keys) keys[k] = false; });
+window.addEventListener('blur', () => { sprintPtr = punchPtr = null; sprintLock = false; for (const k in keys) keys[k] = false; });
 tap($('btn-phase'), () => {
   if (state.hiding || state.lockIn || tooWeak()) return;
   if (!state.phasing && state.mana < 5) { SFX.bad(); toast('神力不足，無法穿牆'); return; }
@@ -666,7 +704,7 @@ let downStage = 0, crawlK = 0;
 function weaken() {   // 手上的東西放回去，椅子、藏身處、穿牆、顯靈都中斷
   if (held) dropHeld(true);
   if (state.sitting) standUp(true);
-  state.hiding = null; state.phasing = false; state.sprinting = false; state.manifestTimer = 0; state.stunT = 0;
+  state.hiding = null; state.phasing = false; state.sprinting = sprintLock = false; state.manifestTimer = 0; state.stunT = 0;
   lastKey = '';
 }
 hooks.weaken = weaken;
@@ -719,7 +757,9 @@ function updateDown(dt) {
 
 // ---------- 每幀 ----------
 export function updatePlayer(dt, t) {
-  const sprint = (sprintPtr !== null || !!keys.ShiftLeft || !!keys.ShiftRight) && state.weakTimer <= 0;
+  if (sprintLock && (sprintIdle = state.moving ? 0 : sprintIdle + dt) > 1.5) sprintLock = false;
+  if (punchPtr !== null && (punchHold += dt) > 0.4 && state.punchCd <= 0) { if (state.mana >= PUNCH_MANA) punch(); else punchPtr = null; }
+  const sprint = (sprintPtr !== null || sprintLock || !!keys.ShiftLeft || !!keys.ShiftRight) && state.weakTimer <= 0;
   if (sprint !== state.sprinting) { state.sprinting = sprint; lastKey = ''; updateHUD(); }
   let ix = moveVec.x, iy = moveVec.y;
   if (keys.KeyW || keys.ArrowUp) iy -= 1;
@@ -745,6 +785,11 @@ export function updatePlayer(dt, t) {
     }
     ix = 0; iy = 0;
   }
+  if (turnT > 0) {   // 揮拳時轉向對方
+    turnT -= dt;
+    if (wait || lookId !== null) turnT = 0;
+    else { const d = turnTo - player.yaw; player.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14); }
+  }
   if (state.hiding || state.stunT > 0 || state.downT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
   const mag = Math.hypot(ix, iy);
   state.moving = mag > 0.05;
@@ -752,6 +797,11 @@ export function updatePlayer(dt, t) {
   const sealed = state.tao.sealed && insideHouse(player.x, player.z);
   const wide = state.weakTimer > 0 ? 0.24 : 0.36;   // 爬行時身體窄一點，過門不會卡在門框
   const ok = (x, z) => canStand(x, z, state.phasing ? null : wallBoxes, wide) && !(sealed && !insideHouse(x, z)) && !(state.lockIn && insideHouse(x, z));
+  // 手機直拿：往旁邊推，視角自己慢慢轉過去，一根拇指就能轉彎；另一手正在轉視角時不插手
+  if (mag > 0.05 && touchUI && view.h > view.w && lookId === null && turnT <= 0) {
+    const side = Math.max(0, Math.abs(moveVec.x) - 0.2) / 0.8, back = clamp(1 - Math.max(0, moveVec.y) * 1.7, 0, 1);
+    player.yaw -= Math.sign(moveVec.x) * side * back * 1.7 * dt;
+  }
   if (mag > 0.05) {
     const nx = ix / Math.max(1, mag), ny = iy / Math.max(1, mag);
     const fast = state.sprinting;

@@ -18,25 +18,60 @@ const $ = id => document.getElementById(id);
 const L = state.lore;
 
 // ====================================================================
-// 擲筊：主人問、你答。聖筊＝可以，陰筊＝不行，10 秒不答＝笑筊
+// 擲筊：主人先走到地基主的矮桌前，問「地基主，你在嗎？」，你說在，他才問正題。
+// 你說不在、或擲了 CALLS 次都沒反應，他就自己決定，而且一定猜錯（o.wrong）
+// 正題：聖筊＝可以，陰筊＝不行，10 秒不答＝笑筊。step：walk 走過去、call 問在不在、heard 你說在、ask 問正題
 // ====================================================================
-function closeOracle() { L.oracle = null; $('oracle').className = ''; }
+const CALLS = 6, CALL_T = 5;   // 最多問幾次「你在嗎」、每次等幾秒
+function closeOracle() { L.oracle?.end?.(); L.oracle = null; $('oracle').className = ''; }
 hooks.oracle = o => {
-  if (L.oracle || !ownerSees() || state.tao.active || state.story.scene) return false;
-  L.oracle = { t: 10, ...o }; L.oracle.max = L.oracle.t;
-  show($('oracle-q'), o.q);
-  $('oracle').className = 'show';
-  SFX.clatter(); setTimeout(SFX.clatter, 220);
-  say(owner, o.ask || '地基主啊，請給我一個筊…');
+  if (L.oracle || !ownerSees() || state.tao.active || state.story.scene || !ownerGoTo('altar', 60)) return false;
+  L.oracle = { ...o, step: 'walk', t: 32, secs: o.t || 10, n: 0 };
+  if (!ownerAt('altar')) say(owner, '我去矮桌前問問地基主…');
   return true;
 };
+function cast(o, step, secs, q, line, yes, no) {
+  o.step = step; o.t = o.max = secs;
+  show($('oracle-q'), q); show($('oracle-tip'), '');
+  show($('oracle-yes').lastElementChild, yes); show($('oracle-no').lastElementChild, no);
+  $('oracle').className = 'show';
+  SFX.clatter(); setTimeout(SFX.clatter, 220);
+  say(owner, line);
+}
+function callOut(o) {
+  o.n++;
+  cast(o, 'call', CALL_T, T`第 ${o.n}／${CALLS} 次擲筊：地基主，你在嗎？`,
+    o.n === 1 ? '地基主，你在嗎？' : pick(['沒反應…地基主，你在嗎？', '再擲一次…你在嗎？', '地基主，拜託，在的話給個聖筊…']), '我在', '不在');
+}
+function askIt(o) {
+  cast(o, 'ask', o.secs, o.q, o.ask || '地基主啊，請給我一個筊…', o.yn?.[0] || '可以', o.yn?.[1] || '不行');   // yn：按鈕底下的小字
+  show($('oracle-tip'), o.tip || '');
+}
+function giveUp(o, said) {
+  o.told = true; $('oracle').className = '';
+  SFX.clatter(); SFX.bad();
+  toast(said ? '🌑 陰筊：主人以為你不在，只好自己決定' : '🤷 問了好幾次都沒反應，主人只好自己決定');
+  gaze([o.who, owner], () => {
+    L.oracle = null; owner.wanderT = 5;
+    say(owner, '地基主好像不在…算了，我自己決定。');
+    o.wrong?.(); o.end?.();
+  });
+}
 function answer(kind) {
   const o = L.oracle;
-  if (!o || o.told) return;
+  if (!o || o.told || (o.step !== 'call' && o.step !== 'ask')) return;
+  if (o.step === 'call') {
+    if (kind === 'no') { giveUp(o, true); return; }
+    // 先收起按鈕，停一下再問正題，免得連點兩下就把正題也答了
+    o.step = 'heard'; o.t = 1.6; $('oracle').className = '';
+    SFX.clatter(); toast('🌗 聖筊：地基主在！');
+    say(owner, '地基主在！那我要問了…');
+    return;
+  }
   o.told = true; $('oracle').className = '';
   SFX.clatter();
   toast(kind === 'yes' ? '🌗 聖筊：一正一反' : kind === 'no' ? '🌑 陰筊：兩面都蓋著' : '😄 笑筊：兩面朝上，主人看不懂');
-  gaze(o[kind] ? [o.who, owner] : [], () => { L.oracle = null; o[kind]?.(); });   // 看著他們聽到答案以後的反應
+  gaze(o[kind] ? [o.who, owner] : [], () => { L.oracle = null; owner.wanderT = 6; if (o[kind]) o[kind](); else if (!o.who) say(owner, '笑筊…算了，下次再問。'); o.end?.(); });   // 看著他們聽到答案以後的反應
 }
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
 tap($('oracle-yes'), () => answer('yes'));
@@ -66,6 +101,18 @@ function askMeal() {
       } else L.mealT = 20;
     },
     none() { say(owner, '笑筊…等一下再擲。'); L.mealT = 30; },
+    wrong() {
+      L.askedMeal = true;
+      if (state.worshipReady) {
+        state.worshipReady = false;
+        say(owner, '應該吃飽了吧？收一收。');
+        toast('🍱 主人猜錯了：你還沒吃，供品就被收走了');
+      } else {
+        say(owner, '應該還沒吃吧？再擺一下好了。');
+        toast('🥢 主人猜錯了：供品擺太久，味道引來了餓鬼');
+        if (!state.visitors.some(v => v.type === 'hungry')) spawnVisitor('hungry');
+      }
+    },
   });
   if (!ok) L.mealT = 40;
 }
@@ -85,7 +132,7 @@ export function openDream() {
   if (L.dreamUsed) { toast('🌙 今天已經托過夢了'); return true; }
   choose('🌙 托夢', '走進主人的夢裡，說一句話。一天一次，耗神力 15。', [
     { label: '「別怕，是我在顧家。」', sub: '鬧鬼 −8', fn: () => dream('主人夢見矮矮的身影替他關門，安心多了（鬧鬼-8）', () => addHaunt(-8)) },
-    { label: '「記得拜拜。」', sub: '香火 +6，明天一定有雞腿便當', fn: () => dream('主人夢見有人敲他的碗（香火+6）', () => { addIncense(6); L.offerSure = true; }) },
+    { label: '「記得拜拜。」', sub: '香火 +6，明天一定有雞腿便當', fn: () => dream('主人夢見有人敲他的碗（香火+6）', () => { addIncense(6); L.offerSure = true; L.offerPlain = false; }) },
     { label: '「小心門戶。」', sub: '明天一整天，小偷、詐騙、仇家少一半', fn: () => dream('主人夢見大門沒鎖，嚇出一身汗', () => { L.guard = 2; }) },
     { label: '算了', fn: null },
   ]);
@@ -148,9 +195,10 @@ export function loreDawn(skipped = false) {
   const student = L.profile === 'student';
   L.offered = L.offerSure || !!f || !student || Math.random() < 0.4;
   if (f?.big) L.offering = { name: '三牲大供品', k: 1.6 };
+  else if (L.offerPlain) L.offering = { name: '白飯配青菜', k: 0.6 };
   else if (L.offerSure || Math.random() < 0.65) L.offering = { name: '雞腿便當', k: 1 };
   else L.offering = pick([{ name: '白飯配青菜', k: 0.6 }, { name: '切塊的雞腿', k: 0.5, note: '雞腿不能切塊啊…' }]);
-  L.offerSure = false;
+  L.offerSure = L.offerPlain = false;
   state.worshipReady = L.offered;
   if (!L.offered) morning.push(() => toast('🍱 這位屋主今天沒準備供品'));
   // 朝門外拜：把外頭的孤魂都請進來了
@@ -317,14 +365,21 @@ export function restoreCharm() { hooks.charm(POI.bedSide); }
 // ====================================================================
 // 每幀與每秒
 // ====================================================================
+hooks.bar = (old => () => old() || (L.oracle?.step === 'walk' ? ['🥢 主人要到你的矮桌前擲筊，準備回答他', ''] : null))(hooks.bar);
 export function loreTick(dt) {
   const o = L.oracle;
-  if (o) {
+  if (o && !o.told) {
     o.t -= dt;
+    if (owner.awakeSpot !== 'altar') ownerGoTo('altar', 60);
+    owner.wanderT = 60;   // 問完以前都站在矮桌前
     $('oracle-fill').style.width = `${Math.max(0, o.t / o.max * 100)}%`;
     if (o.who && (!stillHere(o.who) || o.who.fleeing)) closeOracle();   // 他被趕走了，不用再問
     else if (!ownerSees()) closeOracle();
-    else if (o.t <= 0) answer('none');
+    else if (o.step === 'walk') { if (ownerAt('altar')) callOut(o); else if (o.t <= 0) closeOracle(); }
+    else if (o.t > 0) { /* 還在等你 */ }
+    else if (o.step === 'call') { if (o.n < CALLS) callOut(o); else giveUp(o, false); }
+    else if (o.step === 'heard') askIt(o);
+    else answer('none');
   }
   for (const m of mems) if (m && m.g.parent) m.glow.scale.setScalar(0.66 + Math.sin(performance.now() / 300) * 0.1);
 }

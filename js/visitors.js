@@ -265,7 +265,7 @@ function updateOwner(dt, t) {
   }
   owner.suitcase.visible = state.movingOut;
   owner.moving = false;
-  if (!owner.arrived && owner.frozen <= 0 && stepAgent(owner, dt, goal === 'poss' ? 1.05 : goal === 'led' ? 0.85 : goal === 'moveout' ? 1.15 : owner.run ? 3.4 : 1.75)) {
+  if (!owner.arrived && owner.frozen <= 0 && stepAgent(owner, dt, goal === 'poss' ? 1.05 : goal === 'led' ? 0.85 : goal === 'moveout' ? 1.15 : owner.run ? 3.4 : state.lore.oracle?.who || (goal === 'door' && state.typhoon) ? 2.8 : 1.75)) {
     owner.arrived = true;
     if (goal === 'led') { const f = owner.led; owner.led = null; f(); }
     if (goal === 'away') {
@@ -782,7 +782,8 @@ function pitch(v, lose) {
   const b = v.def.barks;
   q(v, go(POI.entryIn), act(x => { SFX.bell(); say(x, b.enter); }), wait(2.2), act(x => {
     if (!ownerSees()) { q(x, wait(2.5, { bark: b.alone }), leave()); return; }
-    q(x, follow(ownerPos, { dur: 9, dist: 1.6, pose: 'talk', barks: b.chat, until: ownerGone }), act(y => {
+    q(x, follow(ownerPos, { dur: 9, dist: 1.6, pose: 'talk', barks: b.chat, until: ownerGone }),
+    follow(ownerPos, { dur: 120, dist: 1.6, pose: 'talk', until: () => ownerGone() || !state.lore.oracle }), act(y => {   // 主人正在擲筊問別的事，先等他問完
       if (y.fleeing || ownerGone() || state.incense < 30 || Math.random() > 0.7) return;
       hooks.oracle({
         q: '主人問：這個人說的，可以答應嗎？', ask: '我問一下地基主…', who: y,
@@ -799,8 +800,20 @@ function pitch(v, lose) {
           }
           resetTasks(y, wait(1.2), leave());
         },
+        // 主人以為你不在，自己決定，而且猜錯：壞人就相信他，好人反而趕走
+        wrong: () => {
+          y.answered = true;
+          if (y.side === 'bad') { say(owner, '好吧，我相信你。'); lose(y, false); }
+          else {
+            say(owner, '一定是詐騙！出去出去！');
+            addIncense(-3);
+            reveal(y, T`他只是${y.def.name}`, 'bad', '主人自己亂猜，把好人趕走了　香火 -3');
+          }
+          resetTasks(y, wait(1.5), leave());
+        },
       });
-    }), follow(ownerPos, { dur: 13, dist: 1.6, pose: 'talk', barks: b.chat, until: ownerGone }), act(y => {
+    }), follow(ownerPos, { dur: 120, dist: 1.6, pose: 'talk', until: x => ownerGone() || state.lore.oracle?.who !== x }),   // 主人去擲筊，他跟在旁邊等
+    follow(ownerPos, { dur: 13, dist: 1.6, pose: 'talk', barks: b.chat, until: ownerGone }), act(y => {
       if (y.fleeing) return;
       if (ownerGone()) say(y, b.alone);   // 主人出門或睡了，沒談成
       else lose(y, false);

@@ -12,7 +12,7 @@ const STEPS = [
   { at: '', did: 'look', need: 160, text: touch ? '👀 在畫面右半邊滑動，轉頭看看四周' : '👀 按住滑鼠拖曳，轉頭看看四周' },
   { at: 'act', did: 'act', need: 1, text: touch ? '✋ 走近人或東西，按右下角的大圓鈕' : '✋ 走近人或東西，按 E 互動' },
   { at: 'punch', did: 'punch', need: 1, text: touch ? '👊 按「揮拳」。只打得到鬼，打不到活人' : '👊 按 F 揮拳。只打得到鬼，打不到活人' },
-  { at: 'fabs', did: 'fast', need: 1, max: 9, text: touch ? '💨 按住「疾行」跑得快，按「穿牆」能穿過牆壁' : '💨 按住 Shift 跑得快，按「穿牆」能穿過牆壁' },
+  { at: 'fabs', did: 'fast', need: 1, max: 9, text: touch ? '💨 點一下「疾行」就一直跑，按「穿牆」能穿過牆壁' : '💨 按住 Shift 跑得快，按「穿牆」能穿過牆壁' },
 ];
 let box = null, i = -1, got = {}, t = 0, rest = 0, x = 0, z = 0;
 

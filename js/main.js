@@ -10,6 +10,7 @@ import { updatePlayer, updateCamera } from './player.js';
 import { updateTaoists, taoDawn } from './taoist.js';
 import { updateWall } from './donate.js';
 import { loreTick, loreSecond, loreDawn, loreMorning } from './lore.js';
+import { asksDawn, asksSecond } from './asks.js';
 import { powersTick, powersDawn } from './powers.js';
 import { foesTick, foesDawn } from './foes.js';
 import { drownedTick, drownedDawn } from './drowned.js';
@@ -38,6 +39,7 @@ function newDay(skipped) {
   powersDawn();
   taoDawn();
   loreDawn(skipped);
+  asksDawn();
   if (state.gameOver) return;   // 香火剛好在清晨歸零：留在遊戲結束畫面，不要被結算蓋掉
   storyDawn();
   const gale = stormDawn(), tale = talesDawn();
@@ -79,6 +81,7 @@ function secondTick() {
   if (state.hitsTaken > 0) state.hitsTaken = Math.max(0, state.hitsTaken - 1);
   directorTick();
   loreSecond();
+  asksSecond();
   updateHUD();
 }
 
