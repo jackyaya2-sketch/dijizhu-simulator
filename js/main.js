@@ -63,7 +63,7 @@ function advanceMinutes(n, skipped = false) {
   if (dawn) newDay(skipped);
 }
 
-let tick = 0;
+let tick = 0, taught = false;
 function secondTick() {
   tick++;
   const held = hooks.storyStay() && state.minutes >= 240 && state.minutes < 330;   // 主線今晚的份還沒演完，天不會亮
@@ -82,6 +82,8 @@ function secondTick() {
   directorTick();
   loreSecond();
   asksSecond();
+  // 統計玩到哪一步，數字的意思寫在 3d.html
+  window.track?.step(state.story.scene ? 8 : state.dayCount > 1 ? 7 : state.isNight ? 6 : taught && !$('lesson') ? 5 : 0);
   updateHUD();
 }
 
@@ -148,6 +150,7 @@ function frame() {
   requestAnimationFrame(frame);
   const raw = clock.getDelta(), dt = Math.min(raw, 0.08);
   easeLoad(raw * 1000);
+  window.track?.frame(raw);
   dialog.update(dt);
   // 對話、視窗開著時整個世界暫停，可以慢慢讀
   const frozen = dialog.active || state.paused || state.gameOver;
@@ -162,6 +165,7 @@ setDayNight(false);
 setLang(getLang());
 back.day = () => savedDay(true); back.fn = backToDawn; back.clear = clearSave;
 showStart(() => {
+  window.track?.step(3);
   if (matchMedia('(pointer: coarse) and (orientation: portrait)').matches) toast('📱 手機橫著拿，比較好操作');
   let again = false;
   try { again = loadSave(); } catch (e) { console.warn('進度讀不回來，重新開始：', e); rescue(); location.reload(); return; }
@@ -176,8 +180,9 @@ showStart(() => {
     '對了，客廳電視旁邊有個賽錢箱。',
     '投錢支持開發者，名字和想說的話會上電視。',
     '今天先認識這個家，不用急。',
-  ], () => startLesson(player), { name: '土地公的叮嚀', style: '' });
+  ], () => { startLesson(player); taught = true; window.track?.step(4); }, { name: '土地公的叮嚀', style: '' });
 }, savedDay(), clearSave);
+window.track?.step(2);
 window.__state = state;
 window.__player = player;
 window.__skip = advanceMinutes;

@@ -12,12 +12,12 @@
   <meta property="og:url" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/" />
   <meta property="og:title" content="我愛雞腿｜地基主模擬器" />
   <meta property="og:description" content="你家進門的，是人還是鬼？扮演沒人看得見的地基主，守住這個家。免費，手機打開就能玩。I Love Drumsticks: House Guardian Simulator" />
-  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=6b7c0545" />
+  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=dc2c0437" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="720" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=6b7c0545" media="(orientation: landscape)" />
-  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=6b7c0545" media="(orientation: portrait)" />
+  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=dc2c0437" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=dc2c0437" media="(orientation: portrait)" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     #modal-body, #modal-body * { touch-action: pan-y; }
@@ -431,7 +431,7 @@
     #offer-num, #offer-msg, #offer-name { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
     /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
     #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
-    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=6b7c0545) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
+    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=dc2c0437) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
     #modal.start::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16,9,5,0.86), rgba(16,9,5,0.62) 30%, rgba(16,9,5,0) 62%), linear-gradient(0deg, rgba(16,9,5,0.5), transparent 34%); }
     @keyframes drift { to { transform: scale(1.05) translate(-0.9%, -0.7%); } }
     #modal.start #modal-body {
@@ -449,7 +449,7 @@
     #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
     #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
     @media (orientation: portrait) {
-      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=6b7c0545); background-position: 42% 50%; }
+      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=dc2c0437); background-position: 42% 50%; }
       #modal.start::after { background: linear-gradient(0deg, rgba(16,9,5,0.92), rgba(16,9,5,0.5) 13%, transparent 26%), radial-gradient(ellipse 90% 15% at 50% 27%, rgba(16,9,5,0.72), transparent); }
       #modal.start #modal-body { width: 100%; height: 100%; margin: 0; text-align: center; }
       .s-title { position: absolute; left: 0; right: 0; top: 20%; font-size: min(18vw, 110px); }
@@ -672,57 +672,96 @@
   <div id="toast-box"></div>
   <div id="modal" class="show start"><div id="modal-body"><div class="s-title">我愛雞腿</div><div class="s-sub"><b>地基主模擬器</b><br>I Love Drumsticks: House Guardian Simulator</div><div class="s-load">🏮 …</div></div></div>
 
+  <script>
+  // 不記名統計：玩到哪一步、玩了多久、有沒有出錯。放在最前面，遊戲載入失敗也知道。只有一串每天會換的亂數，沒有個人資料
+  // 1 打開網頁 2 載入完 3 按開始 4 聽完土地公 5 教學結束 6 第一個晚上 7 第二天 8 看到主線，要和 donate-server/worker.js 一樣
+  (() => {
+    const local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname), KEY = 'djz-play', U = navigator.userAgent;
+    const server = local ? new URLSearchParams(location.search).get('server') : 'https://dijizhu-donate.jackyaya2.workers.dev';
+    const app = [['threads', /Barcelona/], ['instagram', /Instagram/], ['facebook', /FBAN|FBAV/], ['line', /\bLine\//]].find(a => a[1].test(U));
+    const os = /iPhone|iPad|iPod/.test(U) || (/Macintosh/.test(U) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(U) ? 'android' : 'pc';
+    const today = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+    const fresh = () => ({ day: today(), id: Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''), secs: 0 });
+    let me = null, step = 1, wait = 0, err = '', frames = 0, time = 0, sent = '', next = 30, touched = 0;
+    try { me = JSON.parse(localStorage.getItem(KEY)); } catch { /* 有些瀏覽器不給存 */ }
+    if (me?.day !== today() || !/^[0-9a-f]{16}$/.test(me.id) || !(me.secs >= 0)) me = fresh();
+    const send = () => {
+      if (me.day !== today()) { me = fresh(); next = 30; }   // 玩過半夜十二點，算新的一天
+      try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* 同上 */ }
+      const body = JSON.stringify({ id: me.id, step, secs: Math.round(me.secs), wait, fps: time > 5 ? Math.round(frames / time) : 0, dev: os + (app ? '-' + app[0] : ''), err });
+      if (!server || body === sent) return;
+      sent = body;
+      fetch(server + '/play', { method: 'POST', body, keepalive: true }).catch(() => {});
+    };
+    const fail = m => { if (!err && m) { err = String(m).replace(/https?:\/\/[^\s/]+|\?v=\w+/g, '').slice(0, 160); send(); } };
+    window.track = {
+      step(n) { if (n <= step) return; if (n === 2) wait = Math.max(1, Math.round(performance.now() / 1000)); step = n; send(); },
+      // 按開始以後每一格呼叫一次。兩分鐘沒碰就當作人走開了
+      frame(dt) {
+        if (step < 3 || dt > 1 || performance.now() - touched > 120000) return;
+        frames++; time += dt; me.secs += dt;
+        if (time > next) { next = Math.min(next * 2, next + 300); send(); }
+      }
+    };
+    addEventListener('error', e => fail(e.message ? `${e.message} @${(e.filename || '').split('/').pop()}:${e.lineno}` : e.target?.tagName === 'SCRIPT' && `載入失敗 ${e.target.src}`), true);
+    addEventListener('unhandledrejection', e => fail(e.reason?.message || e.reason));
+    for (const t of ['pointerdown', 'pointermove', 'keydown']) addEventListener(t, () => { touched = performance.now(); }, { capture: true, passive: true });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) send(); });
+    addEventListener('pagehide', send);
+    send();
+  })();
+  </script>
   <script type="importmap">
   { "imports": {
-    "./js/acts.js": "./js/acts.js?v=6b7c0545",
-    "./js/art.js": "./js/art.js?v=6b7c0545",
-    "./js/asks.js": "./js/asks.js?v=6b7c0545",
-    "./js/bolt.js": "./js/bolt.js?v=6b7c0545",
-    "./js/build.js": "./js/build.js?v=6b7c0545",
-    "./js/carry.js": "./js/carry.js?v=6b7c0545",
-    "./js/cast.js": "./js/cast.js?v=6b7c0545",
-    "./js/core.js": "./js/core.js?v=6b7c0545",
-    "./js/decor.js": "./js/decor.js?v=6b7c0545",
-    "./js/donate.js": "./js/donate.js?v=6b7c0545",
-    "./js/drowned.js": "./js/drowned.js?v=6b7c0545",
-    "./js/en.js": "./js/en.js?v=6b7c0545",
-    "./js/enstory.js": "./js/enstory.js?v=6b7c0545",
-    "./js/figures.js": "./js/figures.js?v=6b7c0545",
-    "./js/foes.js": "./js/foes.js?v=6b7c0545",
-    "./js/forms.js": "./js/forms.js?v=6b7c0545",
-    "./js/fx.js": "./js/fx.js?v=6b7c0545",
-    "./js/gaze.js": "./js/gaze.js?v=6b7c0545",
-    "./js/guardian.js": "./js/guardian.js?v=6b7c0545",
-    "./js/guide.js": "./js/guide.js?v=6b7c0545",
-    "./js/holy.js": "./js/holy.js?v=6b7c0545",
-    "./js/i18n.js": "./js/i18n.js?v=6b7c0545",
-    "./js/kit.js": "./js/kit.js?v=6b7c0545",
-    "./js/lesson.js": "./js/lesson.js?v=6b7c0545",
-    "./js/lift.js": "./js/lift.js?v=6b7c0545",
-    "./js/lore.js": "./js/lore.js?v=6b7c0545",
-    "./js/models.js": "./js/models.js?v=6b7c0545",
-    "./js/music.js": "./js/music.js?v=6b7c0545",
-    "./js/names.js": "./js/names.js?v=6b7c0545",
-    "./js/nav.js": "./js/nav.js?v=6b7c0545",
-    "./js/nozoom.js": "./js/nozoom.js?v=6b7c0545",
-    "./js/people.js": "./js/people.js?v=6b7c0545",
-    "./js/player.js": "./js/player.js?v=6b7c0545",
-    "./js/powers.js": "./js/powers.js?v=6b7c0545",
-    "./js/save.js": "./js/save.js?v=6b7c0545",
-    "./js/shade.js": "./js/shade.js?v=6b7c0545",
-    "./js/share.js": "./js/share.js?v=6b7c0545",
-    "./js/slides.js": "./js/slides.js?v=6b7c0545",
-    "./js/stage.js": "./js/stage.js?v=6b7c0545",
-    "./js/storm.js": "./js/storm.js?v=6b7c0545",
-    "./js/story.js": "./js/story.js?v=6b7c0545",
-    "./js/tales.js": "./js/tales.js?v=6b7c0545",
-    "./js/taoist.js": "./js/taoist.js?v=6b7c0545",
-    "./js/tvstyles.js": "./js/tvstyles.js?v=6b7c0545",
-    "./js/ui.js": "./js/ui.js?v=6b7c0545",
-    "./js/visitors.js": "./js/visitors.js?v=6b7c0545",
-    "./js/world.js": "./js/world.js?v=6b7c0545"
+    "./js/acts.js": "./js/acts.js?v=dc2c0437",
+    "./js/art.js": "./js/art.js?v=dc2c0437",
+    "./js/asks.js": "./js/asks.js?v=dc2c0437",
+    "./js/bolt.js": "./js/bolt.js?v=dc2c0437",
+    "./js/build.js": "./js/build.js?v=dc2c0437",
+    "./js/carry.js": "./js/carry.js?v=dc2c0437",
+    "./js/cast.js": "./js/cast.js?v=dc2c0437",
+    "./js/core.js": "./js/core.js?v=dc2c0437",
+    "./js/decor.js": "./js/decor.js?v=dc2c0437",
+    "./js/donate.js": "./js/donate.js?v=dc2c0437",
+    "./js/drowned.js": "./js/drowned.js?v=dc2c0437",
+    "./js/en.js": "./js/en.js?v=dc2c0437",
+    "./js/enstory.js": "./js/enstory.js?v=dc2c0437",
+    "./js/figures.js": "./js/figures.js?v=dc2c0437",
+    "./js/foes.js": "./js/foes.js?v=dc2c0437",
+    "./js/forms.js": "./js/forms.js?v=dc2c0437",
+    "./js/fx.js": "./js/fx.js?v=dc2c0437",
+    "./js/gaze.js": "./js/gaze.js?v=dc2c0437",
+    "./js/guardian.js": "./js/guardian.js?v=dc2c0437",
+    "./js/guide.js": "./js/guide.js?v=dc2c0437",
+    "./js/holy.js": "./js/holy.js?v=dc2c0437",
+    "./js/i18n.js": "./js/i18n.js?v=dc2c0437",
+    "./js/kit.js": "./js/kit.js?v=dc2c0437",
+    "./js/lesson.js": "./js/lesson.js?v=dc2c0437",
+    "./js/lift.js": "./js/lift.js?v=dc2c0437",
+    "./js/lore.js": "./js/lore.js?v=dc2c0437",
+    "./js/models.js": "./js/models.js?v=dc2c0437",
+    "./js/music.js": "./js/music.js?v=dc2c0437",
+    "./js/names.js": "./js/names.js?v=dc2c0437",
+    "./js/nav.js": "./js/nav.js?v=dc2c0437",
+    "./js/nozoom.js": "./js/nozoom.js?v=dc2c0437",
+    "./js/people.js": "./js/people.js?v=dc2c0437",
+    "./js/player.js": "./js/player.js?v=dc2c0437",
+    "./js/powers.js": "./js/powers.js?v=dc2c0437",
+    "./js/save.js": "./js/save.js?v=dc2c0437",
+    "./js/shade.js": "./js/shade.js?v=dc2c0437",
+    "./js/share.js": "./js/share.js?v=dc2c0437",
+    "./js/slides.js": "./js/slides.js?v=dc2c0437",
+    "./js/stage.js": "./js/stage.js?v=dc2c0437",
+    "./js/storm.js": "./js/storm.js?v=dc2c0437",
+    "./js/story.js": "./js/story.js?v=dc2c0437",
+    "./js/tales.js": "./js/tales.js?v=dc2c0437",
+    "./js/taoist.js": "./js/taoist.js?v=dc2c0437",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=dc2c0437",
+    "./js/ui.js": "./js/ui.js?v=dc2c0437",
+    "./js/visitors.js": "./js/visitors.js?v=dc2c0437",
+    "./js/world.js": "./js/world.js?v=dc2c0437"
   } }
   </script>
-  <script type="module" src="./js/main.js?v=6b7c0545"></script>
+  <script type="module" src="./js/main.js?v=dc2c0437"></script>
 </body>
 </html>
