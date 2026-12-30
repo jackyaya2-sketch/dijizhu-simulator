@@ -1,7 +1,9 @@
 // 介面：數值列、提示、揭曉大字、對話框（逐字）、頭頂泡泡、圖鑑與結算視窗。
-import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, setAudio, PROFILES, power, PUNCH, EVIL_HP } from './core.js';
+import { state, RANKS, DEMOTE, SFX, hooks, clockText, audio, setAudio, PROFILES, power, nextPower, PUNCH, EVIL_HP, WARD_TIME } from './core.js';
 import { IDENT, GUIDE, STAT_GUIDE, CALM_GUIDE, TAO_GUIDE, LORE_GUIDE, HOME_GUIDE } from './people.js';
 import { LANGS, T, tr, show, getLang, setLang, onLang, pace, typed } from './i18n.js';
+import { hasBook, bookNotice, readBook, addDrawing, bookHTML, hasReply } from './home-book.js';
+import { atTable } from './first-watch.js';
 
 const $ = id => document.getElementById(id);
 
@@ -66,12 +68,58 @@ function setBar(id, v, max, text) {
   $(id + '-fill').style.width = `${Math.max(0, Math.min(100, (v / max) * 100))}%`;
   $(id + '-num').innerHTML = text;
 }
+// 三盞燈只對應這次鎮煞的實際攔截。顯示在原護香列的位置，讓出帶路鍵。
+const lantern = `<svg viewBox="0 0 28 42" aria-hidden="true" stroke-width="1.5">
+  <path d="M14 0v9m0 19v11m-3-7-1 6m7-6 1 6" stroke="currentColor" fill="none"/>
+  <rect x="8" y="6" width="12" height="26" rx="2" fill="currentColor"/>
+  <rect x="1" y="9" width="26" height="20" rx="9" fill="var(--red)" stroke="currentColor"/>
+  <ellipse cx="14" cy="19" rx="8" ry="10" fill="var(--orange)"/>
+  <ellipse cx="14" cy="19" rx="3.5" ry="10" fill="currentColor"/>
+</svg>`;
+$('watch-lights').innerHTML = lantern.repeat(3);
+let displayed;
+function watchHUD() {
+  const w = state.firstWatch, end = w?.phase === 'thanks', el = $('first-watch');
+  el.hidden = (!end && !atTable(w)) || state.paused || state.gameOver || state.downT > 0 ||
+    !!state.tao.pending || !!state.tao.active || !!state.hiding || !!state.story.scene || !!state.lore.oracle;
+  document.body.classList.toggle('on-watch', !el.hidden);
+  if (el.hidden) return false;
+  if (!end && displayed !== w) {
+    displayed = w;
+    window.track?.milestone?.('watch');
+  }
+  const hits = end ? 3 : state.wardHits;
+  for (const [i,light] of Array.from($('watch-lights').children).entries()) light.classList.toggle('lit', i < hits);
+  el.dataset.stage = end ? 'safe' : state.wardSeconds ? 'lit' : 'danger';
+  const title = end ? '三盞燈亮了！惡靈跑了' : !state.wardSeconds ? '誰在偷吃我家的香？' :
+    hits ? T`替主人擋下 ${hits} 次偷香` : '香火護住了，等牠再試！';
+  const line = end ? (w.heard ? '主人「燈不閃了。謝謝你幫我顧家。」' : '噓，等他回來，我再跟他說。') :
+    !state.wardSeconds ? '矮桌那炷香，快被吹熄了！' :
+    hits ? '三盞全亮就能趕走牠。' : '鎮煞一次就好，擋一下亮一盞。';
+  show($('watch-title'), title);
+  show($('watch-voice'), line);
+  return true;
+}
+function wardHUD() {
+  const el = $('ward-info'), {wardSeconds, stolenSmoke, wardHits, wardLeft} = state;
+  el.hidden = watchHUD() || (!wardSeconds && !stolenSmoke);
+  if (el.hidden) return;
+  el.classList.toggle('safe', wardSeconds > 0);
+  el.style.setProperty('--remaining', wardSeconds / WARD_TIME * 100 + '%');
+  show($('ward-title'), wardSeconds ? T`🛡️ 鎮煞中・${wardSeconds} 秒` : T`🕯️ 被偷的香火・可搶回 ${Math.min(stolenSmoke, 100 - state.incense)} 點`);
+  show($('ward-note'), wardSeconds ? (wardHits === 3 ? '✓ 趕走一隻惡靈' : T`趕走惡靈・已擋 ${wardHits}／3 次`) : T`鎮煞剩 ${wardLeft} 次`);
+}
 export function updateHUD() {
   setBar('bar-mana', state.mana, state.maxMana, `${Math.round(state.mana)}<i>/${state.maxMana}</i>`);   // <i> 的部分手機上不顯示
   setBar('bar-incense', state.incense, 100, `${Math.round(state.incense)}`);
   setBar('bar-haunt', state.haunt, 100, `${Math.round(state.haunt)}%`);
   $('bar-haunt').classList.toggle('danger', state.haunt >= 75);
-  $('bar-incense').classList.toggle('danger', state.incense <= 20);
+  const incense = $('bar-incense');
+  incense.classList.toggle('danger', state.incense <= 20);
+  incense.classList.toggle('guarded', state.thankIncense);
+  incense.classList.toggle('warded', state.wardSeconds > 0);
+  wardHUD();
+  bookHUD();
   $('clock-now').textContent = clockText();
   const key = state.movingOut ? 'moving' : (!state.owner.home ? 'away' : state.owner.status);
   const [txt, colr] = OWNER_TEXT[key] || OWNER_TEXT.away;
@@ -95,7 +143,7 @@ export function updateHUD() {
   $('vignette').classList.toggle('phasing', state.phasing);
   const pb = $('btn-phase');
   pb.classList.toggle('on', state.phasing);
-  show(pb, state.phasing ? '👻 穿牆中' : power('wall') ? '👻 穿牆 1/秒' : '👻 穿牆 3/秒');
+  show(pb, state.phasing ? '👻 穿牆中' : state.nightGift === 'wall' ? '👻 穿牆 免費' : power('wall') ? '👻 穿牆 1/秒' : '👻 穿牆 3/秒');
   const sb = $('btn-sprint');
   sb.classList.toggle('on', state.sprinting);
 }
@@ -111,6 +159,9 @@ export function setRoom(name) { show($('room-now'), name); }
 
 export function setStatusBar(text, tone = '') {
   const el = $('status-bar');
+  const route = tone === 'guide route';
+  if (el.disabled === route) el.disabled = !route;
+  if (route) el.dataset.action = tr(state.walkTo ? '停下' : '帶路');
   if (!text) { el.className = ''; return; }
   show(el, text);
   el.className = `show ${tone}`;
@@ -268,10 +319,49 @@ const SIDE_TEXT = { good: '活人・好人', pass: '活人・路人', bad: '活�
 export const carry = { html: () => '', wire() {}, enter() {} };   // 進度代碼，carry.js 填入
 export const codexParts = [];   // 老物件、能力…由各自的檔案放進來，每個回傳 { name, items, btn }
 const section = (name, items) => `<div class="m-sec">${tr(name)}</div><ul class="m-list">${items.map(x => `<li>${tr(x)}</li>`).join('')}</ul>`;
-// 手札分兩頁：手札（玩法、屋主、見過的訪客）和主線（任務、線索、說過的話）
+// 有新頁才在數值列出現，讀完從手札重看。不在過場期間接受留畫。
+function bookHUD() {
+  // 沒有新頁、只剩等待時，也提醒可以翻簿子快轉，不讓玩家空等。
+  const el = $('book-note'), note = bookNotice() || (!hasBook() || state.intro || state.gameOver ? '' :
+    hooks.canWaitBed?.() ? '主人還沒睡。翻開守家簿可以等他' :
+    hooks.canWaitMorning?.() && !state.book.firstDream ? '翻開守家簿，可以直接等到清晨' : '');
+  el.hidden = !note || (atTable(state.firstWatch) && !$('first-watch').hidden);
+  if (note) show(el, state.firstWatch?.phase === 'thanks' && state.book.wishes >= 2 && !state.book.draw ?
+    '留張畫給主人，天亮看回信' : note);
+}
+function openBook() {
+  if (state.gameOver || state.story.scene || state.lockIn || state.movingOut || dialog.active || !hasBook()) return;
+  readBook();
+  const wait = hooks.canWaitMorning?.() ?
+    `<button id="wait-first-dawn" class="m-btn">${tr(state.book.draw || state.book.firstDream ? '⏭ 等到清晨六點，看看他寫了什麼' : '⏭ 等到清晨六點')}</button>` :
+    hooks.canWaitBed?.() ? `<button id="wait-first-bed" class="m-btn">${tr('⏭ 等主人睡著（晚上 11 點）')}</button>` : '';
+  openModal(bookHTML() + wait + `<button data-close class="m-btn">${tr('闔上守家簿')}</button>`);
+  $('modal').classList.add('story','book');
+  $('modal-body').scrollTop = 0;
+  const next = $('wait-first-dawn'), bed = $('wait-first-bed');
+  const jump = (el, ok, to) => { if (el) el.onclick = () => {
+    if (!el.isConnected || !state.paused || !ok()) return;
+    $('modal').className = ''; state.paused = false; state.walkTo = false;
+    hooks.jumpTo(to); SFX.phase(); updateHUD();
+  }; };
+  jump(next, hooks.canWaitMorning, 360);
+  jump(bed, hooks.canWaitBed, 1380);
+  for (const btn of $('modal-body').querySelectorAll('[data-ink]')) btn.onclick = () => {
+    if (btn.isConnected && addDrawing(btn.dataset.ink)) { SFX.good(); openBook(); }
+  };
+  bookHUD(); hooks.saveBook();
+}
+$('book-note').onclick = () => { if (!state.paused) openBook(); };
+const bookLink = () => hasBook() && !state.story.scene && !state.lockIn && !state.movingOut && !dialog.active ?
+  `<button id="book-link" class="m-tab">${tr('✎ 翻開守家簿')}</button>` : '';
+// 手札（玩法、屋主、見過的訪客）和主線（任務、線索、說過的話）
 const TABS = [['guide', '📖 手札'], ['main', '📜 主線']];
 const tabBar = on => `<div class="m-tabs">${TABS.map(([id, name]) => `<button class="m-tab${id === on ? ' on' : ''}" data-tab="${id}">${tr(name)}</button>`).join('')}</div>`;
-const wireTabs = () => { for (const b of $('modal-body').querySelectorAll('[data-tab]')) b.onclick = () => (b.dataset.tab === 'main' ? openStory() : openCodex()); $('modal-body').scrollTop = 0; };
+const wireTabs = () => {
+  for (const b of $('modal-body').querySelectorAll('[data-tab]')) b.onclick = () => (b.dataset.tab === 'main' ? openStory() : openCodex());
+  if ($('book-link')) $('book-link').onclick = openBook;
+  $('modal-body').scrollTop = 0;
+};
 export function openStory() {
   const p = hooks.storyPage();
   if (!p) return;
@@ -286,8 +376,8 @@ export function openCodex() {
   const owner = [T`第 ${lo.ownerNo + (lo.moved || 0)} 任・<b>${pf.name}</b>：${pf.note}`];
   if (pf.hauntK > 1) owner.push(T`這位屋主的鬧鬼漲得比較快，是上面數字的 ${pf.hauntK} 倍。`);
   if (pf.hauntK < 1) owner.push(T`這位屋主的鬧鬼漲得比較慢，是上面數字的 ${pf.hauntK} 倍。`);
-  const parts = codexParts.map(f => f());
-  let html = `<div class="m-title">${tr('📖 地基主手札')}</div>${tabBar('guide')}` +
+  const parts = codexParts.map(f => f()).filter(Boolean);
+  let html = `<div class="m-title">${tr('📖 地基主手札')}</div>${tabBar('guide')}${bookLink()}` +
     parts.map((p, i) => section(p.name, p.items) + (p.btn ? `<button class="m-btn alt" data-part="${i}">${tr(p.btn.text)}</button>` : '')).join('') +
     section('怎麼降低鬧鬼', CALM_GUIDE) +
     section('怎麼分辨', GUIDE) +
@@ -320,20 +410,35 @@ export function openCodex() {
 
 const cell = (n, name) => `<div><b>${n}</b><span>${tr(name)}</span></div>`;   // 結算格子：一個數字配一個名稱
 
-export function showSummary(onClose) {
+export function showSummary(onClose, skipDay = false) {
+  let fast = false;
   const d = state.daily;
   const good = d.right + d.wishes;
-  const grade = d.wrong === 0 && good >= 3 ? '明察秋毫' : good > d.wrong ? '盡忠職守' : good === 0 && d.wrong === 0 ? '平安無事' : '有待加強';
-  const word = { 明察秋毫: '這一筆，我會往上呈報。', 盡忠職守: '功比過多，記你一筆好的。', 平安無事: '家裡平平安安，就是好事。', 有待加強: '看清楚再出手，我都記著。' }[grade];
+  const saved = d.blocks || d.recovered;
+  const grade = saved ? '護香有功' : d.wrong === 0 && good >= 3 ? '明察秋毫' : good > d.wrong ? '盡忠職守' : good === 0 && d.wrong === 0 ? '平安無事' : '有待加強';
+  const word = saved ? (d.wrong ? '香火顧得好。下次看清影子再出手。' : '這炷香沒白點，連我都放心了。') :
+    { 明察秋毫: '這一筆，我會往上呈報。', 盡忠職守: '功比過多，記你一筆好的。', 平安無事: '家裡平平安安，就是好事。', 有待加強: '看清楚再出手，我都記著。' }[grade];
   const lo = state.lore;
+  const feedback = d.blocks || d.recovered
+    ? T`🛡️ 你擋下 ${d.blocks} 次偷香，搶回 ${d.recovered} 點香火`
+    : '🛡️ 燈一閃，看看香火有沒有少';
+  const wardNote = state.dayCount === 3 ? '今天起惡靈偷得更快。去矮桌按「鎮煞」，連擋三次就能趕走一隻。'
+    : '今天又能鎮煞三次。去矮桌，花 30 神力就能守 60 秒。';
   openModal(
     `<div class="m-title">${T`📜 灶神的功過簿・第 ${state.dayCount - 1} 天`}</div>` +
     `<div class="m-grade">${tr(grade)}</div>` +
-    `<div class="m-grid">${cell(d.right, '看對了')}${cell(d.wrong, '看走眼')}${cell(d.wishes, '完成心願')}` +
+    (saved ? `<div class="m-voice">${tr(d.blocks ? '主人「地基主，你在喔。那我敢關燈了。」' : '主人「這香又燒起來了……你回來啦。」')}</div>` : '') +
+    (hasReply() && !state.book.seen.reply ? `<div class="m-voice">${tr('矮桌上的畫多了幾筆紅字，翻開守家簿看看。')}</div>` : '') +
+    `<div class="m-grid dawn-grid">${cell(d.right, '看對了')}${cell(d.wrong, '看走眼')}${cell(d.wishes, '完成心願')}` +
     `${cell(`${d.merit >= 0 ? '+' : ''}${Math.round(d.merit)}`, '功德')}</div>` +
     `<div class="m-note">${T`灶神：「${word}」`}<br>` +
     `${T`${lo.offered ? T`今日供品：${lo.offering.name}` : '今天沒有供品'}　香火 ${Math.round(state.incense)}`}</div>` +
-    `<button class="m-btn" data-close>${tr('新的一天')}</button>`, onClose);
+    (state.dayCount === 2 && d.wishes > 0 ? `<div class="m-thanks"><b>${tr('🕯️ 昨晚的訪客留了一炷平安香')}</b><br>${tr(state.thankIncense ? '香火剩 12 點或更少時，自動補 25 點。限一次，明早六點失效。' : '剛好趕上！平安香已替你補了 25 點香火。')}</div>` : '') +
+    (state.dayCount === 3 || d.blocks || d.recovered ? `<div class="m-thanks m-ward"><b>${tr(feedback)}</b><br>${tr(wardNote)}</div>` : '') +
+    (state.dayCount === 2 && state.story.ch === 1 && !state.story.hold ? `<div class="m-note">🏮 ${tr('今晚，留意門口的敲門聲。')}${state.merit < nextPower() ? `<br>${T`再積 ${Math.ceil(nextPower() - state.merit)} 功德，就能選新能力。`}` : ''}</div>` : '') +
+    `<button class="m-btn" data-close>${tr(skipDay ? '繼續巡屋' : '新的一天')}</button>` +
+    (skipDay ? `<button class="m-btn alt" id="until-dusk">${tr('快轉到傍晚 5:30')}<small>${tr('跳過白天的訪客和早香')}</small></button>` : ''), () => onClose(fast));
+  if (skipDay) $('until-dusk').onclick = () => { fast = true; $('modal-body').querySelector('[data-close]').click(); };
 }
 
 export const back = { day: () => 0, fn: null, clear: null };   // main.js 填入：有沒有清晨的進度可以回去
@@ -356,8 +461,13 @@ export function showGameOver(kind) {
 }
 
 // 開場：選好語言才開始。兩種語言同時列出來，上次選的那個比較亮。有存檔時，按下去就是接著玩
-export function showStart(onPick, day = 0, wipe = null) {
-  const go = { zh: day ? `繼續・第 ${day} 天` : LANGS.zh[1], en: day ? `Continue · Day ${day}` : LANGS.en[1] };
+export function showStart(onPick, day = 0, wipe = null, pending = '') {
+  const go = {
+    look: { zh: '繼續・誰沒有影子？', en: 'Find the missing shadow' },
+    rice: { zh: '繼續・送一碗白飯', en: 'Bring the rice' },
+    pc: { zh: '繼續・書房的電腦', en: 'Back to the computer' },
+    wish: { zh: '繼續・未了的心願', en: 'Resume the wish' },
+  }[pending] || { zh: day ? `繼續・第 ${day} 天` : '開始・誰沒有影子？', en: day ? `Continue · Day ${day}` : 'Start · Who has no shadow?' };
   $('modal-body').innerHTML =
     '<div class="s-title">我愛雞腿</div><div class="s-sub"><b>地基主模擬器</b><br>I Love Drumsticks: House Guardian Simulator</div><div class="s-pick">' +
     Object.entries(LANGS).map(([id, [name]]) =>
@@ -373,7 +483,7 @@ export function showStart(onPick, day = 0, wipe = null) {
       onPick();
     };
   });
-  $('s-code').onclick = () => carry.enter(() => showStart(onPick, day, wipe));
+  $('s-code').onclick = () => carry.enter(() => showStart(onPick, day, wipe, pending));
   if (day) $('s-new').onclick = e => {   // 按兩次才清掉，免得誤觸
     if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = `再按一次，清掉第 ${day} 天的進度　Tap again to erase`; return; }
     wipe();

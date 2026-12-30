@@ -177,7 +177,7 @@ export const hooks = {
   storyPage() { return null; },   // story.js 填入：手札的「主線」分頁
   skipTo() { return 0; }, jumpTo() {},   // story.js 填入：快轉鍵直接跳到幾點（0＝照平常）；main.js 填入：時間直接走到幾點
   goal() { return null; },   // drowned.js 填入：畫面上的箭頭要指到哪裡
-  did() {},   // lesson.js 填入：玩家剛做了什麼（新手教學用）
+  firstTarget() { return null; }, firstNear() { return false; },
   release() {},   // player.js 填入：手上拿著的東西要消失時先放開
   // 強敵、能力、主線、颱風、隨機故事（foes / powers / story / storm / tales 填入）
   foeHit() {}, loud() {}, powerUp() {}, moved() {}, stove() { return null; }, startle() { return false; },
@@ -198,6 +198,10 @@ export const RANKS = [
 export const WEEKDAYS = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
 
 export const state = {
+  book: { wishes: 0, blocks: 0, sent: 0, seen: {} },
+  intro: null, leftGhost: false, walkTo: false,
+  nightStart: null, nightGift: null, firstWatch: null, relitChapter: 0,
+  thankIncense: false, wardSeconds: 0, stolenSmoke: 0, wardBlocks: 0, wardRecovered: 0, wardPrompt: 0, wardHits: 0,
   // 四項數值
   mana: 70, maxMana: 100, // 神力：所有行動的資源
   incense: 60,            // 香火：主人的信仰。決定神力回復量，歸零＝香火斷絕
@@ -289,10 +293,34 @@ export function addHaunt(n) {
   hooks.hud();
   return n;
 }
+// 主人換日是在午夜，香火的結算是早上六點。快轉到傍晚不算另一天。
+export const homeDay = () => state.dayCount - (state.minutes < 360 ? 1 : 0);
+export const secondDay = () => homeDay() === 2;
+export const WARD_RECOVERY = 5;
+export const WARD_TIME = 60;
+// 讀完草鞋到颱風開戰前，還能自己到神明桌續一次香。重選結局不會重設。
+export const canRelight = () => state.story.ch >= 1 && state.story.ch <= 4 && state.relitChapter < state.story.ch && !state.story.scene && !state.lockIn && !state.movingOut && state.incense > 0 && state.incense <= 25;
+// 只在主線對決處理阿蘭的寒氣，不改一般的香火結算與通關後的再戰。
+export const ownerGuardsEmber = () => state.incense === 1 && ['ch4', 'ch5'].includes(state.story.scene);
 export function addIncense(n) {
   state.incense = clamp(state.incense + n, 0, 100);
+  if (n < 0 && state.nightGift === 'guard' && state.incense <= 25) {
+    state.nightGift = null;
+    state.incense += 30;
+    SFX.holy(); hooks.toast('🕯️ 護香符亮了！香火 +30。');
+  }
+  // 第一次清晨前完成過心願，受過幫忙的訪客就留下一炷香。先救急，再判斷結束。
+  if (n <= 0 && state.thankIncense && secondDay() && !state.gameOver && state.incense <= 12) {
+    state.thankIncense = false;
+    state.incense += 25;
+    window.track?.milestone?.('blessing');
+    SFX.holy(); hooks.toast('🕯️「這次換我幫你！」平安香亮了，香火 +25。');
+  }
   hooks.hud();
-  if (state.incense <= 0 && !state.gameOver) hooks.gameOver('incense');
+  if (state.incense <= 0 && !state.gameOver) {
+    window.track?.milestone?.('empty');
+    hooks.gameOver('incense');
+  }
 }
 export function addMerit(n) {
   const before = state.merit;

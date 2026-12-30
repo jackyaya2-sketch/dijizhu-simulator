@@ -119,7 +119,7 @@ export const IDENT = {
     look: () => ({ scale: 0.62, hairStyle: pick(['short', 'bun']) }),
     pals: { p: 0.6, max: 2, who: ['kid'], say: ['等我、等我！', '我也看到了', '他飄起來了耶'] },
     tells: '小孩子看得見你，會跟著你跑、指著你說話。對他行禮逗他笑。',
-    barks: { enter: ['阿伯好～', '我來玩了'], chat: ['那裡有小小的地基主', '等等我嘛', '你的帽子好好笑', '嘻嘻'], leave: ['小地基主掰掰'] },
+    barks: { enter: ['有人在嗎～', '我來玩了'], chat: ['那裡有小小的地基主', '等等我嘛', '你的帽子好好笑', '嘻嘻'], leave: ['小地基主掰掰'] },
   },
   insurance: {
     cls: 'human', side: 'pass', name: '保險業務', icon: '📋', speed: 1.9, nerve: 100,

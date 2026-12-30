@@ -115,7 +115,7 @@ const ASKS = {
 
 const PITCH = ['scammer', 'charlatan', 'insurance'];   // 他們等一下自己會讓主人擲筊
 const quiet = () => ownerSees() && !L.oracle && !L.going && !L.incenseDue && !state.tao.active && !state.tao.pending && !state.movingOut && !state.story.scene && !state.lockIn
-  && !state.typhoon?.on && !owner.poss && !['door', 'bath'].includes(owner.goal) && state.weakTimer <= 0 && !document.body.dataset.lesson
+  && !state.typhoon?.on && !owner.poss && !['door', 'bath'].includes(owner.goal) && state.weakTimer <= 0 && !state.intro && !state.nightStart && !['soon', 'table'].includes(state.firstWatch?.phase)
   && !state.visitors.some(v => !v.gone && (v.aggro > 0 || v.leading || PITCH.includes(v.type)));
 function start(name) {
   const o = ASKS[name].ask();

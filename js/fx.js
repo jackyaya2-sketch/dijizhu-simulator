@@ -6,7 +6,7 @@ import { G, ROOM_MAX } from './shade.js';
 export const SKY = { uDaySky: { value: null }, uNightSky: { value: null }, uNight: { value: 0 } };
 export const MOON = new THREE.Vector3(-0.42, 0.52, 0.74).normalize();
 const UV = `vec2 skyUv(vec3 d) { return vec2(atan(d.x, d.z) / 6.2831853 + 0.5, (asin(clamp(d.y, -1.0, 1.0)) + 0.2) / 1.7708); }`;
-export function makeSky(renderer) {
+export function makeSky(renderer, width = 2048) {
   const m = new THREE.ShaderMaterial({
     uniforms: { night: { value: 0 }, moon: { value: MOON } }, depthTest: false, depthWrite: false,
     vertexShader: 'varying vec2 vU; void main() { vU = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
@@ -52,7 +52,7 @@ void main() {
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
   for (const [k, key] of [[0, 'uDaySky'], [1, 'uNightSky']]) {
-    const rt = new THREE.WebGLRenderTarget(2048, 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
+    const rt = new THREE.WebGLRenderTarget(width, width / 4, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false });
     rt.texture.wrapS = THREE.RepeatWrapping;
     m.uniforms.night.value = k;
     renderer.setRenderTarget(rt); renderer.render(quad, cam);

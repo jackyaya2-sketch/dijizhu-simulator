@@ -3,6 +3,7 @@
 // 光線是事先算好的，所以改了格局、窗戶、燈或家具之後，要重新執行 tools/bake（見那裡的說明）。
 import { THREE, state, player, SFX, clamp, pick, disposeTree } from './core.js';
 import { T } from './i18n.js';
+import { mobileProfile, mobileScale } from './mobile-render.js';
 import { buildGrid } from './nav.js';
 import { Kit, P, mt, dye, tone, rb, soft, lathe, cyl, ball, tube, sheet, PIC, SPECK, CLOTH, WOOD } from './kit.js';
 import * as F0 from './models.js';
@@ -11,7 +12,7 @@ import * as D0 from './decor.js';
 import { named, labelOf } from './names.js';
 import { G, makeEnv, material, live, liveDouble } from './shade.js';
 import {
-  initStage, piece, place, hang, addWall, addFlat, buildStage, addFade, linkDoors, fadeOccluders, loadLight, zoneGroup, taken, pending,
+  initStage, piece, place, hang, addWall, addFlat, buildStage, addFade, linkDoors, fadeOccluders, requestLight, loadLight, zoneGroup, taken, pending,
   floorMats, plaster, ceilMat, rugMat, liveArt, OPEN_ROOMS, OUT,
 } from './stage.js';
 import { SKY, makeSky, skyDome, paneMat, screenMat, shaftMat, glow, glowCtl, buildGlows, Puffs, Sparks } from './fx.js';
@@ -124,17 +125,27 @@ export const POI = {
 // 場景與燈光
 // ====================================================================
 const wrap = document.getElementById('canvas-wrap');
+const lightFiles = requestLight();
 export const scene = new THREE.Scene();
 scene.fog = new THREE.FogExp2(0xcfe3ee, 0.008);
 
 // 用容器尺寸而不是 window.innerWidth：iPhone 頁面被放大時 innerWidth 會變小
 export const view = { w: wrap.clientWidth || window.innerWidth, h: wrap.clientHeight || window.innerHeight };
 export const camera = new THREE.PerspectiveCamera(68, view.w / view.h, 0.1, 160);
-export const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+const phone = mobileProfile(navigator, matchMedia('(pointer: coarse)').matches);
+const scale = phone && mobileScale(phone);
+export const renderer = new THREE.WebGLRenderer({ antialias: phone?.antialias ?? true, powerPreference: 'high-performance' });
 // 電腦螢幕通常一格就是一點：畫細一點再縮回來，線條更乾淨。總點數有上限，跑不動時 easeLoad 會調回來
 const fine = window.devicePixelRatio < 1.5 && matchMedia('(pointer: fine)').matches;
-renderer.setPixelRatio(fine ? clamp(Math.sqrt(5e6 / (view.w * view.h)), window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
-renderer.setSize(view.w, view.h);
+function fitCanvas() {
+  if (scale) {
+    renderer.setDrawingBufferSize(view.w, view.h, scale.resize(view.w, view.h, window.devicePixelRatio));
+  } else {
+    renderer.setSize(view.w, view.h);
+  }
+}
+if (!scale) renderer.setPixelRatio(fine ? clamp(Math.sqrt(5e6 / (view.w * view.h)), window.devicePixelRatio, 1.5) : Math.min(window.devicePixelRatio, 2));
+fitCanvas();
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.NeutralToneMapping;
 renderer.toneMappingExposure = 1.17;
@@ -142,6 +153,11 @@ wrap.appendChild(renderer.domElement);
 // 跑不動時自動降一點清晰度：兩秒平均不到 40 格（畫細的電腦是 52 格）就降一級；降了沒有變快（例如省電模式固定 30 格）就改回原本的清晰度
 const ease = { on: true, sum: 0, n: 0, before: 0, back: 0 };
 export function easeLoad(ms) {
+  if (scale) {
+    const ratio = scale.sample(document.hidden || state.paused || state.gameOver ? 0 : ms);
+    if (ratio !== renderer.getPixelRatio()) renderer.setDrawingBufferSize(view.w, view.h, ratio);
+    return;
+  }
   if (!ease.on || ms > 250 || document.hidden || performance.now() < 5000) { ease.sum = ease.n = 0; return; }
   ease.sum += ms; ease.n++;
   if (ease.sum < 2000) return;
@@ -153,16 +169,21 @@ export function easeLoad(ms) {
   }
   if (avg > (fine ? 19 : 25) && now > 1) { ease.before = avg; ease.back = now; renderer.setPixelRatio(Math.max(1, now * 0.7)); }
 }
+let resizing;
 new ResizeObserver(() => {
   const w = wrap.clientWidth, h = wrap.clientHeight;
   if (!w || !h || (w === view.w && h === view.h)) return;
+  const toolbar = scale && w === view.w && (w > h) === (view.w > view.h);
   view.w = w; view.h = h;
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
-  renderer.setSize(w, h);
+  // 內建瀏覽器伸縮工具列時，鏡頭立刻跟上，等尺寸穩定再分配畫布。轉向照常立即生效。
+  clearTimeout(resizing);
+  if (toolbar) resizing = setTimeout(fitCanvas, 140);
+  else fitCanvas();
 }).observe(wrap);
 makeEnv(renderer);
-makeSky(renderer);
+makeSky(renderer, phone?.skyWidth);
 
 // 每間房的燈。大空間（客廳、玄關、廚房、走廊）沒有牆，四組燈會互相照到，所以分開算
 export const roomLights = {};
@@ -1223,7 +1244,36 @@ export function scatterBurst(x, z, back = false) {
   }
 }
 
+// 第一晚親手護住的燈，留在自家矮桌上方。三盞共用一份動態網格，不改烘焙或碰撞。
+let votiveLights;
+function showLanterns(count) {
+  if (!votiveLights) {
+    const k = new Kit(), trim = mt(0xffcd62, .55, {e:.72});
+    const silk = mt(0xfe4b1b,.5,{e:1.1});
+    for (let i=0; i<3; i++) {
+      const z = (i-1)*.6, y = i === 1 ? 2 : 2.14;
+      k.add(tube([[.35,2.52,z],[0,2.52,z],[0,y+.15,z]], .013), P.darkWood);
+      k.add(ball(.181,16,10,.08,.92,.16),silk,0,y,z);
+      for (let j=0; j<8; j++) {
+        k.add(tube([[.053,-.151,0],[.148,-.093,0],[.184,0,0],[.148,.093,0],[.053,.151,0]],.006,4),trim,0,y,z,{ry:j*Math.PI/4});
+      }
+      for (const sign of [-1,1]) k.add(cyl(.075,.075,.03,12),trim,0,y+sign*.15-.015,z);
+      k.add(cyl(.021,.012,.13),P.redDeep,0,y-.3,z);
+      k.add(ball(.03),trim,0,y-.19,z);
+    }
+    votiveLights = new THREE.Mesh(k.geometry(), live);
+    votiveLights.position.set(4.3,0,POI.altar.z);
+    scene.add(votiveLights);
+  }
+  const geo = votiveLights.geometry;
+  geo.setDrawRange(0,geo.index.count / 3 * count);
+}
+
 export function updateWorld(dt, t) {
+  if (state.book.lanterns && (!votiveLights || votiveLights.userData.count !== state.book.lanterns)) {
+    showLanterns(state.book.lanterns);
+    votiveLights.userData.count = state.book.lanterns;
+  }
   G.uTime.value = t;
   started = true;
   if (nightK !== nightTo) { nightK = nightTo > nightK ? Math.min(nightTo, nightK + dt / 3) : Math.max(nightTo, nightK - dt / 3); applySky(); }
@@ -1279,4 +1329,4 @@ applyFlicker();
 buildGrid([...solid, ...outerBoxes], [...wallBoxes, ...outerBoxes]);
 
 // 事先算好的光線。沒有這個檔案（或家具改過還沒重算）時，全屋先用平均亮度
-export const lightReady = loadLight();
+export const lightReady = loadLight(lightFiles);

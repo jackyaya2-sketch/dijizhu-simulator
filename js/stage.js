@@ -104,6 +104,8 @@ function bakedMesh(k) {
   m.matrixAutoUpdate = false;
   k.mesh = m;
   statics.push({ mesh: m, rooms: k.rm });
+  // 已轉成獨立的 typed arrays。拿起家具靠 mesh 與 pieces 的範圍，光照保留 rm。
+  for (const key of ['p','n','c','m','u','i']) k[key] = [];
   return m;
 }
 export function buildStage() {
@@ -214,9 +216,13 @@ function pixels(img) {
   return g.getImageData(0, 0, img.width, img.height).data;
 }
 const plainTex = (img, linear = true) => { const t = new THREE.Texture(img); t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.generateMipmaps = false; t.minFilter = t.magFilter = linear ? THREE.LinearFilter : THREE.NearestFilter; t.needsUpdate = true; return t; };
-export async function loadLight() {
+// 建屋時先下載，等靜態網格完成後再核對頂點並套用光照。
+export function requestLight() {
+  return Promise.all([readPng('light-v.png'), image('light-a.jpg'), image('light-b.jpg'), readPng('light-p.png')]);
+}
+export async function loadLight(files = requestLight()) {
   try {
-    const [v, a, b, p] = await Promise.all([readPng('light-v.png'), image('light-a.jpg'), image('light-b.jpg'), readPng('light-p.png')]);
+    const [v, a, b, p] = await files;
     const d = v.d, want = checksum(), got = [d[0] * 65536 + d[1] * 256 + d[2], d[4] * 65536 + d[5] * 256 + d[6]];
     if (want[0] !== got[0] || !near(want[1], got[1])) { console.warn('光線檔和模型對不起來，請重新執行 tools/bake', want, got); return false; }
     let q = 8;

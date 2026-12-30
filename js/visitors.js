@@ -1,11 +1,11 @@
 // 訪客、主人與家貓：行為腳本、線索表現、試探結果、心願任務、黑令旗、出場導演。
 import {
   THREE, state, player, SFX, clamp, rand, pick, dist2, lerpAngle, blobShadow, disposeTree,
-  addHaunt, addIncense, addMerit, gainMana, hauntIfSeen, ownerSees, ownerSchedule, punchDamage, guardMax, punchesFor, EVIL_HIT, RANKS, hooks, power,
+  addHaunt, addIncense, addMerit, secondDay, homeDay, WARD_RECOVERY, gainMana, hauntIfSeen, ownerSees, ownerSchedule, punchDamage, guardMax, punchesFor, EVIL_HIT, RANKS, hooks, power,
 } from './core.js';
 import {
   scene, camera, POI, STREET, interactables, doorWalkers, doorShut, roomAt, insideHouse, losClear, canStand, standSpot,
-  flickerRoom, spawnLostItem, removeProp, spawnDirt, dirts, view, setBedtime, setTV, sparks,
+  flickerRoom, spawnLostItem, removeProp, spawnDirt, dirts, view, setBedtime, setTV, setPC, roomName, sparks,
 } from './world.js';
 import { findPath } from './nav.js';
 import { IDENT, WISHES, buildFigure, animateFigure, randomLook, makeLabel, setLabel, setFigureOpacity, restyle, buildCat } from './people.js';
@@ -17,6 +17,7 @@ import { Puffs } from './fx.js';
 import { gaze, clock } from './gaze.js';
 import { toast, banner, flash, dialog, Bubble, renderQuests } from './ui.js';
 import { T, onLang } from './i18n.js';
+import { triesToSteal } from './first-watch.js';
 
 const wrap = a => { a = (a + Math.PI) % (Math.PI * 2); if (a < 0) a += Math.PI * 2; return a - Math.PI; };
 
@@ -237,7 +238,8 @@ function updateOwner(dt, t) {
   if (sch.status === 'awake' && !state.movingOut) {
     owner.wanderT -= owner.arrived ? dt : dt * 0.25;   // 走到了才開始算；路上只算一點，免得卡住時永遠不換地方
     // 晚上在家待一陣子就去洗澡，一天一次
-    if (state.isNight && state.owner.home && owner.bathT > 0 && (owner.bathT -= dt) <= 0 && !ownerBath()) owner.bathT = 5;
+    // 第一章正在逃往神明桌，洗澡排程不能改掉主人的目的地，否則救援會一直等。
+    if (!owner.run && state.story.scene !== 'ch5' && state.isNight && state.owner.home && owner.bathT > 0 && (owner.bathT -= dt) <= 0 && !ownerBath()) owner.bathT = 5;
     if (owner.wanderT <= 0) { owner.wanderT = rand(35, 60); owner.awakeSpot = pick(['sofa', 'dining', 'shrine', 'sofa', 'desk']); }
   } else {
     owner.awakeSpot = null;
@@ -356,6 +358,7 @@ interactables.push({ kind: 'cat', obj: cat.group, name: '橘子', r: 2.2 });
 const run = catRunner(cat), claw = clawMarks();
 scene.add(claw);
 let paw = null;   // 正在進行的攻擊
+export const canPet = () => !paw && !catPrey() && state.catLeft > 0;
 export const catPrey = () => (paw ? null : state.visitors.find(v => v.type === 'drunk' && v.asleep && !v.gone) || null);
 // sent＝是你派牠去的（功德比較多）
 export function catAttack(v, sent) {
@@ -931,9 +934,10 @@ const SCRIPTS = {
       q(x, leave({ bark: x.caught ? b.caught : b.leave }));
     }));
   },
-  kid(v) {
+  kid(v, opts) {
+    v.firstChild = !!opts.firstChild;
     const b = v.def.barks;
-    q(v, go(POI.entryIn), wait(1.5, { bark: b.enter }), follow(() => player, { dur: 18, dist: 1.8, barks: b.chat }),
+    q(v, go(POI.entryIn), wait(1.5, { bark: b.enter }), follow(() => player, { dur: v.firstChild ? 44 : 18, dist: 1.8, barks: b.chat }),
       act(peacefulDone), leave({ bark: b.leave }));
   },
   ancestor(v) {
@@ -1003,7 +1007,7 @@ const SCRIPTS = {
       act(x => { if (!x.revealed) toast('🍃 剛才那位老人家…好像是土地公？'); }), leave());
   },
   wander(v, opts) {
-    v.wish = pick(Object.keys(WISHES));
+    v.wish = opts.study ? 'pc' : pick(Object.keys(WISHES));
     v.idleBarks = WISHES[v.wish].hints;
     if (opts.target) {   // 跟著人進來，或一直跟著主人
       v.target = opts.target;
@@ -1012,6 +1016,10 @@ const SCRIPTS = {
       v.mesh.position.z -= 1.5;
       // 你一跟他說話，他就留下來把心願講完；沒人理他，就跟著那個人回去
       q(v, follow(tailed(v), { dist: 1.7, tick: tailTick, until: x => !!x.lineQ }), act(x => { if (x.lineQ) wanderLoop(x); else q(x, leave()); }));
+      return;
+    }
+    if (opts.study) {
+      q(v, go(POI.entryIn), wait(16, {bark:'我想再看他一眼。'}), act(wanderLoop));
       return;
     }
     spiritEnter(v);
@@ -1193,6 +1201,13 @@ function witness(pos, cry, ownerHaunt) {
     toast(T`😨 主人看到了（鬧鬼+${addHaunt(ownerHaunt)}）`);
   }
 }
+// 只在翻櫃子或正帶著贓物離開時，暗號才有用。沿用活人被嚇跑時放下贓物的流程。
+export function rummaging() {
+  return state.visitors.find(v => v.type === 'thief' && stillHere(v) && !v.fleeing && (v.pose === 'rummage' || v.loot));
+}
+export function warnThief(v) {
+  if (v && v === rummaging()) flee(v, {cry:'有人回來了！快跑！'});
+}
 // 結伴來的人：一個嚇跑，整夥一起跑，功過只算一次。同一件事接連嚇到好幾組人，第二組開始扣得比較少
 let fledAt = -99;
 function flee(v, o = {}) {
@@ -1290,6 +1305,8 @@ export function onClean(pos) {
     witness(pos, '吸塵器怎麼自己在動！', 3);
     for (const v of happy) completeWish(v);
   });
+  // 最後一單完成就收好，不影響自由打掃和其他未完成的清潔委託。
+  return happy.length > 0 && !state.visitors.some(v => v.wish === 'clean' && v.questOn && !v.gone && v.cleanLeft > 0);
 }
 // 馬桶自己沖水、鋼琴自己響、搖椅自己搖：嚇得到人，聲音也會把巡視的道士引過來
 export function onFlush(pos) {
@@ -1455,6 +1472,7 @@ export function smack(v) { if (v.side !== 'reaper') v.hitT = 1; SFX.hit(); }
 // 第一下先轉過去看他，停半秒他才有反應；連著打的時候不停，不然會一頓一頓的
 export function damageSpirit(v, dmg, src = null) {
   if (v.cls !== 'spirit' || !stillHere(v)) return;
+  if (src !== 'blast') window.track?.visit?.(v);
   if (src !== null) smack(v);
   if (clock() - (v.hurtAt ?? -99) < 2.5) hurt(v, dmg, src);
   else gaze([v], () => hurt(v, dmg, src), src === null ? FIST : {});
@@ -1610,6 +1628,7 @@ const sensesYou = v => !v.numb && v.aggro <= 0 && (v.cls === 'spirit' || v.def.s
 export function talkTo(v) {
   if (!stillHere(v)) return;
   if (v.lineQ) return;   // 等他把話說完，不然說到一半的結果會不見
+  window.track?.visit?.(v);
   if (sensesYou(v)) gaze([v], () => answerTalk(v)); else answerTalk(v);
 }
 function answerTalk(v) {
@@ -1664,7 +1683,8 @@ function answerTalk(v) {
   if (v.side === 'wander') {
     const W = WISHES[v.wish];
     if (v.questOn) { speak(v, W.remind); return; }
-    speak(v, v.target === 'owner' ? ['我沒有要害他，只是想靠近一點。', ...W.ask] : v.target ? ['我是跟著他進來的。', ...W.ask] : W.ask, () => {
+    speak(v, v.study ? ['能幫我開電腦，看一眼孫子嗎？'] :
+      v.target === 'owner' ? ['我沒有要害他，只是想靠近一點。', ...W.ask] : v.target ? ['我是跟著他進來的。', ...W.ask] : W.ask, () => {
       reveal(v, '原來是孤魂野鬼', 'neutral', '幫他完成心願，他才會離開');
       startWish(v);
     });
@@ -1680,11 +1700,12 @@ function answerTalk(v) {
   // 只說來討債，令旗不會亮出來
   speak(v, ['……', '我奉令而來，討一筆債。', who], () => {
     v.talked = true;
-    if (toOwner) addQuest(v, '🌙 等主人睡著，到床邊托夢化解');
+    if (toOwner) addQuest(v, '🌙 討債支線・等主人睡著，去床邊替他說情');
   });
 }
 
 export function bowTo(v) {
+  if (stillHere(v)) window.track?.visit?.(v);
   if (!stillHere(v)) return;
   state.bowAnimT = 1;
   if (sensesYou(v)) gaze([v], () => answerBow(v)); else answerBow(v);
@@ -1697,6 +1718,7 @@ function answerBow(v) {
       if (v.pal || v.extra) { reveal(v, '是親戚的小孩', 'good', '小孩子看得見你　香火 +1'); addIncense(1); }
       else { reveal(v, '是親戚的小孩', 'good', '小孩子看得見你　香火 +3　功德 +1'); addIncense(3); addMerit(1); judged(v, true); }
       say(v, '嘻嘻，地基主好！');
+      if (v.firstChild) hooks.kidBowed(v);
       return;
     }
     if (v.def.seesYou) { say(v, '不用多禮啦'); return; }
@@ -1804,11 +1826,55 @@ function finishQuest(v) {
   renderQuests();
   setTimeout(() => { state.quests = state.quests.filter(x => x !== done); renderQuests(); }, DONE_MS);
 }
-function startWish(v) {
+// 新手白飯另有教學存檔。一般心願只存任務資料，不存模型、同伴或含函式的行動佇列。
+const pendingWish = v => v.type === 'wander' && !v.firstGuest && !v.gone && !v.expelled &&
+  ((v.questOn && stillHere(v)) || (v.saved && !v.judged && v.ascend <= 0));
+export function saveWishes() {
+  return state.visitors.filter(pendingWish).map(v => {
+    const { x, z } = v.mesh.position;
+    const w = { id: v.id, wish: v.wish, x, z };
+    if (v.saved) w.thanks = true;   // 正在道謝，說完才會給功德
+    else if (v.wish === 'lost') w.spot = POI.lostSpots.findIndex(p => p.x === v.lostProp?.homePos.x && p.z === v.lostProp?.homePos.z);
+    else if (v.wish === 'clean') w.left = v.cleanLeft;
+    else if (v.wish === 'tv') w.seconds = v.watchT || 0;
+    else if (v.wish === 'pc') {
+      w.on = state.pcOn || !!v.going;
+      if (v.study) { w.study = true; w.photoSeen = !!v.photoSeen; }
+    }
+    return w;
+  });
+}
+export function restoreWishes(rows) {
+  if (!Array.isArray(rows) || state.visitors.some(pendingWish)) return;
+  const seen = new Set();
+  for (const w of rows.slice(0, MAIN_MAX)) {
+    if (!Number.isSafeInteger(w?.id) || w.id < 1 || seen.has(w.id) ||
+        typeof w.wish !== 'string' || !Object.prototype.hasOwnProperty.call(WISHES, w.wish) ||
+        !Number.isFinite(w.x) || w.x < -43 || w.x > 22 || !Number.isFinite(w.z) || w.z < -22 || w.z > 25) continue;
+    seen.add(w.id);
+    const v = spawnVisitor('wander');
+    v.mesh.position.set(w.x, 0, w.z);
+    v.entered = v.touched = true;
+    v.wish = w.wish; v.idleBarks = WISHES[v.wish].hints;
+    if (w.wish === 'pc' && w.study === true) { v.study = true; v.photoSeen = w.photoSeen === true; }
+    reveal(v);
+    if (w.thanks === true) { v.questOn = true; completeWish(v); continue; }
+    startWish(v, w);
+    if (v.wish === 'pc' && w.on === true && !state.blackout && !state.pcOn) setPC(true);
+  }
+}
+function startWish(v, resume = {}) {
   const W = WISHES[v.wish], pos = v.mesh.position;
   v.questOn = true;
   if (v.wish === 'lost') {
     const lost = spawnLostItem(pos.x, pos.z);
+    // 手上物品重讀後會回原處，懷錶仍要放回原本提示的房間。
+    const spot = Number.isInteger(resume.spot) && POI.lostSpots[resume.spot];
+    if (spot) {
+      lost.prop.homePos.set(spot.x, lost.prop.groundY, spot.z);
+      lost.prop.mesh.position.copy(lost.prop.homePos);
+      lost.roomName = roomName(spot.x, spot.z);
+    }
     v.lostProp = lost.prop; v.needTag = 'watch';
     addQuest(v, W.task(lost.roomName));
     resetTasks(v, wait(FOREVER));
@@ -1823,13 +1889,21 @@ function startWish(v) {
     addQuest(v, W.task());
     resetTasks(v, go(POI.mahjongSeat), wait(FOREVER, { face: POI.mahjong }));
   } else if (v.wish === 'tv') {
+    v.watchT = Number.isFinite(resume.seconds) && resume.seconds >= 0 && resume.seconds < 12 ? resume.seconds : 0;
     addQuest(v, W.task());
     resetTasks(v, go(POI.sofaSide), wait(FOREVER, { face: POI.tv }));
+  } else if (v.wish === 'pc' && v.study) {
+    // 這位孤魂知道書房在哪。一起出發，等玩家開機、自己走到桌邊才看照片。
+    addQuest(v, W.task());
+    resetTasks(v, go(POI.deskSide, {speed:3.45}),
+      wait(FOREVER, {face:POI.desk, until:() => state.pcOn}),
+      act(x => { x.going = true; say(x, '原來你已經長這麼高了。'); }),
+      wait(3, {face:POI.desk}), act(completeWish));
   } else if (v.wish === 'read') {
     addQuest(v, W.task());
     resetTasks(v, go(POI.deskSide), wait(FOREVER, { face: POI.desk }));
   } else if (v.wish === 'clean') {
-    v.cleanLeft = 3;
+    v.cleanLeft = [1, 2, 3].includes(resume.left) ? resume.left : 3;
     if (dirts.length < 3) spawnDirt(3 - dirts.length);
     addQuest(v, W.task(v.cleanLeft));
     resetTasks(v, wait(FOREVER));
@@ -1844,13 +1918,19 @@ function completeWish(v) {
   finishQuest(v);
   gaze([v], () => {
     resetTasks(v, wait(FOREVER, { pose: 'bow' }));
-    speak(v, WISHES[v.wish].done, () => {
+    const photos = v.wish === 'pc' && state.book.wishes < 2;
+    const reply = v.firstGuest ? ['有人肯開門，真好。', '小心，有東西想偷你家的香。'] :
+      photos ? [...(v.study ? [] : ['長這麼大了啊。']), '鞋子還是亂踢。咦，你怎麼也盯著他的鞋？'] : WISHES[v.wish].done;
+    speak(v, reply, () => {
       addMerit(11); addIncense(3);
+      window.track?.wish?.();
       state.daily.wishes++; v.judged = true;   // 灶神記成一件心願，不再另外算「看對了」
+      state.book.wishes = Math.min(2, state.book.wishes + 1);
       toast('🙏 心願已了，他安心離開了（功德+11　香火+3）', DONE_MS);
       SFX.ascend(); flash('rgba(253,224,71,0.3)');
       dropQuest(v);
       v.ascend = 1.6;
+      if (v.firstGuest) hooks.firstDone();
     });
   });
 }
@@ -1858,6 +1938,8 @@ function completeWish(v) {
 export function wantsItem(v, prop) { return !!(v.questOn && v.needTag && prop && prop.tag === v.needTag); }
 export function giveItem(v, prop) {
   if (!wantsItem(v, prop)) return false;
+  window.track?.visit?.(v);
+  if (v.firstGuest) hooks.firstThanks();
   if (prop === v.lostProp) v.lostProp = null;
   completeWish(v);
   return true;
@@ -1895,7 +1977,13 @@ export function petCat() {
   state.catLeft--;
   gainMana(4);
   SFX.good();
-  gaze([cat], () => say(cat, '呼嚕…'));
+  const pawPrint = homeDay() === 1 && state.book.lanterns === 3 && state.book.askedStove && !state.book.paw;
+  if (pawPrint) {
+    state.book.paw = true;
+    hooks.saveBook();
+  }
+  gaze([cat], () => say(cat, pawPrint ? '喵！' : '呼嚕…'));
+  if (pawPrint) toast('🐾 橘子在守家簿上踩了一個腳印！');
   toast(T`🐈 摸摸橘子（神力+4，今天還能摸 ${state.catLeft} 次）`);
   hooks.hud();
 }
@@ -1941,7 +2029,7 @@ function passive(v, dt, dP) {
     if (v.catchCd > 0) v.catchCd -= dt;
     // 顯靈：看得到你、看滿 1 秒才會嚇到
     // 看到地基主手上的東西浮在空中
-    if (state.heldName && !v.fleeing && !v.def.seesYou && (v.seeCd || 0) <= 0 && canSee(pos, player, 6)) {
+    if (!state.intro && state.heldName && !v.fleeing && !v.def.seesYou && (v.seeCd || 0) <= 0 && canSee(pos, player, 6)) {
       v.heldT = (v.heldT || 0) + dt;
       if (v.heldT >= 0.7) {   // 旁邊也看到了的人一起嚇到，鏡頭不用一個一個輪流轉
         const all = state.visitors.filter(x => jumpy(x) && (x === v || x.heldT > 0.2)), cry = state.heldCry || T`怎麼會有${state.heldName}在天上飛！`;
@@ -1963,19 +2051,56 @@ function passive(v, dt, dP) {
   const deity = state.visitors.find(x => x.side === 'deity' && !x.gone && x !== v);
   const dDeity = deity ? dist2(pos.x, pos.z, deity.mesh.position.x, deity.mesh.position.z) : 99;
   if (v.side === 'evil') {
+    if (!stillHere(v)) return;  // 已被送走的惡靈在離場路上不能繼續偷香。
+    // 玩家主動躲好、道士也在場時，普通惡靈先停手。這段停手不算鎮煞成功。
+    if (state.hiding && state.tao.active && !v.stranger && !v.story) return;
+    if (v.firstWatch && !v.atAltar) return;
     // 作祟：所在房間的燈會閃；靠近主人時侵蝕香火
     v.hauntT -= dt;
     if (v.hauntT <= 0 && v.aggro <= 0) {
-      v.hauntT = rand(4.5, 6);
+      // 第三天恢復偷香速度，玩家仍可主動鎮煞。
+      const learning = secondDay();
+      if (v.firstWatch) {
+        const guarded = state.wardSeconds > 0;
+        v.hauntT = guarded ? 2.6 : 1;
+        if (!triesToSteal(state.firstWatch, guarded, state.incense)) return;
+      } else v.hauntT = rand(4.5, 6) * (learning ? 2 : 1);
       const room = roomAt(pos.x, pos.z);
-      if (room) flickerRoom(room.id, 0.32);
+      if (room && !(v.firstWatch && state.wardSeconds)) flickerRoom(room.id, 0.32);
       const op = ownerPos();
-      if (op && state.owner.home && dist2(pos.x, pos.z, op.x, op.z) < 6) {
-        addIncense(-1);
-        if (ownerSees()) { addHaunt(2); say(owner, ['怎麼突然好冷…', '頭好痛…']); }
-      } else if (room && Math.random() < 0.5) {
-        addIncense(-1);
+      const nearOwner = op && state.owner.home && dist2(pos.x, pos.z, op.x, op.z) < 6;
+      if (v.firstWatch || nearOwner || (room && Math.random() < 0.5)) {
+        // 同一次偷香只算一次。鎮煞期間真的遇到扣點才算守住，持續時間本身不發獎。
+        if (state.wardSeconds > 0) {
+          state.wardBlocks++;
+          state.book.blocks++;
+          if (homeDay() >= 2) window.track?.milestone?.('block');
+          // 一次鎮煞最多送走一隻普通惡靈，保留主線、風災訪客與戰鬥的原有處理。
+          const regular = v.type === 'evil' && !v.stranger && !v.story && !v.extra && !v.pal;
+          if (regular && state.wardHits < 3 && ++state.wardHits === 3) {
+            state.book.sent++;
+            banish(v, '哼，這家偷不到了。');
+            SFX.holy();
+            if (v.firstWatch) hooks.firstBlock(v, true);
+            else toast('🛡️ 連擋三次！惡靈溜走了。');
+            hooks.hud();
+            return;
+          }
+          if (v.firstWatch) hooks.firstBlock(v, false);
+          else if (state.wardBlocks === 1) {
+            SFX.ward();
+            toast('🛡️ 擋住了！剛才那一點香火還在。');
+          }
+          hooks.hud();
+        } else {
+          if (state.wardLeft > 0) {
+            state.stolenSmoke = Math.min(WARD_RECOVERY, state.stolenSmoke + 1);
+            if (state.stolenSmoke === (learning ? 1 : 2) && homeDay() >= 2) state.wardPrompt = 22;
+          }
+          addIncense(-1);
+        }
       }
+      if (!v.firstWatch && nearOwner && ownerSees()) { addHaunt(2); say(owner, ['怎麼突然好冷…', '頭好痛…']); }
     }
     // 見到神明會閃避
     if (dDeity < 4.5 && v.aggro <= 0) {
@@ -2004,7 +2129,11 @@ function passive(v, dt, dP) {
     state.tvWatch = { left: Math.max(1, Math.ceil(12 - v.watchT)), t: 0.3 };
     if (v.watchT >= 12) completeWish(v);
   }
-  if (v.questOn && v.wish === 'pc' && state.pcOn && !v.going) {
+  if (v.questOn && v.study && state.pcOn && !v.photoSeen) {
+    v.photoSeen = true;
+    window.track?.milestone?.('photo');
+  }
+  if (v.questOn && v.wish === 'pc' && state.pcOn && !v.going && !v.study) {
     v.going = true;
     resetTasks(v, go(POI.deskSide), wait(5, { face: POI.desk }), act(completeWish));
   }
@@ -2254,6 +2383,7 @@ export function roomFor(k = 1, max = 3) { const c = census(); return c.slots < m
 // 第一天的開場：一個接一個來，玩家一開始就有事做。[誰, 選項, 幾秒後換下一個]；extra＝作客的，不佔名額
 const OPENING = [['delivery', {}, 7], ['wander', {}, 8], ['neighbor', { extra: true }, 9], ['friend', { extra: true }, 10], ['kid', { extra: true }, 14]];
 export function directorTick() {
+  if (hooks.nightVisit?.()) return;
   nextPal();
   guestTick();
   state.spawnT -= 1;
@@ -2270,7 +2400,10 @@ export function directorTick() {
   const mode = !state.owner.home ? 'away' : state.owner.status === 'asleep' ? 'asleep' : 'awake';
   const hasFlag = state.visitors.some(v => v.side === 'flag');
   const prey = state.visitors.find(v => (v.side === 'wander' || v.side === 'evil') && stillHere(v) && v.aggro <= 0 && !v.pal && !v.extra);
+  // 前四章香火告急時，讓下一批新客留點喘息空間。屋裡原來的危險照常處理。
+  const fragile = state.story.ch >= 1 && state.story.ch <= 4 && state.incense <= 25;
   const pool = Object.entries(WEIGHTS[mode]).filter(([type]) => {
+    if (fragile && !['friend', 'deity', 'wander', 'delivery', 'kid', 'neighbor', 'ancestor'].includes(type)) return false;
     if (packed && (type === 'flagOwner' || LINGER.has(type))) return false;
     if (type === 'flagOwner') return !hasFlag && state.story.ch > 1;
     if (IDENT[type]?.side === 'foe') return hooks.foeOk(type);
@@ -2290,7 +2423,8 @@ export function directorTick() {
   for (const [ty, w] of wt) { r -= w; if (r <= 0) { type = ty; break; } }
   if (type === 'flagOwner') { spawnVisitor('flag', { target: 'owner' }); return; }
   if (type === 'reaper') { spawnReapers(prey); return; }
-  const v = spawnVisitor(type, type === 'wander' && state.owner.home && Math.random() < 0.35 ? { target: 'owner' } : {});
+  const v = spawnVisitor(type, !fragile && type === 'wander' && state.owner.home && Math.random() < 0.35 ? { target: 'owner' } : {});
+  if (fragile) return;
   bringPals(v);
   // 客人身後，有時跟著東西。討債的只找壞人，惡靈和孤魂誰都跟
   if (v.cls !== 'human' || v.def.seesYou || v.type === 'kid' || v.side === 'foe' || packed || n > 1 || all >= MAIN_MAX - 1) return;
@@ -2351,7 +2485,7 @@ function spawnReapers(prey) {
 
 // 其他檔案（強敵、主線、颱風、隨機故事）用同一套走路、說話、任務的功能
 export {
-  go, wait, act, follow, leave, q, resetTasks, FOREVER, reveal, judged, speak, removeVisitor, SCRIPTS, WEIGHTS, addQuest, finishQuest, dropQuest,
+  go, wait, act, follow, leave, q, resetTasks, FOREVER, reveal, judged, speak, removeVisitor, startWish, dropParcel, SCRIPTS, WEIGHTS, addQuest, finishQuest, dropQuest,
   ownerPos, spiritEnter, wetPrint, spookOwner, calm, sendOff,
 };
 

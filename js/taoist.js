@@ -4,7 +4,8 @@
 //   第三級：大師兄帶一個道士來，大師兄會從遠處放閃電
 import { inviteSOS } from './share.js';
 import { gaze, settled } from './gaze.js';
-import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks } from './core.js';
+import { THREE, state, player, SFX, rand, pick, dist2, lerpAngle, blobShadow, disposeTree, addHaunt, addIncense, addMerit, ownerSees, hooks, homeDay } from './core.js';
+import { guiding } from './guide.js';
 import { scene, POI, STREET, doorWalkers, roomAt, insideHouse, losClear, lightOn, setSeal, setPapers, hideSpots, flickerRoom } from './world.js';
 import { IDENT, buildFigure, randomLook, animateFigure, makeLabel, setLabel } from './people.js';
 import { toast, banner, flash, Bubble, setStatusBar } from './ui.js';
@@ -18,6 +19,13 @@ const TH = { 1: 30, 2: 50, 3: 80 }, REST = 60;   // REST：道士走後至少隔
 let restT = 0;
 const TIER_NAME = { 1: '一人巡視', 2: '三人搜屋', 3: '大師兄出馬' };
 const CALL_DELAY = 30, SEARCH_TIME = { 2: 180, 3: 150 };   // 搜屋的秒數從進門開始算；第一級走完一圈大約 2 分鐘
+// 進門這一趟按同一個上限搜查，跨清晨或劇情進度改變時不會突然延長。
+function trainingLimit() {
+  const {ch, hold} = state.story;
+  if (hold) return 0;
+  if (homeDay() === 2 && ch === 1) return 50;
+  return homeDay() === 3 && ch >= 1 && ch <= 3 ? 90 : 0;
+}
 const TEAM = { 1: ['master'], 2: ['master', 'bell', 'mirror'], 3: ['senior', 'master'] };
 const RANGE = { mirror: [10, 25], senior: [12, 38] };   // 看多遠、視野一半的角度；其他人是 7 公尺、55 度
 const ZONES = [['entry', 'bath', 'balcony', 'kitchen'], ['living', 'study', 'bedroom'], ['guest', 'storage', 'tea']];
@@ -93,7 +101,7 @@ function patrolPoints(rooms) { return POI.patrol.filter(p => rooms.includes(p.ro
 function startEvent(tier) {
   tao.pending = null;
   tao.active = tier;
-  ev = { tier, met: new Set(), t: 0, spotted: false, ended: false, entered: false };
+  ev = { tier, met: new Set(), t: 0, spotted: false, ended: false, entered: false, training: trainingLimit() };
   SFX.taobell();
   TEAM[tier].forEach((role, i) => {
     const t = makeTaoist(role, tier === 1 ? 1 : i);
@@ -107,7 +115,8 @@ function startEvent(tier) {
     goNext(t);
   });
   if (tier === 1) banner('道士上門巡視', 'bad', '他看得見你，會把你當成鬼　快躲起來');
-  else if (tier === 2) banner('三個道士來搜屋', 'bad', '藏身處也會被打開檢查　要撐 3 分鐘');
+  else if (tier === 2) banner('三個道士來搜屋', 'bad', ev.training
+    ? T`藏身處也會被打開檢查　撐過 ${ev.training} 秒` : '藏身處也會被打開檢查　要撐 3 分鐘');
   else banner('天色突然暗了下來', 'bad', '道士把大師兄請來了');
 }
 function endEvent(kind) {
@@ -165,6 +174,12 @@ function strike(t, dmg, lines = HIT_LINES) {
   hitPlayer(dmg, true);
   if (state.downT <= 0) return false;
   if (ev.tier >= 2 && !crawling) { addIncense(-10); toast('💫 被道士打散了（香火-10）'); }   // 爬行中再被打，香火不重複扣
+  if (ev.training) {
+    // 道士以為收掉了，按被發現結算，解除封門和施法，讓玩家爬回矮桌。
+    ev.spotted = true;
+    endEvent('done');
+    return true;
+  }
   for (const o of taoists) if (o.mode === 'chase') backToPatrol(o);   // 道士以為收掉了
   return true;
 }
@@ -533,27 +548,30 @@ export function updateTaoists(dt, time) {
   if (tao.pending) {
     tao.pending.t -= dt;
     if (tao.pending.t <= 0) startEvent(tao.pending.tier);
-    else if (tao.pending.t < 12) setStatusBar(T`☎️ 道士 ${Math.ceil(tao.pending.t)} 秒後到（${TIER_NAME[tao.pending.tier]}）`);
+    else if (tao.pending.t < 12 && !guiding()?.shelter) setStatusBar(T`☎️ 道士 ${Math.ceil(tao.pending.t)} 秒後到（${TIER_NAME[tao.pending.tier]}）`);
   }
   safeT = state.downT > 0 ? 3 : Math.max(0, safeT - dt);
-  if (!tao.active) return;
+  if (!tao.active || !ev) return;
   tao.watched = false;
+  const limit = ev.training || SEARCH_TIME[ev.tier];
   if (!ev.ended && ev.entered) {
     ev.t += dt;
-    if (ev.t >= SEARCH_TIME[ev.tier]) endEvent('done');
+    if (limit != null && ev.t >= limit) endEvent('done');
   }
   for (const t of [...taoists]) if (!t.gone && ev) updateOne(t, dt, time);
   if (!ev.ended) {
-    const left = Math.max(0, Math.ceil((SEARCH_TIME[ev.tier] || 0) - ev.t));
+    const left = Math.max(0, Math.ceil((limit || 0) - ev.t));
     if (taoists.some(t => t.cast)) setStatusBar('⚡ 閃電要打下來了！離開地上的紫圈', 'danger');
     else if (taoists.some(t => t.mode === 'chase')) setStatusBar(ev.tier === 3 ? '❗ 被追了！躲到牆後面，閃電打不到' : '❗ 道士在追你！離開他的視線', 'danger');
     else if (owner.poss) setStatusBar(...hooks.bar());
     else if (state.hiding) {
       const near = taoists.some(t => { const r = t.route[t.ri]; return t.mode === 'patrol' && r && r.spot && r.spot.entry === state.hiding && dist2(t.mesh.position.x, t.mesh.position.z, r.x, r.z) < 5; });
-      setStatusBar(near ? '👣 腳步聲朝你的藏身處來了！' : '🫥 躲藏中', near ? 'danger' : '');
+      if (near) setStatusBar('👣 腳步聲朝你的藏身處來了！', 'danger');
+      else if (!ev.entered) setStatusBar('🫥 躲好了，等道士進門');
+      else setStatusBar(limit ? T`🫥 躲好了，再撐 ${left} 秒` : '🫥 道士巡視中，先別出來');
     } else if (ev.tier === 3) setStatusBar(T`⚡ 大師兄搜屋中，還要 ${left} 秒`);
     else if (ev.tier === 2) setStatusBar(T`🔦 三個道士搜屋中，還要 ${left} 秒`);
-    else if (ev.tier === 1) setStatusBar('🔦 道士巡視中，別被他看到');
+    else if (ev.tier === 1) setStatusBar(limit && ev.entered ? T`🔦 避開道士的視線，再撐 ${left} 秒` : '🔦 道士巡視中，別被他看到');
   }
   if (!taoists.length) { tao.active = 0; ev = null; }
 }

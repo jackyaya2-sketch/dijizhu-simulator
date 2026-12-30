@@ -1,6 +1,6 @@
 // 玩家（地基主）：操作、鏡頭、拿取與丟擲、互動按鈕。
 import { askShare, sharePC } from './share.js';
-import { THREE, state, player, SFX, clamp, dist2, blobShadow, gainMana, spendMana, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power, guardMax, punchesFor, EVIL_HIT } from './core.js';
+import { THREE, state, player, SFX, clamp, dist2, blobShadow, gainMana, spendMana, canRelight, homeDay, WARD_TIME, addIncense, PUNCH_MANA, addHaunt, addMerit, ownerSees, hooks, power, guardMax, punchesFor, EVIL_HIT } from './core.js';
 import { takeUp, putHome, pieceReach, pieceHits, nearPiece } from './lift.js';
 import {
   scene, camera, view, canStand, wallBoxes, standSpot, wallAt, losClear, interactables, roomName, toggleLight, lightOn, setTV, absorbBurst,
@@ -8,7 +8,7 @@ import {
 } from './world.js';
 import { buildGuardian } from './guardian.js';
 import { buildFist } from './acts.js';
-import { guideTick, guideBar, guiding } from './guide.js';
+import { firstWaypoint, guideNear, guideTick, guideBar, guiding, currentGoal, altarDistance } from './guide.js';
 import { toast, flash, dialog, setRoom, setStatusBar, updateHUD } from './ui.js';
 import {
   talkTo, bowTo, punchTarget, propLanded, onLight, dreamTarget, doDream, giveItem, wantsItem, petCat, catPrey, owner, ownerAt,
@@ -93,7 +93,9 @@ wrapEl.addEventListener('pointerdown', e => {
 });
 wrapEl.addEventListener('pointermove', e => {
   if (e.pointerId !== lookId) return;
-  nudge(Math.hypot(e.clientX - lastX, e.clientY - lastY)); hooks.did('look', Math.abs(e.clientX - lastX));
+  if (state.intro === 'look') return;
+  state.walkTo = false;
+  nudge(Math.hypot(e.clientX - lastX, e.clientY - lastY));
   player.yaw -= (e.clientX - lastX) * 0.0055;
   player.pitch = clamp(player.pitch - (e.clientY - lastY) * 0.0045, -0.85, 0.75);
   lastX = e.clientX; lastY = e.clientY;
@@ -116,6 +118,12 @@ window.addEventListener('keydown', e => {
     return;
   }
   if (state.paused || state.gameOver) return;
+  if (state.intro) {
+    if (state.intro === 'look') {
+      if (e.code === 'Digit1' || e.code === 'Digit2') $('first-pair').children[e.code === 'Digit1' ? 0 : 1].click();
+    } else if (e.code === 'KeyE' || e.code === 'Space') primary();
+    return;
+  }
   if (e.code === 'KeyE' || e.code === 'Space') primary();
   else if (e.code === 'KeyF') punch();
   else if (e.code === 'KeyR') second();
@@ -143,6 +151,7 @@ function setHeld(p) {
   btnInfuse.classList.remove('on');
   show($('i-tx'), '灌注 20');
 }
+export function resumeBowl(bowl) { setHeld(bowl); }
 const sendHome = putHome;
 function dropHeld(silent) {
   if (!held) return;
@@ -285,10 +294,31 @@ function reach(e, extra = 0) {
 const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
 function tapPick(cx, cy) {
   if (dialog.active || state.paused || state.gameOver || gazing()) return;
+  if (state.intro && state.intro !== 'look') {
+    // 點中途的擺設不會拿錯東西，拿著任務飯也不能誤丟。
+    const e = hooks.firstTarget();
+    if (!e || reach(e, 1) < 0) return;
+    const r = wrapEl.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const mark = goalEl.getBoundingClientRect();
+    const onIcon = cx >= mark.left && cx <= mark.right && cy >= mark.top && cy <= mark.bottom;
+    if (onIcon || ray.intersectObject(e.obj, true).length) primary(e);
+    return;
+  }
   const objs = interactables.map(e => e.obj).filter(o => o.visible !== false);
   const r = wrapEl.getBoundingClientRect();   // 頁面被放大時整個遊戲會反向縮小，所以用實際位置換算
   ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(ndc, camera);
+  if (state.intro === 'look') {
+    const visitors = state.visitors.filter(v => !v.gone);
+    const hit = ray.intersectObjects(visitors.map(v => v.mesh), true)[0];
+    for (let o = hit?.object; o; o = o.parent) {
+      const who = visitors.find(v => v.mesh === o);
+      if (who) { hooks.firstPick(who); break; }
+    }
+    return;
+  }
   const hits = ray.intersectObjects(objs, true), isWho = h => { for (let o = h.object; o; o = o.parent) if (interactables.some(e => e.obj === o && ['visitor', 'owner', 'cat'].includes(e.kind) && reach(e, 1) >= 0)) return true; return false; };
   // 沒用途的擺設：擋在人前面也不搶，其他就看誰比較前面
   let soft = null;
@@ -306,6 +336,7 @@ function tapPick(cx, cy) {
     if (toss && !losClear(player.x, player.z, tmp.x, tmp.z)) continue;   // 隔著牆丟不到
     if (toss ? dist2(tmp.x, tmp.z, player.x, player.z) > THROW_FAR : d === -2) { if (!grab()) toast('太遠了，走近一點'); return; }
     if (sprintBlock()) return;
+    if (toss && e.visitor?.firstChild && !e.visitor.revealed) { toast('✋ 先按「放下」，把手上的東西放下來'); return; }
     if (toss) { throwHeld(e.visitor || owner.poss); return; }
     if (held && e.kind === 'hide') { toggleHide(e); return; }
     target = e;
@@ -338,20 +369,36 @@ function sprintBlock() {
 
 const MUST = new Set(['visitor', 'owner', 'cat', 'dirt', 'altar', 'stove', 'memento', 'spot']);
 const urgent = e => MUST.has(e.kind) || (e.kind === 'hide' && (state.tao.active || state.tao.pending)) || (e.kind === 'shrine' && state.shrineLeft > 0);
+function firstTarget() {
+  const e = hooks.firstTarget();
+  return e && reach(e) >= 0 ? e : null;
+}
+hooks.firstNear = () => !!firstTarget();
 function findTarget() {
+  if (state.intro) return firstTarget();
   if (state.downT > 0) return null;
   if (state.hiding) return state.hiding;
   if (state.sitting) return state.sitting;
+  const requested = guiding()?.entry;
+  if (requested && !(held && requested.kind === 'hide') && guideNear() && reach(requested) >= 0) return requested;
   const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   let best = null, bestScore = 99;
-  const want = { 請教: 'stove', 托夢: 'owner' }[guiding()?.act];   // 主線正要找的人：旁邊站了別人也不會被搶走
+  const want = { 請教: 'stove', 摸貓: 'cat', 托夢: 'owner', 享用供品: 'altar' }[guiding()?.act];   // 主線正要找的人：旁邊站了別人也不會被搶走
   for (const e of interactables) {
     if (held && e.kind === 'hide') continue;   // 主按鈕留給丟東西
     const d = reach(e);
     if (d < 0) continue;
     const dx = tmp.x - player.x, dz = tmp.z - player.z;
     const dot = d > 0.01 ? (dx * fx + dz * fz) / d : 1;
-    const score = d - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0) + (e.kind === 'seat' ? 0.45 : 0)   // 椅子到處都是，別的東西稍微優先
+    // 任務中的電腦和書只差一公尺。先讓互動鍵選中此刻需要的那個。
+    const needed = e.kind === 'prop' ? state.visitors.some(v => wantsItem(v, e.prop)) :
+      !held && state.visitors.some(v => v.questOn && (
+        (v.wish === 'pc' && !v.going && !state.pcOn && e.kind === 'pc') ||
+        (v.wish === 'read' && e.kind === 'book') ||
+        (v.wish === 'mahjong' && e.kind === 'mahjong') ||
+        (v.wish === 'tv' && !state.tvOn && e.kind === 'tv')));
+    const owed = held && e.kind === 'visitor' && wantsItem(e.visitor, held);
+    const score = d - (needed || owed ? 4 : 0) - dot * 0.6 - (e.kind === 'visitor' ? 0.3 : 0) + (e.kind === 'seat' ? 0.45 : 0)   // 椅子到處都是，別的東西稍微優先
       - (e.kind === 'memento' || e.kind === 'spot' ? 1.2 : e.kind === want ? 2.4 : 0)   // 劇情的東西最優先，不會被旁邊的髒亂、椅子搶走
       - (e.kind === 'prop' && e.prop.holy && state.visitors.some(v => v.type === 'water' && v.turned) ? 3 : 0)   // 水鬼纏上來時，聖物比什麼都優先
       - (e.kind === 'shrine' && state.shrineLeft > 0 ? 0.6 : 0);   // 還沒請安時，神明桌比前面的蒲團優先
@@ -382,7 +429,7 @@ function renderButtons() {
     name = T`手持 ${held.label}`;
     if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) { ic = '🤲'; tx = '遞給他'; hint = '這是他要的東西'; }
     else if (isVac(held)) {
-      ic = '🌀'; tx = t ? '吸乾淨' : '找髒亂'; hint = t ? '香火 +2' : '靠近髒亂就能打掃，小心被活人看到';
+      ic = '🌀'; tx = t?.kind === 'dirt' ? '吸乾淨' : '找髒亂'; hint = t?.kind === 'dirt' ? '香火 +2' : '靠近髒亂就能打掃，小心被活人看到';
     }
     else if (owner.poss) { ic = '📤'; tx = power('throw') ? '丟出 5' : '丟出 10'; hint = held.holy ? (possAim() ? '是聖物！現在就丟過去' : '是聖物！走到主人附近，對著他丟') : '這不是聖物，丟了沒用'; }
     else { ic = '📤'; tx = power('throw') ? '丟出 5' : '丟出 10'; hint = held.infused ? '已灌注神力，直擊靈體傷害大增' : '點誰就丟向誰，按鈕丟向正前方'; }
@@ -402,6 +449,9 @@ function renderButtons() {
     else if (t.kind === 'toilet') { ic = '🚽'; tx = '沖水 5'; hint = '浴室裡的活人會嚇到，道士聽到聲音會過來看'; }
     else if (t.kind === 'piano') { ic = '🎹'; tx = '彈琴 5'; hint = '客廳裡的活人會嚇到，道士聽到聲音會過來看'; }
     else if (t.kind === 'mirror') { ic = '🪞'; tx = '照鏡子'; hint = '活人照得出人影，靈體照不出來'; }
+    else if (t.kind === 'shrine' && canRelight()) {
+      ic = '🕯️'; tx = '續香'; hint = '香火 +20，本章限一次。';
+    }
     else if (t.kind === 'shrine') {
       ic = '🙏'; tx = state.shrineLeft > 0 ? '請安' : '請過安了'; cls = state.shrineLeft > 0 ? 'ready' : '';
       hint = '向家裡供的神明請安，一天一次（神力 +10　功德 +1）';
@@ -422,7 +472,7 @@ function renderButtons() {
     else if (t.kind === 'altar') {
       if (state.worshipReady) { ic = '🍗'; tx = '享用供品'; }
       else { ic = '💨'; tx = '吸收中'; cls = ''; }
-      hint = T`${state.worshipReady ? T`今日供品：${state.lore.offering.name}　` : ''}站在旁邊每秒神力 +${1 + Math.floor(state.incense / 40)}`;
+      hint = state.wardSeconds > 0 ? T`🛡️ 防偷香還有 ${state.wardSeconds} 秒` : T`${state.worshipReady ? T`今日供品：${state.lore.offering.name}　` : ''}站在旁邊每秒神力 +${1 + Math.floor(state.incense / 40)}`;
       sIc = '🛡️'; sTx = '鎮煞 30';
     } else if (t.kind === 'owner') {
       const dv = dreamTarget();
@@ -438,13 +488,23 @@ function renderButtons() {
       hint = ['evil', 'flag', 'foe', 'sister'].includes(v.side) && v.revealed && v.hp < v.maxHp
         ? T`剩 ${Math.max(0, Math.round(v.hp / v.maxHp * 100))}%，大約還要 ${punchesFor(v.hp)} 拳` : '互動、行禮、揮拳都是試探';
       sIc = '🙏'; sTx = '行禮';
+      if (v.firstWatch && v.revealed) {
+        name = '偷香的貪吃鬼';
+        hint = state.wardSeconds ? '鎮煞生效了！看看上面的燈。' : '快去矮桌按「鎮煞」！';
+      }
+      if (v.firstChild && !v.revealed) {
+        ic = '🙏'; tx = '行禮'; sIc = null; hint = '他怎麼看得見我？';
+      }
     }
   }
   if (state.weakTimer > 0) {   // 爬行中：只剩矮桌、藏身處這些不費力的事能做
     if (!t || !CRAWL_OK.has(t.kind)) { ic = '🐌'; tx = state.downT > 0 ? '……' : '爬行中'; cls = ''; sIc = null; name = ''; hint = ''; }
     if (t?.kind === 'altar') sIc = null;
   }
-  if (state.sprinting && !sprintLock) { ic = '💨'; tx = '疾行中'; cls = ''; sIc = null; hint = '放開疾行才能互動，揮拳照樣可以'; }
+  if (!state.intro && state.sprinting && !sprintLock) { ic = '💨'; tx = '疾行中'; cls = ''; sIc = null; hint = '放開疾行才能互動，揮拳照樣可以'; }
+  if (state.intro && !t) {
+    ic = state.walkTo ? '✋' : '👣'; tx = state.walkTo ? '停下' : '帶路'; cls = 'ready';
+  }
   const key = `${ic}|${tx}|${cls}|${sIc}|${sTx}|${name}|${hint}`;
   if (key === lastKey) return;
   lastKey = key;
@@ -459,15 +519,26 @@ function renderButtons() {
 }
 
 // ---------- 行動 ----------
-function primary() {
+function primary(tapped = null) {
   if (dialog.active) { dialog.advance(); return; }
   if (gazing()) return;   // 鏡頭正轉過去看人，等他反應完再動手
   if (state.hiding) { toggleHide(); return; }
   if (state.sitting) { standUp(); return; }
+  if (!state.intro) state.walkTo = false;
   if (sprintBlock()) return;
   if (state.weakTimer > 0 && !(target && CRAWL_OK.has(target.kind)) && tooWeak()) return;
   const t = target;
-  if (t || held) hooks.did('act');
+  if (state.intro) {
+    const goal = hooks.firstTarget();
+    if (!goal) return;
+    if (tapped !== goal && !firstTarget()) { state.walkTo = !state.walkTo; return; }
+    state.walkTo = false; turnT = 0;
+    if (state.intro === 'rice') { setHeld(goal.prop); SFX.pickup(); hooks.firstCarry(); }
+    else if (wantsItem(goal.visitor, held)) {
+      const p = held; dropHeld(true); SFX.good(); giveItem(goal.visitor, p);
+    }
+    return;
+  }
   if (held) {
     if (t && t.kind === 'visitor' && wantsItem(t.visitor, held)) {
       const p = held;
@@ -478,12 +549,12 @@ function primary() {
       return;
     }
     if (isVac(held)) {
-      if (!t) { toast('靠近髒亂再吸'); return; }
+      if (t?.kind !== 'dirt') { toast('靠近髒亂再吸'); return; }
       const dp = t.dirt.spot;
       cleanDirt(t.dirt);
       target = null;
       SFX.vacuum();
-      onClean(dp);
+      if (onClean(dp)) dropHeld(true);
       return;
     }
     throwHeld(possAim());
@@ -524,6 +595,10 @@ function primary() {
   } else if (t.kind === 'mirror') {
     lookMirror(t.obj);
   } else if (t.kind === 'shrine') {
+    if (canRelight()) {
+      state.relitChapter = state.story.ch; state.bowAnimT = 1; addIncense(20); SFX.incense();
+      toast('🕯️ 香火續上了！香火 +20。'); return;
+    }
     if (state.shrineLeft <= 0) { toast('🙏 今天請過安了，明天再來'); return; }
     state.shrineLeft--;
     state.bowAnimT = 1;
@@ -540,7 +615,11 @@ function primary() {
   } else if (t.kind === 'pc') {
     if (!state.pcOn && !spendMana(5)) return;
     setPC(!state.pcOn);
-    if (state.pcOn) { onPC(); sharePC(); }
+    if (state.pcOn) {
+      const helping = state.visitors.some(v => v.questOn && v.wish === 'pc');
+      onPC();
+      if (!helping) sharePC();
+    }
   } else if (t.kind === 'mail' || t.kind === 'phone') {
     askShare(t.kind);
   } else if (t.kind === 'mahjong') {
@@ -578,7 +657,8 @@ function primary() {
     if (owner.poss) toast('💧 主人被水鬼附身了！跟著箭頭去拿聖物，回來丟他');
     else if (!hooks.dream() && !doDream() && !openDream()) toast('主人看不見你，也聽不見你');
   } else if (t.kind === 'visitor') {
-    talkTo(t.visitor);
+    if (t.visitor.firstChild && !t.visitor.revealed) bowTo(t.visitor);
+    else talkTo(t.visitor);
   }
   lastKey = '';
 }
@@ -591,12 +671,25 @@ function second() {
   if (!t) return;
   if (t.kind === 'visitor') bowTo(t.visitor);
   else if (t.kind === 'altar') {
-    if (state.wardLeft <= 0) { toast('🛡️ 今天鎮煞三次了，明天再來'); return; }
+    if (state.wardLeft <= 0) { toast('🛡️ 鎮煞次數用完了，清晨再來'); return; }
+    if (state.wardSeconds > WARD_TIME - 2 || (state.wardSeconds && state.firstWatch?.phase === 'table')) return;
     if (!spendMana(30)) return;
     state.wardLeft--;
+    const saved = Math.min(state.stolenSmoke, 100 - state.incense);
+    if (!state.wardSeconds) state.wardHits = 0;   // 還在生效時再按一次，已經擋下的次數照算
+    state.wardSeconds = WARD_TIME;
+    state.stolenSmoke = state.wardPrompt = 0;
+    state.wardRecovered += saved;
+    if (saved) addIncense(saved);
+    if (homeDay() >= 2) window.track?.milestone?.('ward');
+    if (homeDay() >= 3) window.track?.milestone?.('reuse');
     addHaunt(-10);
+    hooks.firstSeal?.();
     SFX.ward(); flash('rgba(52,211,153,0.4)');
-    toast(T`🛡️ 鎮煞淨宅（鬧鬼-10，今天還能用 ${state.wardLeft} 次）`);
+    if (state.firstWatch?.phase !== 'table') {
+      toast(saved ? T`🛡️ 搶回 ${saved} 點香火！接下來 60 秒擋偷香。` : '🛡️ 鎮煞生效，惡靈 60 秒內偷不到香火。');
+      toast(T`🛡️ 鎮煞淨宅（鬧鬼-10，今天還能用 ${state.wardLeft} 次）`);
+    }
   }
 }
 // 手機揮拳不用先轉視角：面前沒人時，自動轉向身邊最近的那位（不分活人靈體，不會洩漏身分）；正在追你的優先
@@ -622,7 +715,7 @@ function punch() {
   if (state.lockIn) { mutter(['手好冷，沒有力氣…']); return; }
   if (!spendMana(PUNCH_MANA)) { state.punchCd = 0.6; return; }   // 連按時不要一直跳提示
   state.punchCd = 0.45 * 0.7 ** power('double'); state.punchAnimT = 1; state.shakeTime = Math.max(state.shakeTime, 0.08);
-  SFX.punch(); hooks.did('punch');
+  SFX.punch();
   punchShout();
   const yaw = punchYaw(), fx = -Math.sin(yaw), fz = -Math.cos(yaw);
   let best = null, bd = 2.7;
@@ -691,7 +784,7 @@ btnSprint.addEventListener('lostpointercapture', sprintUp);
 window.addEventListener('blur', () => { sprintPtr = punchPtr = null; sprintLock = false; for (const k in keys) keys[k] = false; });
 tap($('btn-phase'), () => {
   if (state.hiding || state.lockIn || tooWeak()) return;
-  if (!state.phasing && state.mana < 5) { SFX.bad(); toast('神力不足，無法穿牆'); return; }
+  if (!state.phasing && state.nightGift !== 'wall' && state.mana < 5) { SFX.bad(); toast('神力不足，無法穿牆'); return; }
   state.phasing = !state.phasing;
   if (state.phasing) SFX.phase();
   updateHUD();
@@ -709,14 +802,14 @@ function weaken() {   // 手上的東西放回去，椅子、藏身處、穿牆�
 }
 hooks.weaken = weaken;
 hooks.scatter = () => { weaken(); state.downT = DOWN_T; downStage = 0; };
-const byAltar = () => dist2(player.x, player.z, POI.altar.x, POI.altar.z) < 2.6 && losClear(player.x, player.z, POI.altar.x, POI.altar.z);
-const altarLeft = () => Math.max(1, Math.round(dist2(player.x, player.z, POI.altar.x, POI.altar.z) - 2.6));
+const ALTAR_RANGE = 2.6;
+const byAltar = () => dist2(player.x, player.z, POI.altar.x, POI.altar.z) < ALTAR_RANGE && losClear(player.x, player.z, POI.altar.x, POI.altar.z);
+const altarLeft = () => altarDistance(ALTAR_RANGE);
 // 爬行時指出矮桌、主人被附身時指出聖物在哪裡：看得到就停在它上方，不在畫面裡就退到邊緣用箭頭指方向
 const goalEl = document.createElement('div'), goalAt = new THREE.Vector3();
 goalEl.className = 'sense'; goalEl.textContent = '🍗'; $('sense').appendChild(goalEl);
-const ALTAR_GOAL = { ic: '🍗', x: POI.altar.x, y: 0.95, z: POI.altar.z };
 function placeGoal() {
-  const at = state.gameOver || state.downT > 0 ? null : state.toAltar ? ALTAR_GOAL : hooks.goal(), on = !!at;
+  const at = currentGoal(), on = !!at;
   goalEl.style.display = on ? 'block' : 'none';
   if (!on) return;
   if (goalEl.textContent !== at.ic) goalEl.textContent = at.ic;
@@ -759,16 +852,18 @@ function updateDown(dt) {
 export function updatePlayer(dt, t) {
   if (sprintLock && (sprintIdle = state.moving ? 0 : sprintIdle + dt) > 1.5) sprintLock = false;
   if (punchPtr !== null && (punchHold += dt) > 0.4 && state.punchCd <= 0) { if (state.mana >= PUNCH_MANA) punch(); else punchPtr = null; }
-  const sprint = (sprintPtr !== null || sprintLock || !!keys.ShiftLeft || !!keys.ShiftRight) && state.weakTimer <= 0;
+  const sprint = !state.intro && (sprintPtr !== null || sprintLock || !!keys.ShiftLeft || !!keys.ShiftRight) && state.weakTimer <= 0;
   if (sprint !== state.sprinting) { state.sprinting = sprint; lastKey = ''; updateHUD(); }
   let ix = moveVec.x, iy = moveVec.y;
   if (keys.KeyW || keys.ArrowUp) iy -= 1;
   if (keys.KeyS || keys.ArrowDown) iy += 1;
   if (keys.KeyA) ix -= 1;
   if (keys.KeyD) ix += 1;
-  if (keys.ArrowLeft || keys.ArrowRight) nudge(99);
-  if (keys.ArrowLeft) player.yaw += 2 * dt;
-  if (keys.ArrowRight) player.yaw -= 2 * dt;
+  if (state.intro !== 'look' && (keys.ArrowLeft || keys.ArrowRight)) {
+    state.walkTo = false; nudge(99);
+    if (keys.ArrowLeft) player.yaw += 2 * dt;
+    if (keys.ArrowRight) player.yaw -= 2 * dt;
+  }
   const wait = gazing(), live = wait ? 0 : dt;   // 鏡頭轉過去看人的時候先站住，倒數也先停
   if (wait) { ix = 0; iy = 0; }
   if (state.stunT > 0) state.stunT = Math.max(0, state.stunT - live);
@@ -791,6 +886,24 @@ export function updatePlayer(dt, t) {
     else { const d = turnTo - player.yaw; player.yaw += Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 14); }
   }
   if (state.hiding || state.stunT > 0 || state.downT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
+  if (state.intro === 'look' || state.intro === 'thanks') { ix = iy = 0; }
+  if (state.walkTo && (ix || iy || state.hiding || state.sitting || state.stunT > 0 || state.downT > 0)) state.walkTo = false;
+  if (state.walkTo && (state.intro ? firstTarget() : guideNear())) {
+    const p = state.intro ? hooks.firstTarget().obj.position : guiding();
+    turnTo = Math.atan2(player.x - p.x, player.z - p.z);
+    turnT = 0.4;
+    state.walkTo = false;
+  }
+  let remaining = Infinity;
+  if (state.walkTo && !wait) {
+    const next = firstWaypoint();
+    if (next) {
+      remaining = Math.hypot(player.x - next.x, player.z - next.z);
+      const yaw = Math.atan2(player.x - next.x, player.z - next.z);
+      player.yaw += Math.atan2(Math.sin(yaw - player.yaw), Math.cos(yaw - player.yaw)) * Math.min(1, dt * 12);
+      ix = Math.sin(player.yaw - yaw); iy = -Math.cos(player.yaw - yaw);
+    }
+  }
   const mag = Math.hypot(ix, iy);
   state.moving = mag > 0.05;
   // 封門符貼著的時候，走門或穿牆都出不了屋子
@@ -807,8 +920,9 @@ export function updatePlayer(dt, t) {
     const fast = state.sprinting;
     const speed = state.weakTimer > 0 ? 1.35 : state.phasing ? 5.6 : (fast ? 6.2 * (1 + 0.2 * power('step')) : 3.7) * (1 - 0.5 * state.chill);
     const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
-    const vx = (sin * ny + cos * nx) * speed * dt;
-    const vz = (cos * ny - sin * nx) * speed * dt;
+    const stride = Math.min(speed * dt, remaining);
+    const vx = (sin * ny + cos * nx) * stride;
+    const vz = (cos * ny - sin * nx) * stride;
     let blocked = false;
     if (ok(player.x + vx, player.z)) player.x += vx; else blocked = true;
     if (ok(player.x, player.z + vz)) player.z += vz; else blocked = true;
@@ -827,7 +941,7 @@ export function updatePlayer(dt, t) {
     moan(dt);
     if (!state.toAltar) state.weakTimer = Math.max(0, state.weakTimer - dt);
     else if (byAltar()) {
-      state.toAltar = false; state.weakTimer = 0; lastKey = '';
+      state.toAltar = false; state.weakTimer = 0; state.walkTo = false; lastKey = '';
       SFX.holy(); flash('rgba(251,191,36,0.35)'); absorbBurst(14, true, player);
       toast('✨ 靠著香火，恢復正常了');
     }
@@ -845,8 +959,13 @@ export function updatePlayer(dt, t) {
 
   guideTick(dt, lookId !== null);
   const chasing = state.visitors.find(v => v.aggro > 0), guide = guideBar();
+  // 倒地後仍由玩家決定是否跟著路走。使用原爬行速度，真正靠近矮桌才恢復。
+  const crawlRoute = state.toAltar && state.weakTimer > 0 && !state.downT && !state.stunT &&
+    !state.tao.active && !state.lockIn && !state.story.scene && !state.hiding && !state.sitting && !chasing;
+  if (!state.intro && state.walkTo && !guide && !crawlRoute) state.walkTo = false;
   if (wait) { /* 停住的時候，上面那行字先不換 */ }
   else if (state.downT > 0) setStatusBar('💀 魂飛魄散中…', 'danger');
+  else if (crawlRoute) setStatusBar(T`🍗 爬回矮桌恢復・${altarLeft()} 公尺`, 'guide route');
   else if (state.weakTimer > 0 && state.toAltar) setStatusBar(T`🐌 爬到矮桌才會恢復（還有 ${altarLeft()} 公尺）`);
   else if (state.weakTimer > 0) setStatusBar(T`🐌 只能用爬的（剩 ${Math.ceil(state.weakTimer)} 秒）`);
   else if (hooks.bar()) setStatusBar(...hooks.bar());
@@ -857,8 +976,8 @@ export function updatePlayer(dt, t) {
   else if (state.manifestTimer > 0) setStatusBar(T`⚡ 顯靈中 ${Math.ceil(state.manifestTimer)} 秒`);
   else if (state.tvOddT > 0) setStatusBar('📺 奇異靈騷現象自己開電視');
   else if (state.tvWatch && (state.tvWatch.t -= dt) > 0) setStatusBar(T`📺 陪他看電視（剩 ${state.tvWatch.left} 秒）`);
+  else if (state.hiding) setStatusBar(state.tao.active || state.tao.pending ? '🫥 躲藏中' : '🫥 四周靜了，按「出來」繼續守家');
   else if (guide) setStatusBar(...guide);
-  else if (state.hiding) setStatusBar('🫥 躲藏中');
   else if (state.sitting) setStatusBar(state.sitting.seat.lie || state.sitting.seat.zen ? '😌 休息中：每秒神力 +1，推搖桿起身' : '😌 休息中：每 2 秒神力 +1，推搖桿起身');
   else setStatusBar('');
 
@@ -996,6 +1115,9 @@ export function updateCamera() {
   camera.position.set(player.x + bx * camDist + sx, camH + sy, player.z + bz * camDist);
   const ahead = 4.5 - lieK * 4.2;
   camera.lookAt(player.x - bx * ahead, Math.max(0.3, player.y + 0.15 + player.pitch * 3) * (1 - lieK) + 0.42 * lieK, player.z - bz * ahead);
+  // 直式手機貼牆時，兩雙腳也要完整入鏡，才看得到影子。
+  const zoom = state.intro === 'look' ? Math.min(1, camera.aspect * 1.3) : 1;
+  if (camera.zoom !== zoom) { camera.zoom = zoom; camera.updateProjectionMatrix(); }
   // 鏡頭與地基主之間的東西淡出：看頭、腳、左右肩，以及鏡頭高度的正前方
   sight[0].set(player.x, 0.8, player.z);
   sight[1].set(player.x, 0.15, player.z);

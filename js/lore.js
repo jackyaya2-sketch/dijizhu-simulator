@@ -1,10 +1,11 @@
 // 民俗內容：擲筊、托夢、供品規矩、節日、動工補拜、身世、灶神與春聯、換屋主。
 // 其他模組透過 core.js 的 hooks 呼叫這裡，避免互相 import。
-import { THREE, state, SFX, pick, addHaunt, addIncense, addMerit, spendMana, hooks, ownerSees, PROFILES } from './core.js';
+import { THREE, state, SFX, pick, addHaunt, addIncense, addMerit, spendMana, hooks, homeDay, ownerSees, PROFILES } from './core.js';
 import { scene, POI, interactables, registerProp, removeProp, roomName, insideHouse } from './world.js';
 import { toast, banner, dialog, flash, choose, updateHUD } from './ui.js';
 import { owner, say, ownerGoTo, ownerAt, resetOwner, spawnVisitor, banish, stillHere } from './visitors.js';
 import { MEMORIES } from './people.js';
+import { shoeLine } from './home-book.js';
 import { T, show } from './i18n.js';
 import { Kit } from './kit.js';
 import { SIGN } from './art.js';
@@ -120,21 +121,27 @@ function askMeal() {
 // ====================================================================
 // 托夢：主人睡著時說一句話，一晚一次
 // ====================================================================
-function dream(msg, fn) {
+const firstBedtime = () => homeDay() === 1 && state.book.lanterns === 3;
+function dream(id, msg, fn) {
   if (!spendMana(15)) return;
   L.dreamUsed = true;
   fn();
+  if (firstBedtime()) {
+    state.book.firstDream = id;
+    window.track?.milestone?.('bedside');
+    hooks.saveBook();
+  }
   SFX.ascend(); flash('rgba(129,140,248,0.4)');
   toast(T`🌙 ${msg}`);
 }
 export function openDream() {
   if (!owner.lying) return false;
-  if (L.dreamUsed) { toast('🌙 今天已經托過夢了'); return true; }
+  if (L.dreamUsed || (firstBedtime() && state.book.firstDream)) { toast('🌙 今天已經托過夢了'); return true; }
   choose('🌙 托夢', '走進主人的夢裡，說一句話。一天一次，耗神力 15。', [
-    { label: '「別怕，是我在顧家。」', sub: '鬧鬼 −8', fn: () => dream('主人夢見矮矮的身影替他關門，安心多了（鬧鬼-8）', () => addHaunt(-8)) },
-    { label: '「記得拜拜。」', sub: '香火 +6，明天一定有雞腿便當', fn: () => dream('主人夢見有人敲他的碗（香火+6）', () => { addIncense(6); L.offerSure = true; L.offerPlain = false; }) },
-    { label: '「小心門戶。」', sub: '明天一整天，小偷、詐騙、仇家少一半', fn: () => dream('主人夢見大門沒鎖，嚇出一身汗', () => { L.guard = 2; }) },
-    { label: '算了', fn: null },
+    { label: '「別怕，是我在顧家。」', sub: '鬧鬼 −8', fn: () => dream('safe', '主人夢見矮矮的身影替他關門，安心多了（鬧鬼-8）', () => addHaunt(-8)) },
+    { label: '「記得拜拜。」', sub: '香火 +6，明天一定有雞腿便當', fn: () => dream('food', '主人夢見有人敲他的碗（香火+6）', () => { addIncense(6); L.offerSure = true; L.offerPlain = false; }) },
+    { label: '「小心門戶。」', sub: '明天一整天，小偷、詐騙、仇家少一半', fn: () => dream('door', '主人夢見大門沒鎖，嚇出一身汗', () => { L.guard = 2; }) },
+    { label: '算了', fn: () => { if (firstBedtime()) state.book.declined = true; } },
   ]);
   return true;
 }
@@ -288,10 +295,12 @@ export function takeMemento(i) {   // 收起來（時間不對就看不見，或
 }
 export function readMemento(e) {
   const i = e.mem, m = MEMORIES[i];
-  dialog.open(m.name, m.lines, () => {
+  const echo = i === 2 && shoeLine();
+  const lines = echo ? [...m.lines, echo] : m.lines;
+  dialog.open(m.name, lines, () => {
     takeMemento(i);
     if (!L.memories.includes(i)) L.memories.push(i);
-    hooks.memento(i);
+    hooks.memento(i, lines);
   }, 'story');
 }
 
@@ -311,7 +320,10 @@ export function askStove() {
   L.stoveLeft--;
   const d = state.daily;
   const n = state.visitors.filter(v => v.cls === 'spirit' && !v.gone && insideHouse(v.mesh.position.x, v.mesh.position.z)).length;
+  const secret = firstBedtime() && !state.book.askedStove && !state.book.firstDream;
+  if (secret) { state.book.askedStove = true; hooks.saveBook(); }
   lookThen(STOVE, () => dialog.open('灶神', [
+    ...(secret ? ['你問，他聽不聽得見你？', '等他睡著，去床邊托個夢。說不定他明早還記得。'] : []),
     T`今日功 ${d.right + d.wishes}、過 ${d.wrong}，我都記著。`,
     n ? T`屋裡現在有 ${n} 位不是人。是誰，你自己看。` : '屋裡現在沒有別的靈體。',
     L.charm ? '主臥床底有髒東西，快拿到屋外丟掉。' : T`今天還能問我 ${L.stoveLeft} 次。`,
@@ -411,7 +423,7 @@ function burnIncense() {
   addIncense(n);
   SFX.incense();
   say(owner, '地基主，今天也請多保佑。');
-  toast(T`🌅 主人起床後上了香（香火+${n}）`);
+  toast(state.minutes < 720 ? T`🌅 主人起床後上了香（香火+${n}）` : T`🪔 主人補上了今天的香（香火+${n}）`);
 }
 L.offered = true; L.mealT = 60; L.mealAsk = 0;
 

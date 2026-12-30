@@ -69,6 +69,7 @@ export function askShare(kind) { if (kind !== 'pc') SFX[kind === 'phone' ? 'bell
 // 電腦打開後才問，一天問一次，不然每次拿它嚇人都會跳出來
 export function sharePC() {
   const later = () => {
+    if (state.visitors.some(v => v.questOn && v.wish === 'pc')) return;
     if (state.pcAskDay === state.dayCount || !state.pcOn || state.paused || state.gameOver || state.movingOut || dialog.active || state.story.scene || state.lockIn) return;
     if (!settled()) { setTimeout(later, 400); return; }   // 有人被電腦嚇到：先看完他的反應
     state.pcAskDay = state.dayCount;

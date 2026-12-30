@@ -1,12 +1,13 @@
 // 主線五章：地基主是誰、拿黑令旗的女人又是誰。
 // 進度記在 state.story：ch＝第幾章（6＝演完了）、step＝這一章的第幾步、day＝這一章從第幾天開始、owner＝這一夜主人要睡還是要醒（core.js 的作息會看）。
 // 每一段戲（scene）演到一半不存檔，時間也停住；演完才往下一步，所以不會卡住。失敗只是獎勵變少。
-import { THREE, state, player, SFX, dist2, addHaunt, addIncense, addMerit, gainMana, hooks, ownerSees, RANKS } from './core.js';
+import { THREE, state, player, SFX, dist2, addHaunt, addIncense, addMerit, gainMana, hooks, ownerSees, ownerGuardsEmber, RANKS } from './core.js';
 import { scene as world, POI, interactables, insideHouse, losClear, sightClear, canStand, standSpot, doorWalkers, setBedtime, setDayNight, setPower, setStorm, setTV, flickerRoom, sparks } from './world.js';
 import { MEMORIES } from './people.js';
 import { buildFlag } from './figures.js';
-import { roomFor, guestsGo, owner, say, ownerGoTo, ownerAt, ownerPos, spawnVisitor, banish, stillHere, hitPlayer, removeVisitor, damageSpirit, go, wait, act, follow, leave, resetTasks, FOREVER, reveal, speak, addQuest, finishQuest, dropQuest, SCRIPTS } from './visitors.js';
-import { toast, banner, dialog, choose } from './ui.js';
+import { roomFor, guestsGo, owner, say, ownerGoTo, ownerAt, ownerPos, spawnVisitor, banish, stillHere, hitPlayer, removeVisitor, damageSpirit, go, wait, act, follow, leave, resetTasks, FOREVER, reveal, speak, addQuest, finishQuest, dropQuest, SCRIPTS, rummaging, warnThief, canPet } from './visitors.js';
+import { toast, banner, dialog, choose, openModal } from './ui.js';
+import { lastPage, endingIds, answerSister } from './last-page.js';
 import { bonusPower } from './powers.js';
 import { chase } from './foes.js';
 import { noGaze, gaze, lookThen, seen, spotOf } from './gaze.js';
@@ -16,6 +17,10 @@ import { saveNow } from './save.js';
 import { openOffer } from './donate.js';
 import { dreamReady, preloadDream, playDream, dreamText } from './slides.js';
 import { T, tr, show } from './i18n.js';
+import { doorLine } from './home-book.js';
+import { readParcel, packed, stops, errand, packChoice, porchPage, porchPrompt, returnKnock, stormReply } from './porch.js';
+import { doorstepGift } from './porch-props.js';
+import { liveDouble } from './shade.js';
 
 const $ = id => document.getElementById(id);
 const S = state.story;
@@ -88,7 +93,7 @@ export const ENDINGS = {
 };
 // 看過哪些結局：重新開始也留著
 const SEEN = 'dijizhu-endings';
-const seenEndings = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || []; } catch { return []; } };
+const seenEndings = () => { try { return endingIds(JSON.parse(localStorage.getItem(SEEN))); } catch { return []; } };
 const seeEnding = id => { try { localStorage.setItem(SEEN, JSON.stringify([...new Set([...seenEndings(), id])])); } catch { /* 有些瀏覽器不給存 */ } };
 
 // ---------- 章名字卡、黑幕 ----------
@@ -118,7 +123,8 @@ hooks.storyStay = () => tonight() && S.ch !== 3;
 hooks.storyOn = () => !S.hold && S.ch > 0 && S.ch < 6 && evening();   // 主線結束前的晚上：強敵、水鬼先不來
 const training = () => S.ch === 4 && !S.step && !evening() && !S.hold;   // 第四天白天：練功的時間
 hooks.skipTo = () => {
-  if (S.hold || sc || S.step) return 0;
+  if (S.ch === 5 && S.replaying && S.step === 2 && !sc && !evening() && !S.hold) return 1112;
+  if (S.hold || sc || S.step || hooks.storyStay()) return 0;
   const early = evening() || state.minutes < 480;
   if ((S.ch === 2 || (S.ch === 4 && !S.brief)) && early) return 480;
   if (S.ch === 3 && state.minutes >= 330 && state.minutes < 1200) return 1200;
@@ -127,32 +133,85 @@ hooks.skipTo = () => {
 hooks.weight = (old => ty => old(ty) * (ty === 'evil' && training() ? 4 : 1))(hooks.weight);   // 讓你有惡靈可以打
 function trainText() {
   const r = RANKS[state.rank + 1];
-  return r ? T`📜 她今晚會再來。再攢 ${r.at - state.merit} 功德就升階` : '📜 她今晚會再來。準備好就按 ⏭️ 到天黑';
+  return r ? T`📜 再攢 ${Math.max(1, Math.ceil(r.at - state.merit))} 功德升階，或按 ⏭ 迎戰` : '📜 她今晚會再來。準備好就按 ⏭️ 到天黑';
 }
-const REST = ['', '📜 天黑以後，會有人來敲門', '📜 她走了。明天早上再查線索', '📜 今晚等主人睡著，去看他的夢', '📜 今晚沒事了，好好休息', '📜 天亮以前，她會再來敲一次門'];
+const REST = ['', '📜 天黑以後，會有人來敲門', '📜 她走了。明天早上再查線索', '📜 今晚等主人睡著，去看他的夢', '📜 她會認得那雙鞋嗎？天亮去問土地公', '📜 天亮以前，她會再來敲一次門'];
 const STEPS = {
   2: ['📜 找舊東西 1／2：儲藏室的老照片', '📜 找舊東西 2／2：和室的日記', '📜 帶著這兩樣東西，去廚房問灶神'],
   3: ['📜 主人在做惡夢。到他床邊，走進他的夢', '📜 大門口多了一樣東西，去看看'],
-  4: ['📜 颱風來了，她也要來了。先養足神力'],
+  4: ['📜 守住 60 秒，或靠近她揮拳打落令旗'],
   5: ['📜 土地公在神明桌前等你', '📜 她要來敲門了。想好要不要開'],
 };
 function objective() {
   if (S.ch > 5 || S.hold) return null;
+  if (S.ch === 5 && S.replaying && !evening()) return '📜 回到門前。按 ⏭ 到天黑，重選結局';
+  if (!S.step && S.ch === 2 && hooks.skipTo() === 480) return '📜 早上八點，去儲藏室找老照片。按 ⏭ 到早上';
+  if (!S.step && S.ch === 3 && hooks.skipTo() === 1200) return '📜 誰在門外？晚上八點去床邊入夢。按 ⏭ 到晚上';
+  // 天黑時可能還在搜屋。等搜完再請玩家離開藏身處，避免指回已過的早上。
+  if (S.ch === 4 && S.night >= 2 && evening() && !sc) {
+    if (state.tao.pending || state.tao.active) return '🫥 先躲好，等道士走了再迎戰';
+    if (state.hiding) return '🌀 道士不在，按「出來」繼續等她';
+    if (!S.step) return '🌀 風大了，她今晚就會來';
+  }
+  if (!S.step && S.ch === 4) {
+    const note = porchPrompt(S, hooks.skipTo());
+    if (note) return note;
+  }
+  if (!S.step && S.ch === 4 && hooks.skipTo() === 480) {
+    if (state.relitChapter === 4 && state.incense <= 20) return '🕯️ 香火又低了，按上方 ⏭ 到早上找土地公';
+    return '📜 她認得那雙鞋嗎？早上八點問土地公。按 ⏭ 到早上';
+  }
   if (training()) return trainText();
   if (S.ch > 2 && !evening() && !(S.ch === 3 && S.step !== 1)) return '📜 等天黑，故事才會繼續';
-  if (S.ch === 1 && !knocks()) return '📜 先認識這個家，分清楚誰是人、誰是鬼';
+  if (S.ch === 1 && !knocks()) {
+    if (state.nightStart === 'child') return '📜 聽！有人邊走邊笑。';
+    if (state.nightStart === 'visitor') return '📜 門外有人在喊孫子的名字。';
+    if (state.nightGift === 'guard') return '🕯️ 護香符在身。天亮前可救一次。';
+    if (state.nightGift === 'wall') return '👻 試試穿牆！天亮前不耗神力。';
+    return '📜 先認識這個家，分清楚誰是人、誰是鬼';
+  }
+  if (S.ch === 1 && knocks() && !evening()) return '📜 今晚七點，去客廳守著主人。';
   return S.step ? STEPS[S.ch]?.[S.step - 1] || null : REST[S.ch];
 }
 // 現在該去哪裡。寫了 to（地點）和 act（到了要按的鈕）的，地上會鋪箭頭帶路（guide.js）
 const spotAt = (ic, x, z, y = 0.9, to = '', act = '') => ({ ic, x, y, z, to, act });
+// 帶路和按鍵使用同一件物品、同一個互動距離，避免到達床邊卻點到隔壁的人。
+function storyTarget(entry, fallback) {
+  if (entry) {
+    fallback.entry = entry;
+    fallback.x = entry.obj.position.x;
+    fallback.z = entry.obj.position.z;
+  }
+  return fallback;
+}
 function goal() {
   if (state.lockIn) return knockSpot && spotAt('✊', knockSpot.obj.position.x, knockSpot.obj.position.z, 1.4);
-  if (sc) return sc.name === 'ch4' && sc.step === 4 ? spotAt('🏴', ...sc.at, 0.9, '地上的令旗', '查看') : sc.name === 'ch5' && sc.step === 1 ? spotAt('🚪', 9, -8, 1.4, '大門口', '做決定') : null;
+  // 危機標記只指出方位，不接管鏡頭或觸發互動。
+  if (rescuing()) {
+    if (needsLight()) {
+      if (state.mana < 5) return spotAt('🍗', POI.altar.x, POI.altar.z);
+      return spotAt('💡', sc.lamp.x, sc.lamp.z, 1.8);
+    }
+    const p = ownerPos();
+    return p && spotAt('⚡', p.x, p.z, 2);
+  }
+  if (sc) {
+    if (sc.name === 'ch4' && sc.step === 4) {
+      const flag = interactables.find(e => e.kind === 'memento' && e.mem === 3);
+      if (flag) return { ...storyTarget(flag, spotAt('🏴', ...sc.at, 0.9, '地上的令旗', '查看')), storyWalk: true };
+    }
+    if (sc.name === 'ch5' && sc.step === 1) return { ...storyTarget(doorSpot, spotAt('🚪', 9, -7.7, 1.4, '大門口', '做決定')), storyWalk: true };
+    return null;
+  }
   if (S.hold) return null;
-  const m = (i, to) => spotAt('✨', ...MEMORIES[i].at, 0.9, to, '查看');
-  if (S.ch === 2) return [null, m(0, '儲藏室的老照片'), m(1, '和室的日記'), spotAt('🍳', -7.1, 16.2, 1.5, '廚房的灶神', '請教')][S.step] || null;
-  if (S.ch === 3) return S.step === 1 && owner.visible && evening() ? spotAt('🌙', ownerPos().x, ownerPos().z, 1.3, '主人的床邊', '托夢') : S.step === 2 ? m(2, '大門口') : null;
-  if (S.ch === 5 && S.step === 1 && god) return spotAt('🏮', god.mesh.position.x, god.mesh.position.z, 1.6, '土地公', '互動');
+  const m = (i, to) => storyTarget(interactables.find(e => e.kind === 'memento' && e.mem === i), spotAt('✨', ...MEMORIES[i].at, 0.9, to, '查看'));
+  if (S.ch === 2) return [null, m(0, '儲藏室的老照片'), m(1, '和室的日記'), storyTarget(interactables.find(e => e.kind === 'stove'), spotAt('🍳', -7.1, 16.2, 1.5, '廚房的灶神', '請教'))][S.step] || null;
+  if (S.ch === 3) return S.step === 1 && owner.visible && evening() ? storyTarget(interactables.find(e => e.kind === 'owner'), spotAt('🌙', ownerPos().x, ownerPos().z, 1.3, '主人的床邊', '托夢')) : S.step === 2 ? m(2, '大門口') : null;
+  if (S.ch === 4 && porchSpot && porchSpot.n === currentStop()) {
+    const e = porchSpot;
+    return { ...storyTarget(e, spotAt(e.ic, 0, 0, 1, e.name, e.tx)), farText:e.route, nearText:e.near, optional:true };
+  }
+  if (S.ch === 5 && S.step === 1 && god) return storyTarget(god.entry, spotAt('🏮', god.mesh.position.x, god.mesh.position.z, 1.6, '土地公', '互動'));
   return null;
 }
 hooks.goal = (old => () => old() || goal())(hooks.goal);
@@ -184,6 +243,24 @@ let patience = 0;
 const busy = () => state.quests.some(q => q.v && !q.v.main && !q.v.tale);
 const quiet = () => !sc && !state.tao.active && !state.movingOut && !state.lore.oracle && !state.lockIn && !state.weakTimer && !state.hiding && !owner.poss && (!busy() || patience > 8)
   && !state.visitors.some(v => v.aggro > 0 || v.lineQ || v.side === 'foe' || v.side === 'sister');
+// 第一晚的兩段空檔都讓玩家自己決定要不要等。翻書不會自動快轉。
+const calmNight = () => S.ch === 1 && !S.step && !S.hold &&
+  !state.gameOver && !state.downT && !state.tao.pending && !state.heldName && !state.lore.going &&
+  !state.storm && !state.typhoon && !busy() && quiet() && !rummaging() &&
+  !state.visitors.some(v => stillHere(v) && ['evil','flag','imp','water','bad'].includes(v.side));
+// 主人睡著以後：托過夢、說了「算了」或今晚的夢已經用掉，都能直接等到清晨。
+hooks.canWaitMorning = () => (!!state.book.firstDream || state.book.declined === true || state.lore.dreamUsed) && owner.lying &&
+  ((state.dayCount === 1 && state.minutes >= 1380) || (state.dayCount === 2 && state.minutes < 360)) && calmNight();
+// 主人還沒睡：守完香、留了畫、問過灶神、橘子也蓋了章，剩下只是等，就能直接等到他上床。
+hooks.canWaitBed = () => state.dayCount === 1 && state.minutes < 1380 && state.book.lanterns === 3 && !!state.book.draw &&
+  !state.firstWatch && !state.nightStart && !owner.lying && state.owner.status !== 'asleep' &&
+  (state.book.askedStove || !state.lore.stoveLeft) && (state.book.paw || !canPet()) && calmNight();
+// 清晨結算的選項。一般主線等八秒後會讓其他任務退場，主動跳過白天則不套用這個寬限。
+export function canSkipAfternoon() {
+  return state.dayCount === 2 && state.minutes >= 360 && state.minutes < 1050 && knocks() && !S.hold && !S.step
+    && !state.gameOver && !state.intro && !state.downT && !state.tao.pending && !state.heldName && !state.lore.going
+    && !state.storm && !state.typhoon && !busy() && quiet();
+}
 let gap = 0;   // 兩章之間喘口氣的秒數
 function finishChapter(n, sub) {
   S.ch = n + 1; S.step = 0; S.day = state.dayCount; gap = 8;
@@ -225,8 +302,19 @@ function hideOwnerAtShrine() {
 // ====================================================================
 // 第一章：敲門聲
 // ====================================================================
+const rescuing = () => sc?.name === 'ch1' && sc.step === 2 && !owner.run;
+const needsLight = () => !state.manifestTimer && state.mana < 30 && sc.lamp && !state.blackout;
+function rescueHint() {
+  if (state.hiding) return '🚪 快出來救主人！';
+  if (state.manifestTimer > 0) return '👀 留在主人眼前 1 秒';
+  if (state.sprinting) return '🏃 放開疾行，救主人！';
+  if (!needsLight()) return '⚡ 靠近主人，按「顯靈」';
+  if (state.mana < 5) return '🍗 神力不足，靠矮桌補到 5';
+  return state.heldName ? '✋ 先按「放下」，把手上的東西放下來' : '💡 靠近開關，點它切換電燈（神力 5）';
+}
 function ch1() {
   begin('ch1', { tick: ch1Tick });
+  window.track?.milestone?.('night');
   clearHouse(); chapterCard(1);
   ownerGoTo('sofa', FOREVER);
   hooks.weaken();
@@ -236,6 +324,9 @@ function ch1Tick(dt) {
   if (sc.step === 0 && sc.t > 3.4) { sc.step = 1; SFX.knock(4); flickerRoom(null, 1.4); cry(owner, '這麼晚了，誰啊？'); }
   else if (sc.step === 1 && sc.t > 5.4) {
     sc.step = 2; sc.v = sister(9, -13.5); untouchable(sc.v);
+    // 主人聽得到各房間的開關，選離玩家最近的一個，移動中不反覆換目標。
+    const away = p => dist2(player.x, player.z, p.x, p.z);
+    for (const e of interactables) if (e.kind === 'switch' && (!sc.lamp || away(e.obj.position) < away(sc.lamp))) sc.lamp = e.obj.position;
     // 先直直穿過大門，再走向主人
     resetTasks(sc.v, go({ x: 9, z: -7.4 }, { speed: 0.62 }), follow(() => ownerPos(), { dist: 0.8, speed: 0.62 }));
     SFX.moan();
@@ -262,22 +353,22 @@ function ch1Tick(dt) {
     }
   } else if (sc.step === 4 && sc.t > 1.8) {
     sc.step = 5;
-    tell('拿黑旗的女人', ['閻王給我的令旗，天地都不能攔。', '現在有神明擋著，我先走。', '……等等。', '你身上的味道，好熟。', '你…是誰？'], () => {
+    tell('拿黑旗的女人', ['閻王給我的令旗，天地都不能攔。', '現在有神明擋著，我先走。', '……等等。', '小鬼，別躲。讓我蹲下來看清楚。', '你……也怕打雷嗎？'], () => {
       banish(v, '……我還會再來。'); sc.t = 0; sc.step = 6;
     }, come(v));
   } else if (sc.step === 6 && sc.t > 3) {
     sc.step = 7; owner.run = false;
-    say(owner, '走、走了嗎…');
-    elder(['看到那面黑旗了嗎？那叫黑令旗。', '生前冤死的人，向閻王請來討命的。', '有令旗在，神明也不能插手。', '奇怪，這家主人又沒做過壞事。', '她還會再來。等天亮，先查查這間老房子。', '舊東西會說話。', '這個你拿著，下次才打得過。'], () => {
+    state.book.door = sc.touched ? 'late' : 'safe';
+    say(owner, doorLine());
+    elder(['那面黑令旗，是冤死的人向閻王請來討命的。', '有令旗在，神明也不能插手。', '可這家主人沒做過壞事。', '還有，她怎麼會知道你怕打雷？', '……別這樣看我。', '天亮去儲藏室翻翻。舊東西會說話。', '這個你拿著，下次才打得過。'], () => {
       owner.awakeSpot = null; owner.wanderT = 1;
       addIncense(sc.touched ? 4 : 10); addMerit(sc.touched ? 4 : 7);
-      end(); finishChapter(1, sc_sub(sc_touch));
+      // end() 會存檔，等章節與贈送能力一起更新後再存，避免重開重複領獎。
+      finishChapter(1, sc_sub(sc.touched)); end();
     });
-    sc_touch = sc.touched;
   }
 }
-let sc_touch = false;
-const sc_sub = touched => (touched ? '主人沒事　功德 +4　香火 +4' : '主人平安　功德 +7　香火 +10');
+const sc_sub = touched => (touched ? '主人自己逃到神明桌　功德 +4　香火 +4' : '你及時示警，救了主人　功德 +7　香火 +10');
 
 // ====================================================================
 // 第二章：舊東西
@@ -286,7 +377,7 @@ const sc_sub = touched => (touched ? '主人沒事　功德 +4　香火 +4' : '�
 const STOVE = spotOf(-7.1, 16.2);   // 灶神的畫像，貼在瓦斯爐上方
 hooks.stove = () => {
   if (S.ch !== 2 || S.step !== 3) return null;
-  tell('灶神', ['這兩樣東西…我記得。', '那年的颱風夜，有人來敲過門。', '這家人沒開。隔天，誰都不肯提。', '這家的主人，每晚都做同一個夢。', '今晚等他睡著，走進他的夢裡看看。'], () => {
+  tell('灶神', ['你把照片翻過來。看見門檻了嗎？', '那年颱風夜，有個孩子來敲門。', '這家人沒開。隔天，誰都不肯提。', '你守的這個人，每晚都夢見那陣敲門聲。', '今晚等他睡著，走進他的夢裡看看。'], () => {
     done(); addMerit(5); finishChapter(2, '原來那晚，有個孩子來敲過門　功德 +7'); saveNow();
   }, STOVE);
   return true;
@@ -319,6 +410,115 @@ const halo = (() => {   // 要敲的地方，地上一圈淡淡的光
   return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
 })();
 const haloGeo = new THREE.PlaneGeometry(2.2, 2.2).rotateX(-Math.PI / 2);
+// 三個實地互動點只在第四章備戰時存在。切換步驟、擱置、遇到危險時都收起來。
+let porchSpot, doorstep;
+function showDoorstep() {
+  if (!doorstep) {
+    doorstep = new THREE.Mesh(doorstepGift(S.parcel), liveDouble);
+    doorstep.position.set(10.52, .008, -7.57);
+    world.add(doorstep);
+  }
+  return doorstep.position;
+}
+const porchNodes = [], porchButton = $('porch-jump'), signalButton = $('porch-signal');
+function knockCode() {
+  SFX.knock(2); setTimeout(() => SFX.knock(1), 1280);
+}
+function freeForParcel() {
+  return !state.heldName && !state.sitting && !state.tao.pending && !state.downT && !state.gameOver &&
+    !state.powerBonus && !dialog.active && quiet();
+}
+function currentStop() {
+  if (S.ch !== 4 || !freeForParcel()) return -1;
+  return errand(S, hooks.skipTo());
+}
+function placeParcel(n) {
+  if ((porchSpot?.n ?? -1) === n) return;
+  if (porchSpot) {
+    const i = interactables.indexOf(porchSpot);
+    if (i >= 0) interactables.splice(i, 1);
+    world.remove(porchSpot.obj); porchSpot = null;
+  }
+  if (n < 0) return;
+  if (!porchNodes[n]) {
+    const pt = [POI.kitchenWork, {x:-17.85,z:-3.85}, POI.entryIn][n];
+    const pos = standSpot(pt.x, pt.z), obj = new THREE.Group();
+    obj.position.set(pos.x, .04, pos.z);
+    obj.add(new THREE.Mesh(haloGeo, halo));
+    porchNodes[n] = { ...stops[n], kind:'spot', tx:'查看', n, obj, r:2.1, fn:openParcel };
+  }
+  porchSpot = porchNodes[n];
+  interactables.push(porchSpot); world.add(porchSpot.obj);
+}
+function openParcel(entry) {
+  if (state.paused || entry !== porchSpot || entry.n !== currentStop()) return;
+  const n = entry.n;
+  let index;
+  openModal(porchPage(n, S.parcel, state.book, state.wardLeft), () => {
+    if (index == null || entry !== porchSpot || n !== currentStop()) return;
+    const effect = packChoice(S, hooks.skipTo(), n, index);
+    if (!effect) return;
+    if (effect.retry) {
+      SFX.knock(1); saveNow();
+      tell('門裡的小孩', ['咦？沒人回我。', '再看一次紙條……前兩下要靠在一起！']);
+      return;
+    }
+    placeParcel(-1);
+    if (effect.event) window.track?.milestone?.(effect.event);
+    const refill = effect.refill && state.wardLeft < 3;
+    if (refill) state.wardLeft++;
+    if (effect.mana) gainMana(effect.mana);
+    if (effect.incense) addIncense(effect.incense);
+    if (effect.haunt) addHaunt(effect.haunt);
+    refresh(); saveNow();
+    if (n === 0) {
+      SFX.pickup();
+      toast(refill ? '🍚 飯盒備好了。灶神借你一次鎮煞！' : '🍚 飯盒備好了。還有那張紙條……');
+    } else if (n === 1) {
+      SFX.good(); toast('✉️ 兩下，停一下，再一下。暗號記在守家簿裡了。');
+    } else {
+      knockCode();
+      const at = showDoorstep();
+      tell('門外的聲音', ['叩、叩……叩。', returnKnock(S.parcel), '天黑以後，我會再來敲門。'], null, spotOf(at.x, at.z));
+    }
+  });
+  $('modal').classList.add('story', 'book', 'porch');
+  $('modal-body').scrollTop = 0;
+  const pane = $('parcel'), close = pane.querySelector('[data-close]');
+  for (const b of pane.querySelectorAll('[data-i]')) b.onclick = () => {
+    if (!state.paused || !pane.isConnected || !$('modal').classList.contains('porch') || index != null) return;
+    index = +b.dataset.i; close.click();
+  };
+}
+// 略過按鈕永遠保留。讀完紙條或完成約定後，另外標明可以直接等到哪一刻。
+function waitTarget(jump) {
+  if (S.ch !== 4 || !jump || !freeForParcel()) return 0;
+  return (jump === 480 && packed(S.parcel) === 2) || (jump === 1112 && S.parcel.ready) ? jump : 0;
+}
+function canWarn() {
+  return S.ch === 4 && hooks.skipTo() && S.parcel.gift && !S.parcel.warned && freeForParcel() && rummaging();
+}
+signalButton.onclick = () => {
+  const v = canWarn();
+  if (!v || state.paused || signalButton.hidden) return;
+  signalButton.hidden = true; S.parcel.warned = true;
+  knockCode(); warnThief(v);
+  keep('門裡的小孩', ['我一敲暗號，翻櫃子的人嚇得把東西全放下了！']);
+  saveNow();
+};
+function porchTick(jump) {
+  placeParcel(currentStop());
+  signalButton.hidden = !canWarn();
+  const to = waitTarget(jump);
+  if (!to) { porchButton.hidden = true; return; }
+  porchButton.hidden = false;
+  porchButton.dataset.to = to;
+  show(porchButton, to === 480 ? '⏭ 帶著暗號等天亮　08:00' : '⏭ 準備好了，等她敲門　18:32');
+}
+porchButton.onclick = () => {
+  const to = waitTarget(hooks.skipTo());
+  if (to && to === +porchButton.dataset.to && !state.paused) $('btn-skip').click();
+};
 function nextKnock() {
   dropSpot();
   const k = KNOCKS[sc.n], g = new THREE.Group();
@@ -402,7 +602,18 @@ function duel(v, hp) {
     x.rest = Math.max(0, x.rest - dt);
     if (x.aggro > 0) return;
     if (x.rest <= 0 && dP < 3.4 && !state.hiding && state.weakTimer <= 0 && losClear(x.mesh.position.x, x.mesh.position.z, player.x, player.z)) { rage(); return; }
-    if (nearOwner(x, 4) && (x.gnaw += dt) > 8) { x.gnaw = 0; addIncense(-1); addHaunt(1); say(owner, ['好冷…', '不要過來…']); toast('🥶 她在主人身邊，寒氣一直滲進來（香火-1）'); }
+    if (!nearOwner(x, 4) || (x.gnaw += dt) <= 8) return;
+    x.gnaw = 0; addHaunt(1);
+    if (ownerGuardsEmber()) {
+      if (sc.covered) return;
+      sc.covered = true;
+      const line = state.book.blocks || state.book.door === 'safe'
+        ? '你替我守過夜。這次換我護著這炷香。' : '還剩一點火。我來顧，你去找她。';
+      keep('主人', [line]); say(owner, line);
+      toast('🕯️ 主人護住最後一點香火，寒氣仍會增加鬧鬼。');
+      return;
+    }
+    addIncense(-1); say(owner, ['好冷…', '不要過來…']); toast('🥶 她在主人身邊，寒氣一直滲進來（香火-1）');
   };
   v.onHit = (x, dmg) => {
     x.hp -= dmg;
@@ -420,11 +631,18 @@ hooks.fallen = () => {
   if (sc.v) say(sc.v, sc.falls > 1 ? '……我打不下去。' : '……快走開，不要逼我。');
   return true;
 };
-const duelBar = (v, left, name) => [T`🏴 ${name}　剩 ${Math.max(1, Math.round(v.hp / v.maxHp * 100))}%　再撐 ${Math.ceil(left)} 秒`, 'danger'];
+function duelBar(v, left, name) {
+  const hp = Math.max(1, Math.round(v.hp / v.maxHp * 100));
+  if (sc.name === 'round') return [T`🏴 ${name}　剩 ${hp}%　再撐 ${Math.ceil(left)} 秒`, 'danger'];
+  const hint = state.hiding ? '躲好，留意香火' : state.mana < 3 ? '神力不足，退開' :
+    dist2(v.mesh.position.x, v.mesh.position.z, player.x, player.z) < 2.4 ? '靠近揮拳' : '閃躲或靠近揮拳';
+  return [T`🏴 ${name} ${hp}%・${hint}・再守 ${Math.ceil(left)} 秒`, 'danger duel'];
+}
 
 function ch4() {
   begin('ch4', { tick: ch4Tick, left: 60 });
-  clearHouse(); chapterCard(4);
+  window.track?.milestone?.('storm');
+  clearHouse(); refresh(STEPS[4][0]); chapterCard(4);
   stormOn(); setPower(false);
   hideOwnerAtShrine();
 }
@@ -433,7 +651,7 @@ function ch4Tick(dt) {
   if (sc.step === 0 && sc.t > 3.6) { sc.step = 1; SFX.knock(4); lightning(1); cry(owner, '又、又有人敲門…'); }
   else if (sc.step === 1 && sc.t > 6) {
     sc.step = 2; sc.v = sister(9, -14.5); duel(sc.v, 420);   // 體力不跟著位階變：先練功升階的人才打得掉令旗
-    banner('她來了', 'bad', '打掉她手上的令旗，或撐過這一陣風');
+    banner('她來了', 'bad', '靠近揮拳打落令旗，或閃躲撐過 60 秒');
     refresh('📜 守住主人：打掉她的令旗，或撐到風停');
   } else if (sc.step === 2) {
     sc.left -= dt; sc.bar = duelBar(v, sc.left, '令旗');
@@ -443,25 +661,33 @@ function ch4Tick(dt) {
       v.aggro = 0; v.stun = 0; v.each = null; v.chase = null; v.flagMesh.visible = false;
       const p = v.mesh.position, x = Math.max(-9.6, Math.min(12, p.x)), z = Math.max(-8, Math.min(4, p.z));
       resetTasks(v, wait(FOREVER, { pose: 'cower' }));
-      sc.at = insideHouse(p.x, p.z) && losClear(x, z, POI.livingPeek.x, POI.livingPeek.z) ? [x + 0.9, z + 0.4] : MEMORIES[3].at;
+      const at = standSpot(x + 0.9, z + 0.4);
+      sc.at = insideHouse(p.x, p.z) && insideHouse(at.x, at.z) && canStand(at.x, at.z) &&
+        losClear(at.x, at.z, POI.livingPeek.x, POI.livingPeek.z) ? [at.x, at.z] : MEMORIES[3].at;
       v.onHit = v.onTalk = v.onBow = y => say(y, '……');
       toast(sc.won ? '🏴 令旗被你打掉了！' : '⚡ 一道閃電打在令旗上，旗子掉了！');
     }
   } else if (sc.step === 3 && sc.t > 1.4) {
-    sc.step = 4; placeMemento(3, sc.at); refresh('📜 令旗掉在地上了，去看看');
+    sc.step = 4; placeMemento(3, sc.at); refresh('📜 令旗背面繡著名字。撿起來看看');
   }
 }
 function flagRead() {
   const v = sc?.v, won = sc?.won;
   if (v && stillHere(v)) come(v);
-  tell('阿蘭', ['別碰那面旗！那是我弟弟的——', '……你手上，怎麼有那塊青斑。', '阿福？', '你是阿福？', '阿姊去借傘，橋被水沖斷了。', '等我繞回來，你已經不在了。', '我找了你一百年。'], () => {
-    tell('阿蘭', ['是他們不開門。', '你怎麼可以，在這裡替他們看家？', '……', '天亮以前，我會再敲一次門。', '這一次，開不開，你來決定。'], () => {
-      if (v && stillHere(v)) { SFX.ascend(); v.ascend = 1.6; }
-      setPower(true); owner.awakeSpot = null; owner.wanderT = 1;   // 電先來了，雨下到故事結束
-      addMerit(won ? 20 : 7);
-      end(); finishChapter(4, won ? '打掉了令旗　功德 +20' : '撐過了颱風夜　功德 +7');
+  tell('阿蘭', ['別碰那面旗！那是我弟弟的——', '……你手上，怎麼有那塊青斑。', '阿福？', '你是阿福？', ...stormReply(S.parcel), '阿姊去借傘，橋被水沖斷了。', '等我繞回來，你已經不在了。', '我找了你一百年。'], () => {
+    tell('阿蘭', ['是他們不開門。', '你怎麼可以，在這裡替他們看家？'], () => {
+      tell('阿福', [answerSister(state.book)], () => tell('阿蘭',
+        ['……', '天亮以前，我會再敲一次門。', '這一次，開不開，你來決定。'], finish, v));
     }, v);
   }, v);
+  function finish() {
+    if (v && stillHere(v)) { SFX.ascend(); v.ascend = 1.6; }
+    setPower(true); owner.awakeSpot = null; owner.wanderT = 1;
+    S.flagResult = won ? 'hit' : sc.falls > 1 ? 'mercy' : 'time';
+    addMerit(won ? 20 : 7);
+    finishChapter(4, won ? '打掉了令旗　功德 +20' : sc.falls > 1 ? '她收手了，你認出了阿姊　功德 +7' : '撐過了颱風夜　功德 +7');
+    end();
+  }
 }
 
 // ====================================================================
@@ -470,6 +696,8 @@ function flagRead() {
 let godT = 0, god = null, prep = 0;   // prep：她出現之前，留給你準備的秒數
 const CONFESS = ['我騙了你。', '那年你在門外斷了氣，是我把你留下來的。', '我想，給你一個家顧，你就不會怨了。', '所以我沒告訴你，你顧的是誰的家。', '這家主人的阿祖，就是那個不敢開門的人。', '她等一下就會來。', '開不開門，你說了算。誰都不會怪你。'];
 function confess(v) {
+  // 他走向出口時仍可能被按到。只接受這次等你問話的土地公。
+  if (S.ch !== 5 || S.step !== 1 || (v && v !== god)) return;
   elder(CONFESS, (g, come) => {
     S.step = 2; prep = 14; done(); refresh(); saveNow();
     if (!come) resetTasks(g, wait(2, { bark: '對不起啊，孩子。' }), leave());
@@ -478,6 +706,7 @@ function confess(v) {
 }
 function ch5Night() {
   begin('ch5', { tick: ch5Tick });
+  S.replaying = false;
   clearHouse(); chapterCard(5);
   owner.run = false; owner.goal = null; ownerGoTo('sofa', FOREVER);
 }
@@ -489,11 +718,15 @@ function setDoorSpot(on) {
   if (!on && i >= 0) { interactables.splice(i, 1); world.remove(doorSpot.obj); }
 }
 function askDoor() {
-  choose('門外是你的姊姊', '屋裡，是當年沒開門那家人的後代。', [
-    { ic: '🚪', label: '開門，讓她進來', sub: '一百年了，這扇門該開了', fn: () => endOpen() },
-    { ic: '⚖️', label: '讓她討回公道', sub: '那家人該知道，自己欠了什麼', fn: () => endJustice() },
-    { ic: '👊', label: '誰都不能動這個家', sub: '就算是姊姊，也不行', fn: () => endHold() },
+  if (sc?.name !== 'ch5' || sc.step !== 1 || state.paused || state.gameOver) return;
+  const option = (id, ic, label, sub, fn) => ({ ic, label, sub, fn, tag: S.ends?.includes(id) ? '已看過' : '' });
+  choose('阿福，這次由你決定', '門外是阿姊。屋裡是那家人的後代。看完結局可以回來重選。', [
+    option('open', '🚪', '請阿姊進來坐', '留下來，姊弟一起守家。', endOpen),
+    option('justice', '⚖️', '讓主人聽阿姊說完', '主人搬走，阿姊也會離開。', endJustice),
+    option('hold', '👊', '站到主人前面', '再守 60 秒。阿姊以後還會來。', endHold),
   ], 'story');
+  $('modal').classList.add('threshold');
+  window.track?.milestone?.('door');
 }
 function ch5Tick(dt) {
   const v = sc.v;
@@ -527,10 +760,17 @@ function closeEnding(id, first) {
   S.ending = id; seeEnding(id);
   S.ch = 6; S.step = 0; S.day = state.dayCount; S.back = state.dayCount;
   owner.awakeSpot = null; owner.wanderT = 1;
-  end(); refresh(null);
-  card('結局', ENDINGS[id].name);
+  // 同一次存檔包含新屋主、已領獎勵與待看的尾聲。
+  if (id === 'justice') {
+    state.lore.moved = (state.lore.moved || 0) + 1;
+    newOwner(nextProfile());
+  }
   if (first) bonusPower(9);
+  S.coda = 'talk';
   S.after = 6.5;   // 字卡看完，再說最後幾句話
+  end(); refresh(null);
+  window.track?.milestone?.('ending');
+  card('結局', ENDINGS[id].name);
   glow = performance.now() + 67e3;
 }
 const isNew = id => !(S.ends ||= []).includes(id) && !!S.ends.push(id);
@@ -555,15 +795,12 @@ function endJustice() {
 }
 function endJusticeTalk() {
   tell('阿蘭', ['一百年前的颱風夜，有個孩子來敲門。', '你們說，他不是人。', '他叫阿福。他只是冷。'], () => {
-    tell('主人', ['……阿祖臨走前，一直在說這件事。', '他說他每天晚上，都聽得到敲門聲。', '對不起。', '這間房子，我們沒有臉再住下去了。'], () => {
+    tell('主人', ['……阿祖臨走前，一直在說這件事。', '他說他每天晚上，都聽得到敲門聲。', '阿福，對不起。', '這間房子，我們沒有臉再住下去了。'], () => {
       tell('阿蘭', ['我不要他們的命。', '我只要他們，一輩子記得那扇門。', '阿福，阿姊累了，要先走了。', '這個給你。以後，換你照顧自己。'], () => {
         const v = sc.v, first = isNew('justice');
         if (first) { addMerit(10); bonusPower(9); }
         SFX.ascend(); v.ascend = 1.6;
         closeEnding('justice', first);
-        state.lore.moved = (state.lore.moved || 0) + 1;   // 不是被你嚇走的，不算進「嚇走三任」
-        newOwner(nextProfile());
-        S.day = state.dayCount;
       }, sc.v);
     }, owner);
   }, sc.v);
@@ -578,8 +815,8 @@ function endHold() {
   }, spotOf(sc.v.mesh.position.x, sc.v.mesh.position.z));   // 她還在門外，看向大門
 }
 function endHoldTalk() {
-  const v = sc.v, won = sc.won;
-  tell('阿蘭', won ? ['……你長大了。', '以前打雷，你都躲在我背後。', '今天，我就先回去。', '可是我不會放棄。過幾天，我再來。'] : ['……夠了。', '再打下去，你會散掉的。', '我找了你一百年，不是要看你消失。', '過幾天，我再來。'], () => {
+  const v = sc.v, won = sc.won, fought = v.hurtAt != null || sc.falls > 0 || state.hitsTaken > 0;   // 沒打到她、也沒挨打，就不說「再打下去」
+  tell('阿蘭', won ? ['……你長大了。', '以前打雷，你都躲在我背後。', '今天，我就先回去。', '可是我不會放棄。過幾天，我再來。'] : [...(fought ? ['……夠了。', '再打下去，你會散掉的。'] : ['……你連手都不肯抬。', '還是跟小時候一樣倔。']), '我找了你一百年，不是要看你消失。', '過幾天，我再來。'], () => {
     const first = isNew('hold');
     if (first) { addMerit(won ? 30 : 15); addIncense(10); }
     SFX.ascend(); v.ascend = 1.6;
@@ -594,12 +831,25 @@ const LAST = {
   hold: ['土地公', ['你擋得住她一次，擋不住一輩子。', '不過，她每次來，都會先看看你好不好。', '這大概，就是姊姊吧。']],
 };
 function epilogue() {
+  if (S.coda === 'page') { endingPage(); return; }
   const [who, lines] = LAST[S.ending], speech = (l, fn) => (S.ending === 'open' ? tell(who, l, () => { fn(); helper?.home?.(); }, helper && !helper.gone ? come(helper) : null) : elder(l, fn));
-  speech([...lines, '主線到這裡結束了。之後每天，還會有新的故事上門。'], () => {
-    if (S.offered) return;   // 換別的結局再看一次時，不重複打開
-    S.offered = true; saveNow();
-    openOffer(ENDINGS[S.ending].name);
+  speech(lines, () => { S.coda = 'page'; saveNow(); endingPage(); });
+}
+function endingPage() {
+  let next;
+  openModal(lastPage(S, state.book, ENDINGS), () => {
+    S.coda = null;
+    if (next === 'again') { again(); return; }
+    const show = next === 'offer' || !S.offered;
+    if (show) S.offered = true;
+    saveNow();
+    if (show) openOffer(ENDINGS[S.ending].name);
   });
+  $('modal').classList.add('story', 'book', 'last');
+  $('modal-body').scrollTop = 0;
+  const close = $('ending-card').querySelector('[data-close]');
+  $('ending-again').onclick = () => { next = 'again'; close.click(); };
+  $('ending-offer').onclick = () => { next = 'offer'; close.click(); };
 }
 // 主線演完的隔天晚上：七爺八爺來看你一趟
 let judges = null;
@@ -680,7 +930,16 @@ const ownerMode = () => (S.hold || !evening() ? null : knocks() || S.ch === 5 ||
 const ownerReady = () => ownerSees() && owner.goal !== 'bath' && quiet();
 export function storyTick(dt) {
   S.owner = ownerMode();
-  document.body.classList.toggle('training', training());
+  // 讀完草鞋到天亮也能主動快轉。清晨結算和夜裡的消耗依舊照算。
+  const jump = (S.ch === 4 || (S.ch === 5 && S.replaying)) && hooks.skipTo();
+  if (doorstep && S.ch !== 4) {
+    world.remove(doorstep); doorstep.geometry.dispose(); doorstep = null;
+  }
+  if (S.ch === 4 || porchSpot || !porchButton.hidden || !signalButton.hidden) porchTick(jump);
+  document.body.classList.toggle('training', !!jump);
+  const skip = $('btn-skip');
+  const tip = jump === 480 ? '快轉到早上，問土地公' : jump === 1112 ? '快轉到天黑' : '快轉 2 小時';
+  if (skip.tip !== tip) { skip.tip = tip; skip.title = tr(tip); }
   if (sc) { sc.t += dt; sc.tick(dt); return; }
   if (S.after > 0 && (S.after -= dt) <= 0) { S.after = 0; epilogue(); return; }
   if (S.hold && S.ch < 6) { gap = 2; refresh(); return; }   // 玩家把主線停下來了
@@ -696,7 +955,7 @@ export function storyTick(dt) {
     if (!dark && m >= 1050 && !S.warned && quiet()) { S.warned = true; elder(['今晚的風不太對。', '天黑以後，顧好大門。']); }
     if (dark && (m >= 1140 || m < 330) && ownerReady()) ch1();
   } else if (S.ch === 2) {
-    if (S.step === 0 && next && !dark && m >= 480) { chapterCard(2); setStep(1); }
+    if (S.step === 0 && next && !dark && m >= 480) { chapterCard(2); setStep(1); window.track?.milestone?.('clue'); }
     if (S.step === 1 && !S.taught && (teach += dt) > 3.8 && quiet()) {   // 章名看完，教他怎麼找
       S.taught = true; refresh();
       elder(['舊東西會發光，屋裡有兩樣。', '跟著地上的金色箭頭走。', '走到光柱那裡，按右下角發亮的按鈕。']);
@@ -710,11 +969,13 @@ export function storyTick(dt) {
     if (S.step === 0 && S.night < 2) { if (!dark) S.night = 2; refresh(); return; }
     if (training() && !S.brief && m >= 480 && quiet()) {
       S.brief = true;
-      elder(['夢裡那個孩子，就是你。', '她今晚會跟著颱風一起來。', '你現在的拳頭，還擋不住她。', '趁白天多打惡靈、多幫訪客。', '功德夠了就升階，拳頭會重很多。', '準備好了，按上面的 ⏭️ 直接到天黑。']);
+      elder(['你問她認不認得那雙鞋？', '她連你怎麼擺鞋子都記得。', '今晚她會跟著颱風來。留意黑令旗背面的字。', '多幫訪客、打惡靈，升階後拳頭更重。', '準備好了，按上面的 ⏭️ 直接到天黑。']);
     }
     if (S.step === 0 && dark && next) {
-      setStep(1); prep = 18;
-      elder(['聽到了嗎？今晚的風，跟那年一樣。', '她要來了。', '打不過，就躲。撐到風小了也行。', '這點神力，你先拿去用。'], () => { gainMana(50); banner('🌀 颱風警報', 'bad', '颱風登陸，會停電。她隨時會來'); });
+      elder(['聽到了嗎？今晚的風，跟那年一樣。', '趁她靠近時揮拳，打落令旗。', '打不過就閃開，守滿六十秒也行。', '這點神力，你先拿去用。'], () => {
+        gainMana(50); prep = 18; setStep(1);
+        banner('🌀 颱風警報', 'bad', '颱風登陸，會停電。她隨時會來');
+      });
     }
     if (S.step === 1 && dark && !prep && ownerReady()) ch4();
   } else if (S.ch === 5) {
@@ -729,7 +990,7 @@ export function storyTick(dt) {
       if (god && (god.gone || !stillHere(god))) god = null;
       if (!prep && !god?.lineQ && quiet()) confess(god);   // 你沒去找他，他自己開口
     }
-    if (S.step === 2 && dark && !prep && ownerReady()) ch5Night();
+    if (S.step === 2 && dark && !prep && !state.powerBonus && ownerReady()) ch5Night();
   } else if (S.ch === 6) {
     if (S.ending === 'open' && (!helper || helper.gone) && !state.movingOut && quiet()) moveIn();
     if (S.ending === 'hold' && state.dayCount - S.back >= 4 && (m >= 1170 || m < 300) && ownerReady()) comeBack();
@@ -739,12 +1000,12 @@ export function storyTick(dt) {
   if (sc || judges) return;
   refresh();
 }
-hooks.memento = i => {
-  keep(MEMORIES[i].name, MEMORIES[i].lines);
+hooks.memento = (i, lines = MEMORIES[i].lines) => {
+  keep(MEMORIES[i].name, lines);
   addMerit(2);
   if (i === 0) { setStep(2); whisper('我弟弟最怕打雷。'); }
   else if (i === 1) { setStep(3); whisper('他的鞋子，都會自己排好。'); }
-  else if (i === 2) { done(); addMerit(60); finishChapter(3, '你想起自己是誰了　功德 +62'); saveNow(); }
+  else if (i === 2) { done(); addMerit(60); finishChapter(3, '你想起自己是誰了　功德 +62'); window.track?.milestone?.('shoes'); saveNow(); }
   else flagRead();
 };
 hooks.startle = () => {
@@ -754,10 +1015,22 @@ hooks.startle = () => {
   hideOwnerAtShrine();
   return true;
 };
-hooks.bar = (old => () => sc?.bar || (sc?.name === 'ch1' && sc.step === 2 && !owner.run ? ['🏴 她正走向主人！', 'danger'] : old()))(hooks.bar);
+hooks.bar = (old => () => {
+  if (sc?.name === 'ch4' && sc.step === 4 && state.hiding) return ['🏴 令旗掉了，按「出來」去看旗子'];
+  return sc?.bar || (rescuing() ? [rescueHint(), 'danger'] : old());
+})(hooks.bar);
 // 剛開始：第一章。讀取進度時也從這裡接著走
 export function startStory() {
+  S.parcel = readParcel(S.parcel);
+  if (S.ch === 4 && S.parcel.ready) showDoorstep();
   if (!S.ch) { S.ch = 1; S.step = 0; S.day = state.dayCount; }
+  S.ends = endingIds(S.ends);
+  if (S.ch === 6 && endingIds([S.ending]).length) {
+    if (!S.ends.includes(S.ending)) S.ends.push(S.ending);
+    if (S.coda === 'talk' || S.coda === 'page') S.after = 0.8;
+    else S.coda = null;
+  } else { S.coda = null; S.after = 0; }
+  if (S.ch === 4 && S.step === 1) prep = 18;
   if (!S.v && S.ch === 2 && S.step > 2) S.step = 2;   // 舊存檔：第二章原本要等七爺八爺，改成接著去拿日記
   if (!S.v && S.ch > 2) S.judged = true;   // 以前在第二章就見過七爺八爺了
   if ((S.v || 0) < 3) { S.night = S.ch > 3 ? 2 : 1; S.brief = S.ch > 3; }   // 主線改成兩個晚上之前的存檔
@@ -771,7 +1044,7 @@ export function storyDawn() { if (judges && !judges.told) { banish(judges.a); ba
 const canHold = () => S.ch > 0 && S.ch < 5 && !sc && !(S.ch === 4 && S.step);   // 颱風夜開始就一路演到結局，不能停
 const talk = e => `<p><b>${tr(e.w)}</b>${e.l.map(x => tr(x)).join('<br>')}</p>`;
 hooks.storyPage = () => {
-  const log = S.log || [], seen = seenEndings(), now = S.ch === 6 && !sc;
+  const log = S.log || [], seen = endingIds([...seenEndings(), ...S.ends]), now = S.ch === 6 && !sc && !S.coda && !S.after;
   let html = `<div class="m-now">${S.hold && S.ch < 6 ? tr('⏸️ 主線停下來了。想繼續時，按下面的按鈕') : now ? tr('🏮 主線演完了') : tr(objective() || '📜 主線正在進行')}</div>`;
   html += `<div class="m-sec">${tr('線索')}</div><ul class="m-list">${MEMORIES.map((m, i) => `<li>${state.lore.memories.includes(i) ? T`<b>${m.name}</b>　${m.gist}` : tr('？？？（跟著主線找到）')}</li>`).join('')}</ul>`;
   html += `<div class="m-sec">${tr('發生過的事（點開可以重看對話）')}</div>`;
@@ -792,6 +1065,8 @@ hooks.storyPage = () => {
 function again() {
   if (helper && !helper.gone) removeVisitor(helper);
   helper = null; S.ch = 5; S.step = 2; S.ending = null; S.after = 0;
+  S.replaying = true;
+  window.track?.milestone?.('again');
   prep = 6; gap = 0;
   toast(evening() ? '🚪 你回到了那一夜。她要來敲門了' : '🚪 今天晚上，她會再來敲一次門'); refresh(); saveNow();
 }

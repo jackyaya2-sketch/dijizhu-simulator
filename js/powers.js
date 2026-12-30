@@ -57,6 +57,7 @@ function offer() {
   }), 'cards');
 }
 export function powersTick(dt) {
+  if (state.story.coda) return;   // 尾聲和最後一頁讀完，再選首通能力。
   if ((!due && !state.powerBonus) || staring()) return;   // 先看完眼前那個人的反應，再換裝、選能力
   if ((delay -= dt) > 0 || dialog.active || state.paused || state.gameOver || state.lore.oracle || state.lockIn || state.downT > 0) return;
   if (state.visitors.some(v => v.aggro > 0) && delay > -20) return;   // 打到一半不打斷
