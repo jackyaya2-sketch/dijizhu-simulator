@@ -26,7 +26,7 @@ const SKIRTY = ['long', 'bun', 'bob', 'pony', 'perm', 'pigtails'];
 export function randomLook(t = {}) {
   const spare = SHIRTS.filter(s => !t.worn?.includes(s[1]));   // worn：屋裡已經有人穿的顏色。盡量不撞衫，「穿紅衣的那位」才指得清楚
   const shirt = t.shirt ? SHIRTS.find(s => s[1] === t.shirt) : pick(spare.length ? spare : SHIRTS);
-  const old = t.old ?? chance(0.18), small = (t.scale || 1) < 0.7;
+  const small = (t.scale || 1) < 0.7, old = t.old ?? (!small && chance(0.18));   // 小孩個子的不會隨機變成白頭髮，除非角色自己指定
   const hairStyle = t.hairStyle || (old ? pick(OLD_STYLES) : small ? pick(['short', 'bob', 'pigtails', 'short']) : pick(HAIR_STYLES));
   const top = t.hat === 'tao' ? 'tao' : t.hat === 'tall' ? 'robe' : t.carry === 'case' ? 'shirt' : t.carry === 'toolbox' ? pick(['overall', 'tee', 'polo'])
     : SKIRTY.includes(hairStyle) && chance(0.45) ? pick(['dress', 'blouse']) : old ? pick(['shirt', 'polo', 'vest', 'open']) : pick(['tee', 'tee', 'polo', 'shirt', 'open', 'vest', 'jacket']);
