@@ -947,6 +947,14 @@
     const os = /iPhone|iPad|iPod/.test(U) || (/Macintosh/.test(U) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(U) ? 'android' : 'pc';
     const today = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10);
     const fresh = () => ({ day: today(), id: Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, '0')).join(''), secs: 0 });
+    // 從哪個連結來的：網址後面的 ?s=pin 這種短代碼。第一次帶來的記 30 天，隔天直接回來玩也算它。不記完整的來源網址。
+    const CODE = /^[a-z0-9][a-z0-9-]{0,11}$/, FROM = 'djz-src';
+    let src;
+    try { const old = JSON.parse(localStorage.getItem(FROM)); if (Date.now() - old.at < 2592e6 && CODE.test(old.s)) src = old.s; } catch { /* 沒存過，或不給存 */ }
+    if (!src) {
+      const s = (new URLSearchParams(location.search).get('s') || '').toLowerCase();
+      if (CODE.test(s)) { src = s; try { localStorage.setItem(FROM, JSON.stringify({ s, at: Date.now() })); } catch { /* 同上 */ } }
+    }
     let me = null, step = 1, wait = 0, err = '', frames = 0, time = 0, sent = '', next = 30, touched = 0;
     let run, started = 0, active = 0;
     const seenVisitors = new Set();
@@ -959,7 +967,7 @@
       due = 0;
       if (me.day !== today()) { me = fresh(); next = 30; }   // 玩過半夜十二點，算新的一天
       try { localStorage.setItem(KEY, JSON.stringify(me)); } catch { /* 同上 */ }
-      const body = JSON.stringify({ id: me.id, step, secs: Math.round(me.secs), wait, fps: time > 5 ? Math.round(frames / time) : 0, dev: os + (app ? '-' + app[0] : ''), err,
+      const body = JSON.stringify({ id: me.id, step, secs: Math.round(me.secs), wait, fps: time > 5 ? Math.round(frames / time) : 0, dev: os + (app ? '-' + app[0] : ''), err, src,
         run: run && { ...run, active: Math.floor(active) } });
       if (!server || body === sent) return;
       sent = body;
