@@ -12,12 +12,12 @@
   <meta property="og:url" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/" />
   <meta property="og:title" content="我愛雞腿｜地基主模擬器" />
   <meta property="og:description" content="你家進門的，是人還是鬼？扮演沒人看得見的地基主，守住這個家。免費，手機打開就能玩。I Love Drumsticks: House Guardian Simulator" />
-  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=c3f749a3" />
+  <meta property="og:image" content="https://jackyaya2-sketch.github.io/dijizhu-simulator/assets/title-wide.jpg?v=7c841116" />
   <meta property="og:image:width" content="1280" />
   <meta property="og:image:height" content="720" />
   <meta name="twitter:card" content="summary_large_image" />
-  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=c3f749a3" media="(orientation: landscape)" />
-  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=c3f749a3" media="(orientation: portrait)" />
+  <link rel="preload" as="image" href="./assets/title-wide.jpg?v=7c841116" media="(orientation: landscape)" />
+  <link rel="preload" as="image" href="./assets/title-tall.jpg?v=7c841116" media="(orientation: portrait)" />
   <style>
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
     #modal-body, #modal-body * { touch-action: pan-y; }
@@ -324,6 +324,7 @@
       min-height: 34px; padding: 0 11px; border-radius: 999px; border: 1.5px solid rgba(255,255,255,0.22);
       background: rgba(24,19,18,0.78); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer;
     }
+    .fab .compact { display:none; }
     .fab.on { background: #0284c7; border-color: #7dd3fc; box-shadow: 0 0 16px rgba(56,189,248,0.7); }
     #hint-bar {
       position: fixed; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 10.5px; opacity: 0.7; z-index: 15;
@@ -598,12 +599,24 @@
       .m-grid.dawn-grid { gap: 4px; }
       .m-grid.dawn-grid div { padding-inline: 1px; }
     }
-    @media (max-height: 695px) and (orientation: portrait) {
-      #modal-body:has(.dawn-grid) { padding: 12px; max-height: 94vh; }
-      #modal-body:has(.dawn-grid) .m-title { font-size: 16px; letter-spacing: 0.04em; }
-      #modal-body:has(.dawn-grid) .m-grade { font-size: 24px; margin: 6px 0; }
-      #modal-body:has(.dawn-grid) :is(.m-thanks, .m-grid, .m-note) { margin: 6px 0; }
-      #modal-body:has(.dawn-grid) .m-btn { margin-top: 7px; padding: 9px; }
+    /* 功過簿只捲動明細，回信、巡屋和快轉留在手機安全區內。 */
+    #modal.dawn { padding: max(12px, var(--st)) max(12px, var(--sr)) max(12px, var(--sb)) max(12px, var(--sl)); }
+    #modal.dawn #modal-body { display: flex; flex-direction: column; max-height: 100%; overflow: hidden; }
+    .dawn-details { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .dawn-details > :last-child { margin-bottom: 0; }
+    .dawn-actions { display: flex; flex-wrap: wrap; flex-shrink: 0; gap: 8px; padding-top: 10px; }
+    .dawn-actions .m-btn { flex: 1 1 0; min-width: 0; min-height: 44px; margin: 0; padding: 9px 4px; letter-spacing: 0.07em; }
+    .dawn-actions #until-dusk { flex-basis: 100%; }
+    @media (max-height: 760px), (max-width: 360px) {
+      #modal.dawn #modal-body { padding: 12px; }
+      .dawn-details .m-title { font-size: 16px; letter-spacing: 0.04em; }
+      .dawn-details .m-grade { font-size: 24px; margin: 4px 0; }
+      .dawn-details :is(.m-thanks, .m-grid, .m-note) { margin-top: 6px; margin-bottom: 6px; }
+      .dawn-details .m-thanks { padding: 6px; line-height: 1.4; }
+      .dawn-details .m-voice, .dawn-details .m-thanks b { font-size: 13px; line-height: 1.4; }
+      .dawn-details .dawn-grid div { padding-block: 5px; }
+      .dawn-actions { padding-top: 7px; gap: 6px; }
+      .dawn-actions .m-btn { padding-block: 6px; }
     }
     .m-grid b { display: block; font-size: 17px; color: #fde68a; }
     .m-grid span { font-size: 11px; opacity: 0.75; }
@@ -636,7 +649,7 @@
     #offer-num, #offer-msg, #offer-name { display: block; width: 100%; padding: 9px 10px; resize: none; border: 1px solid var(--gold); border-radius: 3px; background: #fff7eb; color: #2b1c13; font-family: inherit; font-size: 16px; line-height: 1.5; user-select: text; -webkit-user-select: text; }
     /* 開場畫面：整張主視覺鋪滿，標題和選語言的按鈕浮在上面 */
     #modal.start { padding: 0; overflow: hidden; background: #1a110c; backdrop-filter: none; justify-content: flex-start; }
-    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=c3f749a3) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
+    #modal.start::before { content: ''; position: absolute; inset: -2%; background: url(./assets/title-wide.jpg?v=7c841116) 78% 50% / cover; animation: drift 26s ease-in-out infinite alternate; }
     #modal.start::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(16,9,5,0.86), rgba(16,9,5,0.62) 30%, rgba(16,9,5,0) 62%), linear-gradient(0deg, rgba(16,9,5,0.5), transparent 34%); }
     @keyframes drift { to { transform: scale(1.05) translate(-0.9%, -0.7%); } }
     #modal.start #modal-body {
@@ -657,7 +670,7 @@
     #modal.start .m-lang { width: auto; margin: 0; border-radius: 10px; background: rgba(139,30,24,0.92); box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 0 0 3px rgba(60,12,8,0.55); }
     #modal.start .m-lang.alt { background: rgba(28,18,12,0.72); }
     @media (orientation: portrait) {
-      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=c3f749a3); background-position: 42% 50%; }
+      #modal.start::before { background-image: url(./assets/title-tall.jpg?v=7c841116); background-position: 42% 50%; }
       #modal.start::after { background: linear-gradient(0deg, rgba(16,9,5,0.92), rgba(16,9,5,0.5) 13%, transparent 26%), radial-gradient(ellipse 90% 15% at 50% 27%, rgba(16,9,5,0.72), transparent); }
       #modal.start #modal-body { width: 100%; height: 100%; margin: 0; text-align: center; }
       .s-title { position: absolute; left: 0; right: 0; top: 20%; font-size: min(18vw, 110px); }
@@ -721,6 +734,32 @@
       #fabs { bottom: calc(200px + var(--sb)); gap: 8px; }
       .fab { min-height: 42px; padding: 0 13px; font-size: 12px; }
       #dialog { bottom: calc(128px + var(--sb)); }
+    }
+
+    /* 直式保留兩個一按即用的能力。穿牆的消耗、免費符和開關不藏進選單。 */
+    @media (orientation: portrait) and (max-width: 720px) {
+      #fabs { right:calc(8px + var(--sr)); bottom:calc(182px + var(--sb)); gap:4px; }
+      .fab { width:50px; height:46px; padding:0; border-radius:15px; font-size:12px; line-height:1.15; }
+      .fab .wide { display:none; }
+      .fab .compact { display:flex; flex-direction:column; align-items:center; gap:2px; }
+      .fab small { color:#ffdf9b; font-size:11px; font-weight:700; }
+      .fab.on { background:#07594f; border-color:#94ffe4; box-shadow:0 0 10px #32ebc980; }
+      .fab.on small { color:#fff2bc; }
+      .talking #fabs { visibility:hidden; }
+      .thumb-route #quests .main { display:none; }
+      .thumb-route #status-bar.route { padding:8px 15px; min-height:44px; }
+      .thumb-route #status-bar.route::after { display:none; }
+      #btn-primary.route .tx { font-size:13px; }
+      #btn-primary.route { box-shadow:0 0 0 4px #ffe08470,0 4px 14px #51291755; }
+    }
+    /* 手持時在疾行和穿牆旁加一列，讓出角色、搖桿和躲藏鍵。 */
+    @media (orientation: portrait) and (max-width: 389px) {
+      #btn-infuse { right:calc(52px + var(--sr)); bottom:161px; }
+      #btn-drop { right:calc(54px + var(--sr)); bottom:219px; }
+      body:has(#btn-drop.show):not([data-first]) #quests .quest { max-width:calc(100vw - 134px - var(--sl) - var(--sr)); }
+    }
+    @media (orientation: portrait) and (max-width: 335px) {
+      :root { --jl:18px; }
     }
 
     @media (max-width: 380px) and (orientation: portrait) {   /* 小手機又多一顆全螢幕按鈕：右上角靠攏一點 */
@@ -897,8 +936,8 @@
     <button id="btn-primary" class="act"><span class="ic" id="p-ic">✋</span><span class="tx" id="p-tx" data-t>靠近互動</span></button>
   </div>
   <div id="fabs">
-    <button id="btn-sprint" class="fab" data-t>💨 疾行</button>
-    <button id="btn-phase" class="fab" data-t>👻 穿牆 3/秒</button>
+    <button id="btn-sprint" class="fab"><span class="wide" data-t>💨 疾行</span><span class="compact"><span aria-hidden="true">💨</span><span data-t>疾行</span></span></button>
+    <button id="btn-phase" class="fab"><span class="wide" id="phase-full" data-t>👻 穿牆 3/秒</span><span class="compact"><span id="phase-name" data-t>穿牆</span><small id="phase-cost" data-t>3/秒</small></span></button>
   </div>
   <div id="hint-bar" data-t>WASD 移動 · 拖曳轉視角 · 點東西或 E 互動 · F 揮拳 · R 行禮 · 按住 Shift 疾行</div>
 
@@ -1029,81 +1068,81 @@
   </script>
   <script type="importmap">
   { "imports": {
-    "./js/acts.js": "./js/acts.js?v=c3f749a3",
-    "./js/art.js": "./js/art.js?v=c3f749a3",
-    "./js/asks.js": "./js/asks.js?v=c3f749a3",
-    "./js/bolt.js": "./js/bolt.js?v=c3f749a3",
-    "./js/build.js": "./js/build.js?v=c3f749a3",
-    "./js/carry.js": "./js/carry.js?v=c3f749a3",
-    "./js/cast.js": "./js/cast.js?v=c3f749a3",
-    "./js/core.js": "./js/core.js?v=c3f749a3",
-    "./js/decor.js": "./js/decor.js?v=c3f749a3",
-    "./js/donate.js": "./js/donate.js?v=c3f749a3",
-    "./js/drowned.js": "./js/drowned.js?v=c3f749a3",
-    "./js/en.js": "./js/en.js?v=c3f749a3",
-    "./js/enstory.js": "./js/enstory.js?v=c3f749a3",
-    "./js/figures.js": "./js/figures.js?v=c3f749a3",
-    "./js/first-night.js": "./js/first-night.js?v=c3f749a3",
-    "./js/first-watch.js": "./js/first-watch.js?v=c3f749a3",
-    "./js/foes.js": "./js/foes.js?v=c3f749a3",
-    "./js/forms.js": "./js/forms.js?v=c3f749a3",
-    "./js/fx.js": "./js/fx.js?v=c3f749a3",
-    "./js/gaze.js": "./js/gaze.js?v=c3f749a3",
-    "./js/guardian.js": "./js/guardian.js?v=c3f749a3",
-    "./js/guide.js": "./js/guide.js?v=c3f749a3",
-    "./js/holy.js": "./js/holy.js?v=c3f749a3",
-    "./js/home-book.js": "./js/home-book.js?v=c3f749a3",
-    "./js/i18n.js": "./js/i18n.js?v=c3f749a3",
-    "./js/kit.js": "./js/kit.js?v=c3f749a3",
-    "./js/last-page.js": "./js/last-page.js?v=c3f749a3",
-    "./js/lesson.js": "./js/lesson.js?v=c3f749a3",
-    "./js/lift.js": "./js/lift.js?v=c3f749a3",
-    "./js/lore.js": "./js/lore.js?v=c3f749a3",
-    "./js/mobile-render.js": "./js/mobile-render.js?v=c3f749a3",
-    "./js/models.js": "./js/models.js?v=c3f749a3",
-    "./js/music.js": "./js/music.js?v=c3f749a3",
-    "./js/names.js": "./js/names.js?v=c3f749a3",
-    "./js/nav.js": "./js/nav.js?v=c3f749a3",
-    "./js/nozoom.js": "./js/nozoom.js?v=c3f749a3",
-    "./js/people.js": "./js/people.js?v=c3f749a3",
-    "./js/player.js": "./js/player.js?v=c3f749a3",
-    "./js/porch-art.js": "./js/porch-art.js?v=c3f749a3",
-    "./js/porch-props.js": "./js/porch-props.js?v=c3f749a3",
-    "./js/porch.js": "./js/porch.js?v=c3f749a3",
-    "./js/powers.js": "./js/powers.js?v=c3f749a3",
-    "./js/save.js": "./js/save.js?v=c3f749a3",
-    "./js/shade.js": "./js/shade.js?v=c3f749a3",
-    "./js/share.js": "./js/share.js?v=c3f749a3",
-    "./js/slides.js": "./js/slides.js?v=c3f749a3",
-    "./js/stage.js": "./js/stage.js?v=c3f749a3",
-    "./js/storm.js": "./js/storm.js?v=c3f749a3",
-    "./js/story.js": "./js/story.js?v=c3f749a3",
-    "./js/tales.js": "./js/tales.js?v=c3f749a3",
-    "./js/taoist.js": "./js/taoist.js?v=c3f749a3",
-    "./js/tvstyles.js": "./js/tvstyles.js?v=c3f749a3",
-    "./js/ui.js": "./js/ui.js?v=c3f749a3",
-    "./js/visitors.js": "./js/visitors.js?v=c3f749a3",
-    "./js/wishes-guide.js": "./js/wishes-guide.js?v=c3f749a3",
-    "./js/world.js": "./js/world.js?v=c3f749a3"
+    "./js/acts.js": "./js/acts.js?v=7c841116",
+    "./js/art.js": "./js/art.js?v=7c841116",
+    "./js/asks.js": "./js/asks.js?v=7c841116",
+    "./js/bolt.js": "./js/bolt.js?v=7c841116",
+    "./js/build.js": "./js/build.js?v=7c841116",
+    "./js/carry.js": "./js/carry.js?v=7c841116",
+    "./js/cast.js": "./js/cast.js?v=7c841116",
+    "./js/core.js": "./js/core.js?v=7c841116",
+    "./js/decor.js": "./js/decor.js?v=7c841116",
+    "./js/donate.js": "./js/donate.js?v=7c841116",
+    "./js/drowned.js": "./js/drowned.js?v=7c841116",
+    "./js/en.js": "./js/en.js?v=7c841116",
+    "./js/enstory.js": "./js/enstory.js?v=7c841116",
+    "./js/figures.js": "./js/figures.js?v=7c841116",
+    "./js/first-night.js": "./js/first-night.js?v=7c841116",
+    "./js/first-watch.js": "./js/first-watch.js?v=7c841116",
+    "./js/foes.js": "./js/foes.js?v=7c841116",
+    "./js/forms.js": "./js/forms.js?v=7c841116",
+    "./js/fx.js": "./js/fx.js?v=7c841116",
+    "./js/gaze.js": "./js/gaze.js?v=7c841116",
+    "./js/guardian.js": "./js/guardian.js?v=7c841116",
+    "./js/guide.js": "./js/guide.js?v=7c841116",
+    "./js/holy.js": "./js/holy.js?v=7c841116",
+    "./js/home-book.js": "./js/home-book.js?v=7c841116",
+    "./js/i18n.js": "./js/i18n.js?v=7c841116",
+    "./js/kit.js": "./js/kit.js?v=7c841116",
+    "./js/last-page.js": "./js/last-page.js?v=7c841116",
+    "./js/lesson.js": "./js/lesson.js?v=7c841116",
+    "./js/lift.js": "./js/lift.js?v=7c841116",
+    "./js/lore.js": "./js/lore.js?v=7c841116",
+    "./js/mobile-render.js": "./js/mobile-render.js?v=7c841116",
+    "./js/models.js": "./js/models.js?v=7c841116",
+    "./js/music.js": "./js/music.js?v=7c841116",
+    "./js/names.js": "./js/names.js?v=7c841116",
+    "./js/nav.js": "./js/nav.js?v=7c841116",
+    "./js/nozoom.js": "./js/nozoom.js?v=7c841116",
+    "./js/people.js": "./js/people.js?v=7c841116",
+    "./js/player.js": "./js/player.js?v=7c841116",
+    "./js/porch-art.js": "./js/porch-art.js?v=7c841116",
+    "./js/porch-props.js": "./js/porch-props.js?v=7c841116",
+    "./js/porch.js": "./js/porch.js?v=7c841116",
+    "./js/powers.js": "./js/powers.js?v=7c841116",
+    "./js/save.js": "./js/save.js?v=7c841116",
+    "./js/shade.js": "./js/shade.js?v=7c841116",
+    "./js/share.js": "./js/share.js?v=7c841116",
+    "./js/slides.js": "./js/slides.js?v=7c841116",
+    "./js/stage.js": "./js/stage.js?v=7c841116",
+    "./js/storm.js": "./js/storm.js?v=7c841116",
+    "./js/story.js": "./js/story.js?v=7c841116",
+    "./js/tales.js": "./js/tales.js?v=7c841116",
+    "./js/taoist.js": "./js/taoist.js?v=7c841116",
+    "./js/tvstyles.js": "./js/tvstyles.js?v=7c841116",
+    "./js/ui.js": "./js/ui.js?v=7c841116",
+    "./js/visitors.js": "./js/visitors.js?v=7c841116",
+    "./js/wishes-guide.js": "./js/wishes-guide.js?v=7c841116",
+    "./js/world.js": "./js/world.js?v=7c841116"
   } }
   </script>
   <link rel="modulepreload" href="./lib/three.core.js">
   <link rel="modulepreload" href="./lib/three.module.js">
-  <link rel="modulepreload" href="./js/main.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/core.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/world.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/en.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/enstory.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/cast.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/models.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/visitors.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/story.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/player.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/porch.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/first-night.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/drowned.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/taoist.js?v=c3f749a3">
-  <link rel="modulepreload" href="./js/donate.js?v=c3f749a3">
-  <script type="module" src="./js/main.js?v=c3f749a3"></script>
+  <link rel="modulepreload" href="./js/main.js?v=7c841116">
+  <link rel="modulepreload" href="./js/core.js?v=7c841116">
+  <link rel="modulepreload" href="./js/world.js?v=7c841116">
+  <link rel="modulepreload" href="./js/en.js?v=7c841116">
+  <link rel="modulepreload" href="./js/enstory.js?v=7c841116">
+  <link rel="modulepreload" href="./js/cast.js?v=7c841116">
+  <link rel="modulepreload" href="./js/models.js?v=7c841116">
+  <link rel="modulepreload" href="./js/visitors.js?v=7c841116">
+  <link rel="modulepreload" href="./js/story.js?v=7c841116">
+  <link rel="modulepreload" href="./js/player.js?v=7c841116">
+  <link rel="modulepreload" href="./js/porch.js?v=7c841116">
+  <link rel="modulepreload" href="./js/first-night.js?v=7c841116">
+  <link rel="modulepreload" href="./js/drowned.js?v=7c841116">
+  <link rel="modulepreload" href="./js/taoist.js?v=7c841116">
+  <link rel="modulepreload" href="./js/donate.js?v=7c841116">
+  <script type="module" src="./js/main.js?v=7c841116"></script>
 </body>
 </html>

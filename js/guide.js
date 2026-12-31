@@ -103,7 +103,7 @@ export function guideTick(dt, looking) {
   trail.visible = beam.visible = !!at;
   if (!at) { stopRoute(); key = ''; checkIn = 0; return; }
   const k = at === rescue ? rescue : `${at.to}`;
-  if (k !== key) { stopRoute(); key = k; planT = 0; turnT = at.entry && !state.intro ? 0 : 1.1; }
+  if (k !== key) { stopRoute(); key = k; planT = 0; turnT = at.entry && !state.intro && at.thumb !== 'meal' ? 0 : 1.1; }
   if (state.walkTo && (state.lockIn || sceneLocked() || state.tao.active || state.stunT > 0 || state.visitors.some(v => v.aggro > 0))) stopRoute();
   if (!state.walkTo || dialog.active || gazing() || state.intro || guideNear()) checkIn = 0;
   else {

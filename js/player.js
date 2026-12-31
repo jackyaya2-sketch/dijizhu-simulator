@@ -86,14 +86,26 @@ pad.addEventListener('pointerup', e => padEnd(e, true));
 pad.addEventListener('pointercancel', e => padEnd(e, false));
 
 const wrapEl = $('canvas-wrap');
+// 誤差內仍是輕觸。一旦拖過門檻，即使拉回起點也不能算點擊。
+const TAP_SLOP = 10;
+let turned = false;
 let lookId = null, lastX = 0, lastY = 0, downX = 0, downY = 0, downT = 0;
 wrapEl.addEventListener('pointerdown', e => {
   if (dialog.active) { dialog.advance(); return; }
+  // 已經有一根手指在轉頭，就不讓第二根搶走。但手機偶爾漏掉「放開」：畫面上只剩這一根時換它，不然鏡頭會一直卡住。
+  if (lookId !== null && lookId !== e.pointerId && !e.isPrimary) return;
+  turned = false;
   lookId = e.pointerId; lastX = downX = e.clientX; lastY = downY = e.clientY; downT = performance.now();
 });
 wrapEl.addEventListener('pointermove', e => {
   if (e.pointerId !== lookId) return;
   if (state.intro === 'look') return;
+  if (!turned) {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) >= TAP_SLOP) {
+      turned = true;
+      steerByHand();
+    } else if (touchUI || e.pointerType === 'touch') return;
+  }
   state.walkTo = false;
   nudge(Math.hypot(e.clientX - lastX, e.clientY - lastY));
   player.yaw -= (e.clientX - lastX) * 0.0055;
@@ -104,9 +116,11 @@ wrapEl.addEventListener('pointerup', e => {
   if (e.pointerId !== lookId) return;
   lookId = null;
   // 沒有拖曳的短按＝點選：直接和點到的東西互動
-  if (Math.hypot(e.clientX - downX, e.clientY - downY) < 10 && performance.now() - downT < 400) tapPick(e.clientX, e.clientY);
+  if (!turned && Math.hypot(e.clientX - downX, e.clientY - downY) < TAP_SLOP && performance.now() - downT < 400) tapPick(e.clientX, e.clientY);
 });
-wrapEl.addEventListener('pointercancel', () => { lookId = null; });
+wrapEl.addEventListener('pointercancel', e => { if (lookId === e.pointerId) lookId = null; });
+// 滑鼠拖到按鈕上才放開：放開的訊號不會到畫面這裡，一樣要停
+window.addEventListener('pointerup', e => { if (lookId === e.pointerId && !wrapEl.contains(e.target)) lookId = null; }, true);
 
 window.addEventListener('keydown', e => {
   if (/^(TEXTAREA|INPUT)$/.test(e.target.tagName)) return;   // 正在打留言或金額
@@ -124,7 +138,7 @@ window.addEventListener('keydown', e => {
     } else if (e.code === 'KeyE' || e.code === 'Space') primary();
     return;
   }
-  if (e.code === 'KeyE' || e.code === 'Space') primary();
+  if (e.code === 'KeyE' || e.code === 'Space') pressPrimary();
   else if (e.code === 'KeyF') punch();
   else if (e.code === 'KeyR') second();
   else if (e.code === 'KeyQ') manifest();
@@ -416,11 +430,34 @@ function tooWeak() {
   if (state.downT <= 0) { SFX.bad(); toast(state.toAltar ? '🐌 還沒恢復，先爬到地基主的矮桌' : '🐌 還沒恢復，只能用爬的'); }
   return true;
 }
+// 只借用新手任務中「遠處」的主鍵。主動轉向或推桿就還給附近物件，
+// 直接點物件、按上方帶路、手持、受襲和救援仍走各自的操作。
+let manualTrip = null, steering = false;
+function steerByHand() {
+  manualTrip = guiding()?.thumb || null;
+}
+function thumbRoute() {
+  const g = guiding();
+  if (!g?.thumb || !touchUI || view.h <= view.w || held || state.intro || state.hiding || state.sitting ||
+      state.weakTimer > 0 || state.stunT > 0 || state.lockIn || state.tao.active || state.tao.pending ||
+      state.story.scene || state.movingOut || owner.poss || (state.sprinting && !sprintLock) ||
+      !$('status-bar').classList.contains('route') || guideNear()) return null;
+  // 偷香期間照樣能走、停下或直接點家具，但不能因為正在推搖桿就把守香鍵換成椅子。
+  if (g.thumb !== 'watch' && manualTrip === g.thumb && !state.walkTo && target) return null;
+  return g.thumb;
+}
 let lastKey = '';
 function renderButtons() {
+  if (manualTrip && (manualTrip !== guiding()?.thumb || state.walkTo)) manualTrip = null;
+  const route = thumbRoute();
+  document.body.classList.toggle('thumb-route', !!route);
   const t = target;
   let ic = '✋', tx = '靠近互動', cls = '', sIc = null, sTx = '', name = '', hint = '';
-  if (state.hiding) {
+  if (route) {
+    ic = state.walkTo ? '✋' : route === 'watch' ? '🛡️' : '👣';
+    tx = state.walkTo ? '停下' : route === 'watch' ? '帶我去守香' : '帶路';
+    cls = 'ready route';
+  } else if (state.hiding) {
     ic = '🚪'; tx = '出來'; cls = 'ready'; name = T`躲在${state.hiding.name}`; hint = '躲著不會被看到，但不能動';
   } else if (state.sitting) {
     ic = '🧍'; tx = '起身'; cls = 'ready';   // 說明放在上方狀態列，免得擋住自己
@@ -515,7 +552,7 @@ function renderButtons() {
   $('aim-pill').classList.toggle('show', !!name);
   show($('aim-name'), name);
   show($('aim-hint'), hint);
-  $('crosshair').classList.toggle('locked', !!t);
+  $('crosshair').classList.toggle('locked', !!t && !route);
 }
 
 // ---------- 行動 ----------
@@ -750,7 +787,15 @@ function infuse() {
 }
 
 const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); fn(); });
-tap(btnPrimary, primary);
+function pressPrimary() {
+  // 畫面上寫「帶路」的那一按絕不拿起道具。與上方按鈕共用路線和中止條件。
+  if (!dialog.active && btnPrimary.classList.contains('route')) {
+    if (thumbRoute() && !sprintBlock()) $('status-bar').click();
+    return;
+  }
+  primary();
+}
+tap(btnPrimary, pressPrimary);
 tap(btnSecond, second);
 // 揮拳：按一下打一拳，按住就連續揮
 const btnPunch = $('btn-punch');
@@ -781,7 +826,7 @@ const sprintUp = e => {
 btnSprint.addEventListener('pointerup', sprintUp);
 btnSprint.addEventListener('pointercancel', sprintUp);
 btnSprint.addEventListener('lostpointercapture', sprintUp);
-window.addEventListener('blur', () => { sprintPtr = punchPtr = null; sprintLock = false; for (const k in keys) keys[k] = false; });
+window.addEventListener('blur', () => { lookId = null; sprintPtr = punchPtr = null; sprintLock = false; for (const k in keys) keys[k] = false; });
 tap($('btn-phase'), () => {
   if (state.hiding || state.lockIn || tooWeak()) return;
   if (!state.phasing && state.nightGift !== 'wall' && state.mana < 5) { SFX.bad(); toast('神力不足，無法穿牆'); return; }
@@ -887,6 +932,8 @@ export function updatePlayer(dt, t) {
   }
   if (state.hiding || state.stunT > 0 || state.downT > 0) { ix = 0; iy = 0; }   // 躲著或被符定住時不能動
   if (state.intro === 'look' || state.intro === 'thanks') { ix = iy = 0; }
+  if (!steering && (ix || iy)) steerByHand();
+  steering = !!(ix || iy);
   if (state.walkTo && (ix || iy || state.hiding || state.sitting || state.stunT > 0 || state.downT > 0)) state.walkTo = false;
   if (state.walkTo && (state.intro ? firstTarget() : guideNear())) {
     const p = state.intro ? hooks.firstTarget().obj.position : guiding();
@@ -957,7 +1004,7 @@ export function updatePlayer(dt, t) {
   state.tvOddT = Math.max(0, state.tvOddT - live);
   if (!wait && !state.tvOn && !state.bedtime && !state.blackout && (state.tvBackT -= dt) <= 0) { state.tvOddT = 4; setTV(true); onTV(); }
 
-  guideTick(dt, lookId !== null);
+  guideTick(dt, lookId !== null && turned);
   const chasing = state.visitors.find(v => v.aggro > 0), guide = guideBar();
   // 倒地後仍由玩家決定是否跟著路走。使用原爬行速度，真正靠近矮桌才恢復。
   const crawlRoute = state.toAltar && state.weakTimer > 0 && !state.downT && !state.stunT &&

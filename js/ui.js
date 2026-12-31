@@ -143,9 +143,13 @@ export function updateHUD() {
   $('vignette').classList.toggle('phasing', state.phasing);
   const pb = $('btn-phase');
   pb.classList.toggle('on', state.phasing);
-  show(pb, state.phasing ? '👻 穿牆中' : state.nightGift === 'wall' ? '👻 穿牆 免費' : power('wall') ? '👻 穿牆 1/秒' : '👻 穿牆 3/秒');
+  pb.setAttribute('aria-pressed', String(state.phasing));
+  show($('phase-name'), state.phasing ? '穿牆中' : '穿牆');
+  show($('phase-cost'), state.nightGift === 'wall' ? '免費' : power('wall') ? '1/秒' : '3/秒');
+  show($('phase-full'), state.phasing ? '👻 穿牆中' : state.nightGift === 'wall' ? '👻 穿牆 免費' : power('wall') ? '👻 穿牆 1/秒' : '👻 穿牆 3/秒');
   const sb = $('btn-sprint');
   sb.classList.toggle('on', state.sprinting);
+  sb.setAttribute('aria-pressed', String(state.sprinting));
 }
 // 數值列多高會隨螢幕變（手機上會換行），底下的提示都跟著它排
 {
@@ -329,13 +333,13 @@ function bookHUD() {
   if (note) show(el, state.firstWatch?.phase === 'thanks' && state.book.wishes >= 2 && !state.book.draw ?
     '留張畫給主人，天亮看回信' : note);
 }
-function openBook() {
+function openBook(onClose = null) {
   if (state.gameOver || state.story.scene || state.lockIn || state.movingOut || dialog.active || !hasBook()) return;
   readBook();
   const wait = hooks.canWaitMorning?.() ?
     `<button id="wait-first-dawn" class="m-btn">${tr(state.book.draw || state.book.firstDream ? '⏭ 等到清晨六點，看看他寫了什麼' : '⏭ 等到清晨六點')}</button>` :
     hooks.canWaitBed?.() ? `<button id="wait-first-bed" class="m-btn">${tr('⏭ 等主人睡著（晚上 11 點）')}</button>` : '';
-  openModal(bookHTML() + wait + `<button data-close class="m-btn">${tr('闔上守家簿')}</button>`);
+  openModal(bookHTML() + wait + `<button data-close class="m-btn">${tr('闔上守家簿')}</button>`, onClose);
   $('modal').classList.add('story','book');
   $('modal-body').scrollTop = 0;
   const next = $('wait-first-dawn'), bed = $('wait-first-bed');
@@ -347,7 +351,7 @@ function openBook() {
   jump(next, hooks.canWaitMorning, 360);
   jump(bed, hooks.canWaitBed, 1380);
   for (const btn of $('modal-body').querySelectorAll('[data-ink]')) btn.onclick = () => {
-    if (btn.isConnected && addDrawing(btn.dataset.ink)) { SFX.good(); openBook(); }
+    if (btn.isConnected && addDrawing(btn.dataset.ink)) { SFX.good(); openBook(onClose); }
   };
   bookHUD(); hooks.saveBook();
 }
@@ -359,7 +363,7 @@ const TABS = [['guide', '📖 手札'], ['main', '📜 主線']];
 const tabBar = on => `<div class="m-tabs">${TABS.map(([id, name]) => `<button class="m-tab${id === on ? ' on' : ''}" data-tab="${id}">${tr(name)}</button>`).join('')}</div>`;
 const wireTabs = () => {
   for (const b of $('modal-body').querySelectorAll('[data-tab]')) b.onclick = () => (b.dataset.tab === 'main' ? openStory() : openCodex());
-  if ($('book-link')) $('book-link').onclick = openBook;
+  if ($('book-link')) $('book-link').onclick = () => openBook();
   $('modal-body').scrollTop = 0;
 };
 export function openStory() {
@@ -410,9 +414,9 @@ export function openCodex() {
 
 const cell = (n, name) => `<div><b>${n}</b><span>${tr(name)}</span></div>`;   // 結算格子：一個數字配一個名稱
 
-export function showSummary(onClose, skipDay = false) {
+export function showSummary(onClose, skipDay = false, d = state.daily) {   // d：昨天的成績。結算後 state.daily 就換成新的一天
+  if (state.gameOver) return;
   let fast = false;
-  const d = state.daily;
   const good = d.right + d.wishes;
   const saved = d.blocks || d.recovered;
   const grade = saved ? '護香有功' : d.wrong === 0 && good >= 3 ? '明察秋毫' : good > d.wrong ? '盡忠職守' : good === 0 && d.wrong === 0 ? '平安無事' : '有待加強';
@@ -424,11 +428,14 @@ export function showSummary(onClose, skipDay = false) {
     : '🛡️ 燈一閃，看看香火有沒有少';
   const wardNote = state.dayCount === 3 ? '今天起惡靈偷得更快。去矮桌按「鎮煞」，連擋三次就能趕走一隻。'
     : '今天又能鎮煞三次。去矮桌，花 30 神力就能守 60 秒。';
+  // 沿用第一個清晨的安全判定。選巡屋或快轉不會把回信標成已讀。
+  const unread = hasReply() && !state.book.seen.reply;
+  const reply = skipDay && unread && !dialog.active;
   openModal(
-    `<div class="m-title">${T`📜 灶神的功過簿・第 ${state.dayCount - 1} 天`}</div>` +
+    `<div class="dawn-details"><div class="m-title">${T`📜 灶神的功過簿・第 ${state.dayCount - 1} 天`}</div>` +
     `<div class="m-grade">${tr(grade)}</div>` +
     (saved ? `<div class="m-voice">${tr(d.blocks ? '主人「地基主，你在喔。那我敢關燈了。」' : '主人「這香又燒起來了……你回來啦。」')}</div>` : '') +
-    (hasReply() && !state.book.seen.reply ? `<div class="m-voice">${tr('矮桌上的畫多了幾筆紅字，翻開守家簿看看。')}</div>` : '') +
+    (unread ? `<div class="m-voice">${tr('矮桌上的畫多了幾筆紅字，翻開守家簿看看。')}</div>` : '') +
     `<div class="m-grid dawn-grid">${cell(d.right, '看對了')}${cell(d.wrong, '看走眼')}${cell(d.wishes, '完成心願')}` +
     `${cell(`${d.merit >= 0 ? '+' : ''}${Math.round(d.merit)}`, '功德')}</div>` +
     `<div class="m-note">${T`灶神：「${word}」`}<br>` +
@@ -436,9 +443,18 @@ export function showSummary(onClose, skipDay = false) {
     (state.dayCount === 2 && d.wishes > 0 ? `<div class="m-thanks"><b>${tr('🕯️ 昨晚的訪客留了一炷平安香')}</b><br>${tr(state.thankIncense ? '香火剩 12 點或更少時，自動補 25 點。限一次，明早六點失效。' : '剛好趕上！平安香已替你補了 25 點香火。')}</div>` : '') +
     (state.dayCount === 3 || d.blocks || d.recovered ? `<div class="m-thanks m-ward"><b>${tr(feedback)}</b><br>${tr(wardNote)}</div>` : '') +
     (state.dayCount === 2 && state.story.ch === 1 && !state.story.hold ? `<div class="m-note">🏮 ${tr('今晚，留意門口的敲門聲。')}${state.merit < nextPower() ? `<br>${T`再積 ${Math.ceil(nextPower() - state.merit)} 功德，就能選新能力。`}` : ''}</div>` : '') +
-    `<button class="m-btn" data-close>${tr(skipDay ? '繼續巡屋' : '新的一天')}</button>` +
-    (skipDay ? `<button class="m-btn alt" id="until-dusk">${tr('快轉到傍晚 5:30')}<small>${tr('跳過白天的訪客和早香')}</small></button>` : ''), () => onClose(fast));
-  if (skipDay) $('until-dusk').onclick = () => { fast = true; $('modal-body').querySelector('[data-close]').click(); };
+    `</div><div class="dawn-actions">` +
+    (reply ? `<button class="m-btn" id="dawn-reply">${tr('看主人回信')}</button>` : '') +
+    `<button class="m-btn${reply ? ' alt' : ''}" data-close>${tr(skipDay ? '繼續巡屋' : '新的一天')}</button>` +
+    (skipDay ? `<button class="m-btn alt" id="until-dusk">${tr('快轉到傍晚 5:30')}<small>${tr('跳過白天的訪客和早香')}</small></button>` : '') +
+    '</div>', () => onClose(fast));
+  $('modal').classList.add('dawn');
+  // 看完信回到同一張結算，還是可以選巡屋或快轉。信已經讀過，不會再出現那顆按鈕。
+  if (reply) $('dawn-reply').onclick = () => openBook(() => showSummary(onClose, skipDay, d));
+  if (skipDay) {
+    const patrol = $('modal-body').querySelector('[data-close]');
+    $('until-dusk').onclick = () => { fast = true; patrol.click(); };
+  }
 }
 
 export const back = { day: () => 0, fn: null, clear: null };   // main.js 填入：有沒有清晨的進度可以回去

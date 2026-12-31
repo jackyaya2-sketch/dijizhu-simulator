@@ -28,7 +28,8 @@ hooks.goal = () => {
       mealUntil = 0;
       return null;
     }
-    return { x: POI.altar.x, z: POI.altar.z, y: 0.95, to: '餐廳的小矮桌', ic: '🍗', act: '享用供品' };
+    const entry = interactables.find(t => t.kind === 'altar');
+    return { x: POI.altar.x, z: POI.altar.z, y: 0.95, entry, thumb: 'meal', to: '餐廳的小矮桌', ic: '🍗', act: '享用供品' };
   }
   const { x, z } = e.obj.position;
   return e === bowl ? { x, z, y: 1, to: '餐桌上的白飯', ic: '🍚', act: '拿起' }
@@ -90,16 +91,13 @@ function finish(done) {
   saveNow();
   // 親手送完第一碗飯（或跳過）以後，土地公才現身交代。賽錢箱一定要在開場提到。
   hooks.elder([
-    '新來的地基主，聽好。',
-    '進這扇門的，不一定是人。',
-    '鬧鬼鬧大了，主人會請道士。',
-    '對了，客廳電視旁邊有個賽錢箱。',
-    '投錢支持開發者，名字和想說的話會上電視。',
-    '今天先認識這個家，不用急。',
+    '進這扇門的，不一定是人。鬧鬼鬧大了，主人會請道士。',
+    '電視旁的賽錢箱能支持開發者，留言會上電視。',
+    done && state.worshipReady ? '換你吃雞腿囉！按「帶路」去餐廳的小矮桌。' : '今天先認識這個家，不用急。',
   ], () => {
     if (!done || !state.worshipReady) return;
     mealUntil = state.minutes + 80;
-    toast(touch ? '🍗 換你吃！推左下搖桿走，滑右邊轉頭。' : '🍗 換你吃！按 WASD 走，拖曳滑鼠轉頭。');
+    if (!touch) toast('🍗 換你吃！按 WASD 走，拖曳滑鼠轉頭。');
   }, { name: '土地公的叮嚀', style: '' });
 }
 export function startLesson(resume) {

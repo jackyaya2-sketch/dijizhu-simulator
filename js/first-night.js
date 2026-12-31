@@ -201,7 +201,7 @@ hooks.nightVisit = () => {
 
 function visitorGoal(v, isKid) {
   const {x,z} = v.mesh.position;
-  return {x,z,y:v.bubH, entry:v.entry, ic:isKid ? '🙏' : '💬', to:isKid ? '跟著你的小孩' : '剛進門的訪客',
+  return {x,z,y:v.bubH, entry:v.entry, thumb:isKid ? 'child' : 'guest', ic:isKid ? '🙏' : '💬', to:isKid ? '跟著你的小孩' : '剛進門的訪客',
     act:isKid ? '行禮' : '互動',
     farText:isKid ? '他有影子，怎麼一直跟著我？' : '有人想再看一眼孫子。',
     nearText:isKid ? '他看得見我？按「行禮」試試。' : '按「互動」，聽聽他的心願。' };
@@ -242,7 +242,7 @@ export function wardGoal() {
   if (!theft && !(state.story.ch === 1 && state.haunt >= 24 && state.wardLeft === 3)) return null;
   const entry = interactables.find(e => e.kind === 'altar');
   const {x,z} = entry.obj.position;
-  return {x,z,y:0.95, entry, ic:'🛡️', to:'餐廳的小矮桌', act:'鎮煞', ward:true, noAction:state.mana < 30,
+  return {x,z,y:0.95, entry, ic:'🛡️', to:'餐廳的小矮桌', act:'鎮煞', ward:true, thumb:atTable(state.firstWatch) ? 'watch' : null, noAction:state.mana < 30,
     farText:theft ? '香火被偷了！去矮桌鎮煞。' : '鬧鬼太高會請來道士！去矮桌鎮煞。',
     nearText:state.mana < 30 ? '在矮桌旁等神力回到 30。' : atTable(state.firstWatch) ? '按綠色「鎮煞」，搶回香火！' :
       theft ? '按「鎮煞」搶回香火，再守 60 秒。' : '按「鎮煞」花 30 神力，鬧鬼 −10。'};
@@ -278,7 +278,10 @@ export function nightGoal() {
   if (!quiet()) return null;
   if (state.nightStart === 'child' && child?.entered && stillHere(child) && !child.fleeing && !child.revealed) return visitorGoal(child, true);
   const wish = wishGoal();
-  if (wish) return wish;
+  if (wish) {
+    if (state.firstWatch?.phase === 'photo' && wish.entry?.kind === 'pc') wish.thumb = 'photo';
+    return wish;
+  }
   const ward = wardGoal();
   if (ward) return ward;
   if (callTime > 0 && caller?.entered && stillHere(caller) && !caller.revealed && !caller.lineQ && !caller.questOn) {
